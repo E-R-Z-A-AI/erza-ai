@@ -1,0 +1,28 @@
+{
+  "source": "docs",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/deals",
+    "query": {
+      "sort": "add_time DESC",
+      "limit": "25"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": [
+        {
+          "id": 2,
+          "title": "Renewal for Northwind",
+          "value": 1200,
+          "currency": "EUR",
+          "status": "open",
+          "add_time": "2026-11-20 10:00:00",
+          "abcd1234": "custom value"
+        }
+      ]
+    }
+  }
+}

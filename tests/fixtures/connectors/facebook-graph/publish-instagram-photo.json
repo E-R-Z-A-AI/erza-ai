@@ -1,0 +1,14 @@
+{
+  "source": "docs",
+  "action": "publish-instagram-photo",
+  "request": {
+    "method": "POST",
+    "path": "/v21.0/17841400000000000/media_publish"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "18000000000000002"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+@keyframes msg-in { from { opacity: 0; transform: translateY(8px); } }
+.msg-in { animation: msg-in var(--dur-arrive) var(--ease) both; }
+
+.composer-box { border: 1px solid transparent; transition: border-color var(--dur-fact), box-shadow var(--dur-fact); }
+.composer-box:focus-within { border-color: color-mix(in srgb, var(--live) 55%, var(--user)); box-shadow: 0 8px 24px -12px rgb(var(--shadow-ink) / 0.6); }
+.composer-box textarea { field-sizing: content; }

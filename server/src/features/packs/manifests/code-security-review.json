@@ -1,0 +1,35 @@
+{
+  "id": "code-security-review",
+  "name": "Code security review",
+  "purpose": "Review a codebase or a change for security problems: build context first, review diffs, spot footgun APIs, hunt variants of a found bug, audit dependencies and run Semgrep.",
+  "sources": [
+    {
+      "repo": "https://github.com/trailofbits/skills",
+      "commit": "e4dd0bb5b15535f7c5a0834187dffba6ac37e4ff",
+      "licenseFile": "LICENSE",
+      "skills": [
+        { "path": "plugins/audit-context-building/skills/audit-context-building", "license": "CC-BY-SA-4.0" },
+        { "path": "plugins/differential-review/skills/differential-review", "license": "CC-BY-SA-4.0" },
+        { "path": "plugins/sharp-edges/skills/sharp-edges", "license": "CC-BY-SA-4.0" },
+        { "path": "plugins/variant-analysis/skills/variant-analysis", "license": "CC-BY-SA-4.0" },
+        { "path": "plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor", "license": "CC-BY-SA-4.0" },
+        { "path": "plugins/static-analysis/skills/semgrep", "license": "CC-BY-SA-4.0" }
+      ]
+    }
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "Skills made by Trail of Bits (trailofbits.com), from github.com/trailofbits/skills, licensed under Creative Commons Attribution-ShareAlike 4.0 International (creativecommons.org/licenses/by-sa/4.0). Fetched unmodified with the LICENSE file; anything you change and share must keep this attribution and the same license.",
+  "requirements": [
+    "git, for differential-review's blame and history",
+    "Semgrep CLI for the semgrep skill (Semgrep Pro is optional)",
+    "Network access for supply-chain-risk-auditor's advisory lookups"
+  ],
+  "review": { "status": "unreviewed" },
+  "acceptance": [
+    "Review the diff of a branch that adds an unvalidated file path: differential-review is opened and the path issue is named.",
+    "Given one found SQL injection, find the other call sites with the same pattern: variant-analysis is opened.",
+    "List risky dependencies of a project with a lockfile: supply-chain-risk-auditor is opened.",
+    "Should not activate: write a marketing email; none of these skills is opened.",
+    "Not run yet: no case above has a recorded version, runtime and date."
+  ]
+}

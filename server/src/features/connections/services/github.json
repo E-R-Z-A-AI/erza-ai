@@ -1,0 +1,430 @@
+{
+  "id": "github",
+  "name": "GitHub",
+  "category": "developer",
+  "icon": "git-branch",
+  "brand": "github",
+  "docs": "https://docs.github.com/en/rest",
+  "summary": "Open issues, comment and list pull requests in your repositories.",
+  "baseUrl": "https://api.github.com",
+  "auth": {
+    "kind": "oauth2",
+    "authorizeUrl": "https://github.com/login/oauth/authorize",
+    "tokenUrl": "https://github.com/login/oauth/access_token",
+    "pkce": true,
+    "scopeSeparator": " "
+  },
+  "setup": {
+    "console": "https://github.com/settings/developers",
+    "steps": [
+      "Open GitHub, Settings, Developer settings, OAuth Apps, and choose New OAuth App.",
+      "Give it a name, and any Homepage URL such as http://127.0.0.1.",
+      "As the Authorization callback URL enter exactly: {redirectUri}",
+      "Register the application, then copy the Client ID, choose Generate a new client secret, and copy that too, into the boxes below."
+    ]
+  },
+  "signingSecret": {
+    "label": "Webhook secret",
+    "help": "The secret you type when adding the webhook to a repository (Settings, Webhooks). It proves each delivery came from GitHub."
+  },
+  "check": {
+    "path": "/user"
+  },
+  "actions": [
+    {
+      "id": "create-issue",
+      "title": "Create an issue",
+      "summary": "Opens an issue in a repository.",
+      "method": "POST",
+      "path": "/repos/{owner}/{repo}/issues",
+      "headers": {
+        "accept": "application/vnd.github+json"
+      },
+      "body": {
+        "title": "{title}",
+        "body": "{body}",
+        "labels": "{labels}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "repo": {
+            "type": "string",
+            "title": "Repository"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Description"
+          },
+          "labels": {
+            "type": "array",
+            "title": "Labels"
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "title"
+        ]
+      },
+      "scopes": [
+        "repo"
+      ],
+      "risky": "send",
+      "output": {
+        "extract": {
+          "number": "number",
+          "url": "html_url"
+        }
+      }
+    },
+    {
+      "id": "comment",
+      "title": "Comment on an issue or pull request",
+      "summary": "Adds a comment to an issue or pull request by its number.",
+      "method": "POST",
+      "path": "/repos/{owner}/{repo}/issues/{issue_number}/comments",
+      "headers": {
+        "accept": "application/vnd.github+json"
+      },
+      "body": {
+        "body": "{body}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "repo": {
+            "type": "string",
+            "title": "Repository"
+          },
+          "issue_number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "body": {
+            "type": "string",
+            "title": "Comment"
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "issue_number",
+          "body"
+        ]
+      },
+      "scopes": [
+        "repo"
+      ],
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id",
+          "url": "html_url"
+        }
+      }
+    },
+    {
+      "id": "list-pull-requests",
+      "title": "List pull requests",
+      "summary": "Lists the pull requests of a repository.",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/pulls",
+      "headers": {
+        "accept": "application/vnd.github+json"
+      },
+      "query": {
+        "state": "{state}",
+        "per_page": "{limit}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "repo": {
+            "type": "string",
+            "title": "Repository"
+          },
+          "state": {
+            "type": "string",
+            "title": "State (open, closed, all)"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "owner",
+          "repo"
+        ]
+      },
+      "scopes": [
+        "repo"
+      ]
+    },
+    {
+      "id": "review-pull-request",
+      "title": "Review a pull request",
+      "summary": "Posts a review comment (no approval or change request) on a pull request.",
+      "method": "POST",
+      "path": "/repos/{owner}/{repo}/pulls/{pull_number}/reviews",
+      "headers": {
+        "accept": "application/vnd.github+json"
+      },
+      "body": {
+        "body": "{body}",
+        "event": "COMMENT",
+        "comments": "{comments}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "repo": {
+            "type": "string",
+            "title": "Repository"
+          },
+          "pull_number": {
+            "type": "integer",
+            "title": "Pull request number"
+          },
+          "body": {
+            "type": "string",
+            "title": "Review text"
+          },
+          "comments": {
+            "type": "array",
+            "title": "Line comments (path, line, body)"
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "pull_number",
+          "body"
+        ]
+      },
+      "scopes": [
+        "repo"
+      ],
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id",
+          "url": "html_url"
+        }
+      }
+    },
+    {
+      "id": "add-labels",
+      "title": "Add labels",
+      "summary": "Adds labels to an issue or pull request.",
+      "method": "POST",
+      "path": "/repos/{owner}/{repo}/issues/{issue_number}/labels",
+      "headers": {
+        "accept": "application/vnd.github+json"
+      },
+      "body": {
+        "labels": "{labels}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "repo": {
+            "type": "string",
+            "title": "Repository"
+          },
+          "issue_number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "labels": {
+            "type": "array",
+            "title": "Labels"
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "issue_number",
+          "labels"
+        ]
+      },
+      "scopes": [
+        "repo"
+      ]
+    },
+    {
+      "id": "list-issues",
+      "title": "List issues",
+      "summary": "Lists the issues of a repository (pull requests included, as GitHub does).",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/issues",
+      "headers": {
+        "accept": "application/vnd.github+json"
+      },
+      "query": {
+        "state": "{state}",
+        "labels": "{labels}",
+        "per_page": "{limit}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "repo": {
+            "type": "string",
+            "title": "Repository"
+          },
+          "state": {
+            "type": "string",
+            "title": "State (open, closed, all)"
+          },
+          "labels": {
+            "type": "string",
+            "title": "Labels, comma separated"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "owner",
+          "repo"
+        ]
+      },
+      "scopes": [
+        "repo"
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook",
+      "id": "issue-event",
+      "title": "Issue opened or changed",
+      "summary": "Starts on a GitHub issues event (opened, edited, closed...); the payload says which.",
+      "scopes": [
+        "repo"
+      ],
+      "event": {
+        "from": "header",
+        "name": "x-github-event",
+        "equals": "issues"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "x-hub-signature-256",
+        "prefix": "sha256=",
+        "signed": "{body}",
+        "encoding": "hex"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "x-github-delivery"
+      }
+    },
+    {
+      "kind": "webhook",
+      "id": "pull-request-event",
+      "title": "Pull request opened or changed",
+      "summary": "Starts on a GitHub pull_request event.",
+      "scopes": [
+        "repo"
+      ],
+      "event": {
+        "from": "header",
+        "name": "x-github-event",
+        "equals": "pull_request"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "x-hub-signature-256",
+        "prefix": "sha256=",
+        "signed": "{body}",
+        "encoding": "hex"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "x-github-delivery"
+      }
+    },
+    {
+      "kind": "webhook",
+      "id": "push-event",
+      "title": "Push",
+      "summary": "Starts when commits are pushed.",
+      "scopes": [
+        "repo"
+      ],
+      "event": {
+        "from": "header",
+        "name": "x-github-event",
+        "equals": "push"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "x-hub-signature-256",
+        "prefix": "sha256=",
+        "signed": "{body}",
+        "encoding": "hex"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "x-github-delivery"
+      }
+    },
+    {
+      "kind": "webhook",
+      "id": "release-event",
+      "title": "Release published or changed",
+      "summary": "Starts on a GitHub release event.",
+      "scopes": [
+        "repo"
+      ],
+      "event": {
+        "from": "header",
+        "name": "x-github-event",
+        "equals": "release"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "x-hub-signature-256",
+        "prefix": "sha256=",
+        "signed": "{body}",
+        "encoding": "hex"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "x-github-delivery"
+      }
+    }
+  ]
+}

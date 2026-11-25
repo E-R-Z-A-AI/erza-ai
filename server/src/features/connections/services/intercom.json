@@ -1,0 +1,44 @@
+{
+  "id": "intercom",
+  "name": "Intercom",
+  "category": "support",
+  "icon": "message-circle",
+  "brand": "intercom",
+  "docs": "https://developers.intercom.com/docs/references/rest-api/api.intercom.io/",
+  "summary": "Find contacts, start conversations and reply, with an access token.",
+  "baseUrl": "https://{host}",
+  "settings": { "host": { "label": "Data region host", "pattern": "^api\\.(eu\\.|au\\.)?intercom\\.io$", "example": "api.intercom.io" } },
+  "auth": { "kind": "bearer" },
+  "setup": {
+    "console": "https://app.intercom.com/a/apps/_/developer-hub",
+    "steps": [
+      "In the Intercom Developer Hub create an app (or open yours) and open Authentication.",
+      "Copy the access token into the box below. Give the app only the permissions you need (read and write conversations, read contacts).",
+      "Use api.eu.intercom.io or api.au.intercom.io as the host if your workspace is hosted in Europe or Australia."
+    ]
+  },
+  "check": { "path": "/me" },
+  "actions": [
+    {
+      "id": "find-contact", "title": "Find a contact by email", "summary": "Looks up contacts with an exact email.",
+      "method": "POST", "path": "/contacts/search", "headers": { "Intercom-Version": "2.11" }, "body": { "query": { "field": "email", "operator": "=", "value": "{email}" } },
+      "input": { "type": "object", "properties": { "email": { "type": "string", "title": "Email" } }, "required": ["email"] },
+      "output": { "extract": "data" }
+    },
+    {
+      "id": "create-conversation", "title": "Start a conversation", "summary": "Sends a message from a user or lead, opening a conversation.",
+      "method": "POST", "path": "/conversations", "headers": { "Intercom-Version": "2.11" }, "body": { "from": { "type": "{contact_type}", "id": "{contact_id}" }, "body": "{body}" },
+      "input": { "type": "object", "properties": { "contact_type": { "type": "string", "title": "Contact type (user or lead)" }, "contact_id": { "type": "string", "title": "Contact id" }, "body": { "type": "string", "title": "Message" } }, "required": ["contact_type", "contact_id", "body"] },
+      "risky": "send",
+      "output": { "extract": { "conversation_id": "conversation_id", "message_id": "id" } }
+    },
+    {
+      "id": "reply", "title": "Reply to a conversation", "summary": "Adds an admin reply to a conversation; the customer sees it.",
+      "method": "POST", "path": "/conversations/{conversation_id}/reply", "headers": { "Intercom-Version": "2.11" }, "body": { "message_type": "comment", "type": "admin", "admin_id": "{admin_id}", "body": "{body}" },
+      "input": { "type": "object", "properties": { "conversation_id": { "type": "string", "title": "Conversation id" }, "admin_id": { "type": "string", "title": "Admin (teammate) id" }, "body": { "type": "string", "title": "Reply" } }, "required": ["conversation_id", "admin_id", "body"] },
+      "risky": "send",
+      "output": { "extract": { "id": "id", "type": "type" } }
+    }
+  ],
+  "triggers": []
+}

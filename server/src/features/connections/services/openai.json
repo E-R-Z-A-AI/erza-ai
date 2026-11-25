@@ -1,0 +1,27 @@
+{
+  "id": "openai",
+  "name": "OpenAI-compatible API",
+  "category": "ai",
+  "icon": "sparkles",
+  "docs": "https://platform.openai.com/docs/api-reference",
+  "summary": "Ask a model through an OpenAI-style API with an API key. For another provider with the same API, import its OpenAPI description.",
+  "baseUrl": "https://api.openai.com/v1",
+  "auth": { "kind": "api_key", "in": "header", "name": "Authorization", "prefix": "Bearer " },
+  "check": { "path": "/models" },
+  "actions": [
+    {
+      "id": "ask", "title": "Ask a model", "summary": "Sends one prompt to a chat model and returns its answer.",
+      "method": "POST", "path": "/chat/completions",
+      "body": { "model": "{model}", "messages": [{ "role": "user", "content": "{prompt}" }] },
+      "input": { "type": "object", "properties": { "model": { "type": "string", "title": "Model" }, "prompt": { "type": "string", "title": "Prompt" } }, "required": ["model", "prompt"] },
+      "output": { "extract": "choices[0].message.content" }
+    },
+    {
+      "id": "list-models", "title": "List models", "summary": "Lists the models this key can use.",
+      "method": "GET", "path": "/models",
+      "input": { "type": "object", "properties": {} },
+      "output": { "extract": "data" }
+    }
+  ],
+  "triggers": []
+}

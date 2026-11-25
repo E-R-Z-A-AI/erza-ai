@@ -1,0 +1,49 @@
+{
+  "id": "zendesk",
+  "name": "Zendesk",
+  "category": "support",
+  "icon": "life-buoy",
+  "brand": "zendesk",
+  "docs": "https://developer.zendesk.com/api-reference/ticketing/introduction/",
+  "summary": "Create tickets, reply to them and search, with an agent email and API token.",
+  "baseUrl": "https://{subdomain}.zendesk.com/api/v2",
+  "settings": { "subdomain": { "label": "Zendesk subdomain", "pattern": "^[a-z0-9][a-z0-9-]*$", "example": "mycompany" } },
+  "auth": { "kind": "basic", "labels": { "username": "Agent email followed by /token", "password": "API token" } },
+  "setup": {
+    "console": "https://support.zendesk.com/hc/en-us/articles/4408889192858",
+    "steps": [
+      "In Zendesk open Admin Center, Apps and integrations, APIs, Zendesk API, and enable token access.",
+      "Add an API token and copy it.",
+      "Enter your agent email followed by /token (for example anna@example.com/token) as the username, and the token as the password."
+    ]
+  },
+  "check": { "path": "/users/me.json" },
+  "actions": [
+    {
+      "id": "create-ticket", "title": "Create a ticket", "summary": "Opens a ticket with a first comment.",
+      "method": "POST", "path": "/tickets.json", "body": { "ticket": { "subject": "{subject}", "comment": { "body": "{body}" }, "priority": "{priority}" } },
+      "input": { "type": "object", "properties": { "subject": { "type": "string", "title": "Subject" }, "body": { "type": "string", "title": "First comment" }, "priority": { "type": "string", "title": "Priority (low, normal, high, urgent)" } }, "required": ["subject", "body"] },
+      "output": { "extract": { "id": "ticket.id", "url": "ticket.url" } }
+    },
+    {
+      "id": "add-comment", "title": "Comment on a ticket", "summary": "Adds a reply (public, so the requester is emailed) or an internal note.",
+      "method": "PUT", "path": "/tickets/{ticket_id}.json", "body": { "ticket": { "comment": { "body": "{body}", "public": "{public}" } } },
+      "input": { "type": "object", "properties": { "ticket_id": { "type": "integer", "title": "Ticket number" }, "body": { "type": "string", "title": "Comment" }, "public": { "type": "boolean", "title": "Public reply (false for an internal note)" } }, "required": ["ticket_id", "body"] },
+      "risky": "send",
+      "output": { "extract": { "id": "ticket.id", "status": "ticket.status" } }
+    },
+    {
+      "id": "search", "title": "Search tickets", "summary": "Searches with Zendesk's query syntax, such as type:ticket status:open.",
+      "method": "GET", "path": "/search.json", "query": { "query": "{query}" },
+      "input": { "type": "object", "properties": { "query": { "type": "string", "title": "Search query" } }, "required": ["query"] },
+      "output": { "extract": "results" }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling", "id": "new-ticket", "title": "New ticket", "summary": "Starts when a ticket is created.",
+      "request": { "path": "/tickets.json", "query": { "sort_by": "created_at", "sort_order": "desc", "per_page": "25" } },
+      "itemsPath": "tickets", "idPath": "id"
+    }
+  ]
+}

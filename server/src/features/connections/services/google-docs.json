@@ -1,0 +1,54 @@
+{
+  "id": "google-docs",
+  "name": "Google Docs",
+  "category": "files",
+  "icon": "file-text",
+  "docs": "https://developers.google.com/docs/api/reference/rest",
+  "summary": "Read a document, create one, append text and replace text in Google Docs.",
+  "baseUrl": "https://docs.googleapis.com",
+  "auth": { "kind": "oauth2", "authorizeUrl": "https://accounts.google.com/o/oauth2/v2/auth", "tokenUrl": "https://oauth2.googleapis.com/token", "revokeUrl": "https://oauth2.googleapis.com/revoke", "pkce": true, "scopeSeparator": " ", "authorizeParams": { "access_type": "offline", "prompt": "consent" } },
+  "setup": {
+    "console": "https://console.cloud.google.com/apis/credentials",
+    "steps": [
+      "Open the Google Cloud console and pick the project you already use for Gmail or Drive in ERZA, or create one.",
+      "Under APIs and services, Library, find the Google Docs API and choose Enable.",
+      "Under OAuth consent screen, choose External if it is not set up yet, and add yourself as a test user.",
+      "Under Credentials, use your existing Web application OAuth client or create one, and add exactly this redirect URI: {redirectUri}",
+      "Copy the client ID and the client secret into the boxes below; the same client can serve every Google service in ERZA."
+    ]
+  },
+  "noTriggerReason": "The Docs API has no change feed; the New or changed file trigger of Google Drive covers document changes.",
+  "limits": { "buckets": { "default": { "perMinute": 60 }, "read": { "perMinute": 300 } }, "concurrent": 4 },
+  "actions": [
+    {
+      "id": "get-document", "title": "Read a document", "summary": "Reads a document's title, revision and full structured body, as other people wrote it.",
+      "method": "GET", "path": "/v1/documents/{documentId}",
+      "input": { "type": "object", "properties": { "documentId": { "type": "string", "title": "Document id (from its address)" } }, "required": ["documentId"] },
+      "scopes": ["https://www.googleapis.com/auth/documents.readonly"], "bucket": "read", "untrusted": true,
+      "output": { "extract": { "id": "documentId", "title": "title", "revision": "revisionId", "body": "body.content" } }
+    },
+    {
+      "id": "create-document", "title": "Create a document", "summary": "Creates an empty document with a title in your Drive and returns its id.",
+      "method": "POST", "path": "/v1/documents", "body": { "title": "{title}" },
+      "input": { "type": "object", "properties": { "title": { "type": "string", "title": "Title" } }, "required": ["title"] },
+      "scopes": ["https://www.googleapis.com/auth/documents"],
+      "output": { "extract": { "id": "documentId", "title": "title" } }
+    },
+    {
+      "id": "append-text", "title": "Append text", "summary": "Adds text at the end of the document body, after everything already in it.",
+      "method": "POST", "path": "/v1/documents/{documentId}:batchUpdate",
+      "body": { "requests": [{ "insertText": { "text": "{text}", "endOfSegmentLocation": {} } }] },
+      "input": { "type": "object", "properties": { "documentId": { "type": "string", "title": "Document id" }, "text": { "type": "string", "title": "Text to add" } }, "required": ["documentId", "text"] },
+      "scopes": ["https://www.googleapis.com/auth/documents"],
+      "output": { "extract": { "id": "documentId", "revision": "writeControl.requiredRevisionId" } }
+    },
+    {
+      "id": "replace-text", "title": "Replace text", "summary": "Replaces every match of a piece of text in the document and says how many changed.",
+      "method": "POST", "path": "/v1/documents/{documentId}:batchUpdate",
+      "body": { "requests": [{ "replaceAllText": { "containsText": { "text": "{find}", "matchCase": true }, "replaceText": "{replace}" } }] },
+      "input": { "type": "object", "properties": { "documentId": { "type": "string", "title": "Document id" }, "find": { "type": "string", "title": "Text to find" }, "replace": { "type": "string", "title": "Replace with" } }, "required": ["documentId", "find", "replace"] },
+      "scopes": ["https://www.googleapis.com/auth/documents"],
+      "output": { "extract": { "id": "documentId", "changed": "replies[0].replaceAllText.occurrencesChanged" } }
+    }
+  ]
+}

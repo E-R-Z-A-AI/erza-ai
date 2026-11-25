@@ -1,0 +1,41 @@
+import type { NodeInfo, ValidationIssue, WorkflowDefinition, WorkflowNode, WorkflowToolsResponse } from '../../../../../contracts/workflows.ts';
+import type { AgentTab } from './agent/agentModel.ts';
+import type { NodeRun, RunDetail } from '../runView.ts';
+import type { Choice } from '../SchemaForm.tsx';
+import type { WorkflowSettingsPatch } from '../nodeSettings.ts';
+
+export interface StepDetailsProps {
+  workflowId: string;
+  def: WorkflowDefinition;
+  agentTab: AgentTab;
+  onAgentTab: (tab: AgentTab) => void;
+  onError: (id: string, value: WorkflowNode['onError']) => void;
+  onExpects: (id: string, value: WorkflowNode['expects']) => void;
+  onDoneWhen: (id: string, value: string | undefined) => void;
+  onRenameKey: (id: string, from: string, to: string) => void;
+  offer: { node: string; from: string; to: string } | null;
+  onOffer: (offer: { node: string; from: string; to: string } | null) => void;
+  onSettings: (patch: WorkflowSettingsPatch) => void;
+  infos: Map<string, NodeInfo>;
+  issues: ValidationIssue[];
+  node: WorkflowNode | null;
+  edge: number | null;
+  readOnly: boolean;
+  personas: Choice[] | null;
+  profiles: Choice[] | null;
+  tools: WorkflowToolsResponse | null;
+  onConnectApp?: (service: string) => void;
+  run: { detail: RunDetail; nodes: Record<string, NodeRun> } | null;
+  full: boolean;
+  canTest: boolean;
+  onFull: (open: boolean) => void;
+  onTest: () => void;
+  onConfig: (id: string, config: unknown) => void;
+  onRename: (id: string, name: string) => string | null;
+  onConnect: (from: string, fromPort: string, to: string, toPort: string) => string | null;
+  onRemoveEdge: (index: number) => void;
+  onRemoveNode: (id: string) => void;
+  onStart: (type: string) => void;
+  onWhen: (index: number, src: string) => void;
+  onAnswer: (nodeId: string, interruptId: string, decision: 'approve' | 'reject') => void;
+}

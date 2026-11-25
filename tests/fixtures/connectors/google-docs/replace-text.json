@@ -1,0 +1,23 @@
+{
+  "source": "docs",
+  "request": {
+    "method": "POST",
+    "path": "/v1/documents/doc456:batchUpdate"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "documentId": "doc456",
+      "replies": [
+        {
+          "replaceAllText": {
+            "occurrencesChanged": 3
+          }
+        }
+      ],
+      "writeControl": {
+        "requiredRevisionId": "rev-5"
+      }
+    }
+  }
+}

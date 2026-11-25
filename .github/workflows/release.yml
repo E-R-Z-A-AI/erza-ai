@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      ACC_DESKTOP_SIGN_THUMBPRINT: ${{ secrets.ACC_DESKTOP_SIGN_THUMBPRINT }}
+      ACC_DESKTOP_SIGN_CERT_PASSWORD: ${{ secrets.ACC_DESKTOP_SIGN_CERT_PASSWORD }}
+      ACC_DESKTOP_SIGN_TIMESTAMP_URL: ${{ secrets.ACC_DESKTOP_SIGN_TIMESTAMP_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Load the signing certificate, when one is set
+        shell: pwsh
+        env:
+          CERT_BASE64: ${{ secrets.ACC_DESKTOP_SIGN_CERT_BASE64 }}
+        run: |
+          if ($env:CERT_BASE64) {
+            $file = Join-Path $env:RUNNER_TEMP 'erza-signing.pfx'
+            [IO.File]::WriteAllBytes($file, [Convert]::FromBase64String($env:CERT_BASE64))
+            "ACC_DESKTOP_SIGN_CERT_FILE=$file" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            'The installer will be signed.'
+          } elseif ($env:ACC_DESKTOP_SIGN_THUMBPRINT) {
+            'The installer will be signed with the certificate in the runner store.'
+          } else {
+            'No signing secrets are set: the installer will be UNSIGNED.'
+          }
+      - name: Build the installer
+        shell: pwsh
+        run: npm run desktop:package -- --version "$($env:GITHUB_REF_NAME.TrimStart('v'))"
+      - name: Remove the certificate file
+        if: always()
+        shell: pwsh
+        run: Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $env:RUNNER_TEMP 'erza-signing.pfx')
+      - name: Publish the GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $installer = "desktop/release/ERZA-Setup-$version.exe"
+          $signed = if ($env:ACC_DESKTOP_SIGN_CERT_FILE -or $env:ACC_DESKTOP_SIGN_THUMBPRINT) { 'signed' } else { 'unsigned: Windows SmartScreen asks you to choose More info, then Run anyway' }
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          $notes = "Windows installer ($signed).`n`nSHA-256 of ERZA-Setup-$version.exe: $hash`n`nSee CHANGELOG.md for what changed."
+          $flags = @('--title', "ERZA $version", '--notes', $notes)
+          if ($version -match '-') { $flags += '--prerelease' }
+          gh release create $env:GITHUB_REF_NAME $installer @flags

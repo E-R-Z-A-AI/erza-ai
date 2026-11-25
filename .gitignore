@@ -1,0 +1,31 @@
+# Dependencies and build output
+node_modules/
+web/dist/
+desktop/dist/
+desktop/build/
+desktop/release/
+coverage/
+
+# Test output
+test-results/
+playwright-report/
+.acc-test/
+tests/stress/last-run.jsonl
+
+# Local settings and secrets: only .env.example is tracked
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Local source artwork, not part of the repository
+design/
+
+# Logs and editor or OS files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

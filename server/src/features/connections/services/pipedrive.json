@@ -1,0 +1,69 @@
+{
+  "id": "pipedrive",
+  "name": "Pipedrive",
+  "category": "sales",
+  "icon": "handshake",
+  "docs": "https://developers.pipedrive.com/docs/api/v1",
+  "summary": "List and update deals, add people and notes in your Pipedrive company, with a personal API token.",
+  "baseUrl": "https://{company}.pipedrive.com/api/v1",
+  "settings": { "company": { "label": "Company domain", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$", "example": "acme" } },
+  "auth": { "kind": "api_key", "in": "header", "name": "x-api-token" },
+  "setup": {
+    "console": "https://app.pipedrive.com/settings/api",
+    "steps": [
+      "In Pipedrive open your profile menu, Personal preferences, API, and copy your personal API token.",
+      "The token acts as you: every deal, person and note ERZA writes shows you as its author, and it sees what you see.",
+      "Enter the first part of your Pipedrive address as the company domain (acme for acme.pipedrive.com) and paste the token."
+    ]
+  },
+  "check": { "path": "/users/me" },
+  "failure": { "path": "success", "equals": false, "messagePath": "error" },
+  "limits": { "buckets": { "default": { "perMinute": 120 } }, "concurrent": 4 },
+  "actions": [
+    {
+      "id": "list-deals", "title": "List deals", "summary": "Lists deals page by page, newest first, with every field Pipedrive returns, custom ones included.",
+      "method": "GET", "path": "/deals", "query": { "status": "{status}", "sort": "add_time DESC" },
+      "input": { "type": "object", "properties": { "status": { "type": "string", "title": "Status (open, won, lost, deleted or all_not_deleted)", "enum": ["open", "won", "lost", "deleted", "all_not_deleted"] } } },
+      "untrusted": true,
+      "paginate": { "mode": "cursor", "param": "start", "size": { "param": "limit", "value": 100 }, "itemsPath": "data", "nextPath": "additional_data.pagination.next_start" },
+      "output": { "extract": { "deals": "data" } }
+    },
+    {
+      "id": "create-person", "title": "Add a person", "summary": "Adds a contact person with a name and, if given, an email address and a phone number.",
+      "method": "POST", "path": "/persons", "body": { "name": "{name}", "email": "{email}", "phone": "{phone}" },
+      "input": { "type": "object", "properties": { "name": { "type": "string", "title": "Name" }, "email": { "type": "string", "title": "Email address" }, "phone": { "type": "string", "title": "Phone number" } }, "required": ["name"] },
+      "output": { "extract": { "id": "data.id", "name": "data.name" } }
+    },
+    {
+      "id": "create-deal", "title": "Create a deal", "summary": "Creates a deal with a title and, if given, a value, a currency and the person it belongs to.",
+      "method": "POST", "path": "/deals", "body": { "title": "{title}", "value": "{value}", "currency": "{currency}", "person_id": "{person_id}" },
+      "input": { "type": "object", "properties": { "title": { "type": "string", "title": "Title" }, "value": { "type": "number", "title": "Value" }, "currency": { "type": "string", "title": "Currency code (EUR, USD)" }, "person_id": { "type": "integer", "title": "Person id" } }, "required": ["title"] },
+      "output": { "extract": { "id": "data.id", "title": "data.title", "status": "data.status" } }
+    },
+    {
+      "id": "update-deal", "title": "Update a deal", "summary": "Changes the title, value, stage or status of a deal; fields left empty stay as they are.",
+      "method": "PUT", "path": "/deals/{id}", "body": { "title": "{title}", "value": "{value}", "stage_id": "{stage_id}", "status": "{status}" },
+      "input": { "type": "object", "properties": { "id": { "type": "integer", "title": "Deal id" }, "title": { "type": "string", "title": "Title" }, "value": { "type": "number", "title": "Value" }, "stage_id": { "type": "integer", "title": "Stage id" }, "status": { "type": "string", "title": "Status (open, won or lost)", "enum": ["open", "won", "lost"] } }, "required": ["id"] },
+      "output": { "extract": { "id": "data.id", "status": "data.status" } }
+    },
+    {
+      "id": "add-note", "title": "Add a note", "summary": "Adds a note to a deal, visible to everyone in the company who can see the deal.",
+      "method": "POST", "path": "/notes", "body": { "content": "{content}", "deal_id": "{deal_id}" },
+      "input": { "type": "object", "properties": { "content": { "type": "string", "title": "Note" }, "deal_id": { "type": "integer", "title": "Deal id" } }, "required": ["content", "deal_id"] },
+      "output": { "extract": { "id": "data.id" } }
+    },
+    {
+      "id": "delete-deal", "title": "Delete a deal", "summary": "Marks a deal as deleted; Pipedrive keeps it for 30 days before removing it for good.",
+      "method": "DELETE", "path": "/deals/{id}", "risky": "delete",
+      "input": { "type": "object", "properties": { "id": { "type": "integer", "title": "Deal id" } }, "required": ["id"] },
+      "output": { "extract": { "id": "data.id" } }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling", "id": "new-deal", "title": "New deal", "summary": "Starts when a deal is added in the company, checked newest first.",
+      "request": { "path": "/deals", "query": { "sort": "add_time DESC", "limit": "25" } },
+      "itemsPath": "data", "idPath": "id"
+    }
+  ]
+}

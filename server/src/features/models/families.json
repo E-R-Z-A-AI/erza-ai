@@ -1,0 +1,39 @@
+[
+  { "id": "finetune", "match": "abliterated|uncensored|erza32k", "rank": { "chat": 30 }, "languages": ["multi"], "pull": [], "note": "a modified copy" },
+  { "id": "qwen3-embedding", "match": "qwen3-embedding", "rank": { "embeddings": 100 }, "languages": ["multi"], "dimensions": 1024, "pull": [{ "name": "qwen3-embedding:0.6b", "sizeGb": 0.6, "minRamGb": 2 }], "note": "multilingual, small" },
+  { "id": "bge-m3", "match": "bge-m3", "rank": { "embeddings": 90 }, "languages": ["multi"], "dimensions": 1024, "pull": [{ "name": "bge-m3", "sizeGb": 1.2, "minRamGb": 4 }], "note": "multilingual" },
+  { "id": "embeddinggemma", "match": "embeddinggemma", "rank": { "embeddings": 80 }, "languages": ["multi"], "dimensions": 768, "pull": [{ "name": "embeddinggemma", "sizeGb": 0.6, "minRamGb": 2 }], "note": "multilingual, small" },
+  { "id": "text-embedding-3", "match": "text-embedding-3", "rank": { "embeddings": 60 }, "languages": ["multi"], "dimensions": 1536, "pull": [], "note": "online" },
+  { "id": "mxbai-embed", "match": "mxbai-embed", "rank": { "embeddings": 55 }, "languages": ["en"], "dimensions": 1024, "pull": [], "note": "English only" },
+  { "id": "nomic-embed", "match": "nomic-embed", "rank": { "embeddings": 50 }, "languages": ["en"], "dimensions": 768, "pull": [], "note": "English only" },
+  { "id": "embedding-other", "match": "embed", "rank": { "embeddings": 20 }, "languages": ["en"], "dimensions": null, "pull": [], "note": "an embedding model" },
+
+  { "id": "qwen3-vl", "match": "qwen3-vl", "rank": { "ocr": 95, "chat": 70 }, "languages": ["multi"], "pull": [{ "name": "qwen3-vl:4b", "sizeGb": 3.3, "minRamGb": 8 }, { "name": "qwen3-vl:8b", "sizeGb": 6.1, "minRamGb": 16 }], "note": "reads Arabic and English scans" },
+  { "id": "qwen2.5vl", "match": "qwen2\\.5vl", "rank": { "ocr": 85, "chat": 60 }, "languages": ["multi"], "pull": [{ "name": "qwen2.5vl:3b", "sizeGb": 3.2, "minRamGb": 8 }, { "name": "qwen2.5vl:7b", "sizeGb": 6, "minRamGb": 16 }], "note": "reads scans" },
+  { "id": "llama3.2-vision", "match": "llama3\\.2-vision", "rank": { "ocr": 65, "chat": 55 }, "languages": ["en"], "pull": [], "note": "reads scans, English" },
+  { "id": "minicpm-v", "match": "minicpm-v", "rank": { "ocr": 60, "chat": 40 }, "languages": ["multi"], "pull": [], "note": "reads scans" },
+  { "id": "llava", "match": "llava", "rank": { "ocr": 40, "chat": 30 }, "languages": ["en"], "pull": [], "note": "reads scans, English" },
+  { "id": "moondream", "match": "moondream", "rank": { "ocr": 20 }, "languages": ["en"], "pull": [], "note": "tiny, weak at text" },
+
+  { "id": "qwen3.5", "match": "qwen3\\.5", "rank": { "chat": 92 }, "languages": ["multi"], "pull": [{ "name": "qwen3.5:4b", "sizeGb": 3.3, "minRamGb": 8 }, { "name": "qwen3.5:9b", "sizeGb": 6.6, "minRamGb": 16 }], "note": "multilingual" },
+  { "id": "gemma", "match": "gemma", "rank": { "chat": 88 }, "languages": ["multi"], "pull": [{ "name": "gemma3:4b", "sizeGb": 3.3, "minRamGb": 8 }, { "name": "gemma3:12b", "sizeGb": 8.1, "minRamGb": 16 }], "note": "multilingual" },
+  { "id": "gpt-oss", "match": "gpt-oss", "rank": { "chat": 82 }, "languages": ["multi"], "pull": [], "minRamGb": 16, "note": "large" },
+  { "id": "qwen3", "match": "qwen3", "rank": { "chat": 85 }, "languages": ["multi"], "pull": [], "note": "multilingual" },
+  { "id": "qwen2.5", "match": "qwen2\\.5", "rank": { "chat": 80 }, "languages": ["multi"], "pull": [{ "name": "qwen2.5:3b", "sizeGb": 1.9, "minRamGb": 4 }, { "name": "qwen2.5:7b", "sizeGb": 4.7, "minRamGb": 8 }, { "name": "qwen2.5:14b", "sizeGb": 9, "minRamGb": 16 }], "note": "multilingual" },
+  { "id": "llama3", "match": "llama3", "rank": { "chat": 65 }, "languages": ["en"], "pull": [], "note": "English first" },
+  { "id": "mistral", "match": "mistral", "rank": { "chat": 55 }, "languages": ["en"], "pull": [], "note": "English first" },
+  { "id": "phi", "match": "(^|/)phi", "rank": { "chat": 50 }, "languages": ["en"], "pull": [], "note": "small, English first" },
+  { "id": "deepseek-r1", "match": "deepseek-r1", "rank": { "chat": 40 }, "languages": ["multi"], "pull": [], "note": "slow: it thinks first" },
+
+  { "id": "claude-haiku", "match": "claude-haiku", "rank": { "chat": 80, "ocr": 85 }, "languages": ["multi"], "pull": [], "note": "fast and cheap" },
+  { "id": "claude-sonnet", "match": "claude-sonnet", "rank": { "chat": 70, "ocr": 80 }, "languages": ["multi"], "pull": [], "note": "stronger, costs more" },
+  { "id": "claude-opus", "match": "claude-opus", "rank": { "chat": 50, "ocr": 60 }, "languages": ["multi"], "pull": [], "note": "the strongest, costs the most" },
+  { "id": "gpt-mini", "match": "gpt-.*mini", "rank": { "chat": 75, "ocr": 80 }, "languages": ["multi"], "pull": [], "note": "fast and cheap" },
+  { "id": "gemini-flash", "match": "gemini.*flash", "rank": { "chat": 75, "ocr": 80 }, "languages": ["multi"], "pull": [], "note": "fast and cheap" },
+
+  { "id": "transcribe", "match": "transcribe", "rank": { "transcription": 85 }, "languages": ["multi"], "pull": [], "note": "online" },
+  { "id": "whisper", "match": "whisper", "rank": { "transcription": 80 }, "languages": ["multi"], "pull": [], "note": "Arabic and English" },
+
+  { "id": "jev", "match": "^jev", "rank": { "decisions": 80 }, "languages": ["multi"], "pull": [], "note": "TypeSafe" },
+  { "id": "laya", "match": "^(laya|multilingual|english)$", "rank": { "decisions": 70 }, "languages": ["multi"], "pull": [], "note": "runs on this computer" }
+]

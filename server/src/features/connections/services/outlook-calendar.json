@@ -1,0 +1,146 @@
+{
+  "id": "outlook-calendar",
+  "name": "Outlook calendar",
+  "category": "calendar",
+  "icon": "calendar",
+  "docs": "https://learn.microsoft.com/en-us/graph/api/resources/calendar-overview",
+  "summary": "List and create events in a Microsoft 365 or Outlook.com calendar.",
+  "baseUrl": "https://graph.microsoft.com/v1.0",
+  "auth": {
+    "kind": "oauth2",
+    "authorizeUrl": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+    "tokenUrl": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+    "pkce": true,
+    "scopeSeparator": " "
+  },
+  "setup": {
+    "console": "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+    "steps": [
+      "Open the Microsoft Entra admin center, App registrations, and choose New registration (one app can serve every Microsoft service in ERZA).",
+      "Name it, and under Supported account types choose \"Accounts in any organizational directory and personal Microsoft accounts\". ERZA signs in through the common endpoint, so a single-tenant app will be refused; pick this unless your organization needs otherwise.",
+      "Under Redirect URI choose the platform Web and enter exactly: {redirectUri}",
+      "Register it, then under API permissions choose Add a permission, Microsoft Graph, Delegated permissions, and add: Calendars.ReadWrite. User.Read and offline_access are needed to test the connection and to stay signed in.",
+      "Under Certificates and secrets choose New client secret and copy its Value now (it is shown once).",
+      "Copy the Application (client) ID from the Overview page and the secret Value into the boxes below. Work or school accounts may need an administrator to approve the permissions."
+    ]
+  },
+  "check": {
+    "path": "/me?$select=displayName"
+  },
+  "actions": [
+    {
+      "id": "list-events",
+      "title": "List events",
+      "summary": "Lists events between two times, with repeating events expanded.",
+      "method": "GET",
+      "path": "/me/calendar/calendarView",
+      "query": {
+        "startDateTime": "{from}",
+        "endDateTime": "{to}",
+        "$top": "{limit}",
+        "$select": "id,subject,start,end,location,webLink,isCancelled"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "title": "From (e.g. 2026-11-18T00:00:00Z)"
+          },
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "scopes": [
+        "Calendars.Read",
+        "offline_access",
+        "User.Read"
+      ],
+      "output": {
+        "extract": "value"
+      }
+    },
+    {
+      "id": "create-event",
+      "title": "Create an event",
+      "summary": "Adds an event to the default calendar without guests, so nobody is notified.",
+      "method": "POST",
+      "path": "/me/events",
+      "body": {
+        "subject": "{title}",
+        "body": {
+          "contentType": "Text",
+          "content": "{description}"
+        },
+        "location": {
+          "displayName": "{location}"
+        },
+        "start": {
+          "dateTime": "{start}",
+          "timeZone": "{time_zone}"
+        },
+        "end": {
+          "dateTime": "{end}",
+          "timeZone": "{time_zone}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "start": {
+            "type": "string",
+            "title": "Start (e.g. 2026-11-18T09:00:00)"
+          },
+          "end": {
+            "type": "string",
+            "title": "End"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time zone (e.g. UTC or W. Europe Standard Time)"
+          }
+        },
+        "required": [
+          "title",
+          "start",
+          "end",
+          "time_zone"
+        ]
+      },
+      "scopes": [
+        "Calendars.ReadWrite",
+        "offline_access",
+        "User.Read"
+      ],
+      "output": {
+        "extract": {
+          "id": "id",
+          "url": "webLink"
+        }
+      }
+    }
+  ],
+  "triggers": []
+}

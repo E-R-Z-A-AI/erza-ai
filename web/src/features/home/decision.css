@@ -1,0 +1,61 @@
+@keyframes dq-in { from { opacity: 0; transform: translateY(8px); } }
+
+.dq { position: relative; max-width: 600px; border-radius: 16px; background: var(--bubble); outline: 0; animation: dq-in var(--dur-arrive) var(--ease); }
+.dq:focus-visible { outline: 2px solid var(--live); }
+.dq:is(:hover, :focus-within) { z-index: 9; border-radius: 16px 16px 0 0; }
+.dq-head { display: flex; align-items: center; gap: 14px; padding-block: 11px; padding-inline: 16px 12px; }
+.dq-title { min-width: 0; flex: 1; }
+.dq-tag { display: inline-block; max-width: 100%; margin-bottom: 3px; overflow: hidden; border-radius: 6px; background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 1px 7px; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.dq-title h3 { display: -webkit-box; margin: 0; overflow: hidden; font-size: 14px; font-weight: 500; line-height: 1.4; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+
+.dq-pri, .dq-opt { display: inline-flex; align-items: center; gap: 9px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--ink); transition: background var(--dur-hover), transform var(--dur-hover) var(--ease), filter var(--dur-hover); }
+.dq-pri { flex: none; background: var(--bubble-hi); padding: 8px 14px; }
+.dq-pri:hover { background: var(--bubble-press); }
+.dq.lead .dq-pri { background: var(--accent); color: var(--on-live); box-shadow: var(--shadow-glow); }
+.dq.lead .dq-pri:hover { background: var(--accent-hi); }
+.dq .dq-pri.grant { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 40%, transparent); background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+.dq .dq-pri.grant:hover { background: var(--ok-soft); filter: brightness(1.1); }
+.dq .dq-pri.grant kbd { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.dq-pri:active, .dq-opt:active { transform: scale(0.95); }
+.dq kbd { border-radius: 5px; background: color-mix(in srgb, var(--ink) 12%, transparent); padding: 3px 6px; color: var(--muted); font: 500 11px/1 var(--font-sans); }
+.dq.lead .dq-pri kbd { background: rgb(255 255 255 / 0.2); color: var(--on-live); }
+
+.dq-more { position: absolute; inset-inline: 0; top: calc(100% - 4px); z-index: 8; border-radius: 0 0 16px 16px; background: var(--bubble-hi); padding: 12px 16px 13px; box-shadow: 0 14px 30px rgb(var(--shadow-ink) / 0.45); opacity: 0; visibility: hidden; translate: 0 -4px; transition: opacity 180ms, translate 180ms var(--ease), visibility 180ms; }
+.dq:is(:hover, :focus-within) .dq-more { opacity: 1; visibility: visible; translate: 0 0; }
+.dq-detail { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.dq-members { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12.5px; }
+.dq-members button { color: var(--live); }
+.dq-members button:hover { text-decoration: underline; }
+.dq-hint { display: block; margin-top: 2px; color: var(--faint); font-size: 12px; }
+.dq:is(:hover, :focus-within) .dq-hint { visibility: hidden; }
+.dq-cons { min-height: 1.5em; margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
+.dq-cons b { color: var(--ink); font-weight: 500; }
+.dq-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.dq-opt { background: var(--bubble-press); padding-block: 6px; padding-inline: 8px 12px; }
+.dq-opt:is(:hover, :focus-visible) { filter: brightness(1.12); }
+.dq-opt.later { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+
+@media (hover: none), (max-width: 760px) {
+  .dq-more { position: static; opacity: 1; visibility: visible; translate: none; background: transparent; padding: 0 16px 14px; box-shadow: none; }
+  .dq-hint { display: none; }
+  .dq:is(:hover, :focus-within) { border-radius: 16px; }
+  .dq-head { flex-wrap: wrap; }
+  .dq-pri { width: 100%; justify-content: center; }
+  .dq:not(:focus-within) .dq-cons { display: none; }
+}
+
+.dq-brief { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; color: var(--muted); font-size: 13px; }
+.dq-brief > button { border-radius: 999px; background: color-mix(in srgb, var(--ground) 62%, transparent); padding: 5px 9px; color: var(--muted); transition: background var(--dur-hover), color var(--dur-hover); }
+.dq-brief > button:is(:hover, [aria-expanded='true']) { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.dq-brief > i { width: 3px; height: 3px; border-radius: 50%; background: var(--rule-strong); }
+.dq-fact { display: flex; align-items: center; gap: 12px; width: 100%; margin: 4px 0 2px; border-radius: 14px; background: color-mix(in srgb, var(--bubble) 90%, transparent); padding: 10px 14px; color: var(--ink); font-size: 13px; animation: dq-in var(--dur-fact) var(--ease); }
+.dq-fact span { flex: 1; overflow-wrap: anywhere; }
+.dq-fact button { color: var(--live); font-weight: 500; white-space: nowrap; }
+.dq-fact button:hover { text-decoration: underline; }
+
+.dq-prog { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; color: var(--faint); font-size: 12px; }
+.dq-prog > span:first-child { white-space: nowrap; }
+.dq-bar { flex: none; width: 96px; height: 3px; overflow: hidden; border-radius: 2px; background: var(--rule-strong); }
+.dq-bar i { display: block; height: 100%; background: var(--accent); transition: width 500ms var(--ease); }
+
+@media (pointer: coarse) { .dq kbd { display: none; } }

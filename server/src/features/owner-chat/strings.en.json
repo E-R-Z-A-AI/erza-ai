@@ -1,0 +1,13 @@
+{
+  "late": "That arrived late, so ERZA did not read it. Ask again.",
+  "tooLong": "That is longer than ERZA reads from Telegram. Shorten it, or write it in ERZA.",
+  "tooFast": "Too many messages at once. Wait a minute, then ask again.",
+  "dayCap": "That is today's limit of messages from Telegram. Open ERZA to go on.",
+  "failed": "Nothing was answered. Open ERZA.",
+  "proposal": "I can do this. Approve to start it, or Reject.",
+  "openErza": "Open ERZA for that: {label}.",
+  "proposalTitle": "Your request",
+  "proposalApprove": "ERZA starts a session for it; you hear here when it starts and ends.",
+  "proposalReject": "Nothing starts.",
+  "choice": "{question}\n{options}\nWrite the project's name in your answer."
+}

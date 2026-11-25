@@ -1,0 +1,12 @@
+{
+  "charactersPerToken": 4.0,
+  "maximumTokens": 8000,
+  "handoffMaximumLines": 20,
+  "handoffMaximumCharacters": 1500,
+  "instructionFileMaxBytes": 32768,
+  "handoffStaleDays": 14,
+  "claimLeaseMinutes": 240,
+  "metricsMaxBytes": 4194304,
+  "inventoryListLength": 12,
+  "modelPrices": {}
+}

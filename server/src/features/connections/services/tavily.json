@@ -1,0 +1,21 @@
+{
+  "id": "tavily",
+  "name": "Tavily",
+  "category": "search",
+  "icon": "search",
+  "docs": "https://docs.tavily.com/documentation/api-reference/endpoint/search",
+  "summary": "Searches the web with your Tavily API key. Results are text from outside: an agent reads them fenced.",
+  "baseUrl": "https://api.tavily.com",
+  "auth": { "kind": "api_key", "in": "header", "name": "Authorization", "prefix": "Bearer " },
+  "limits": { "buckets": { "default": { "perMinute": 60 } }, "concurrent": 2 },
+  "actions": [
+    {
+      "id": "search", "untrusted": true, "idempotent": true, "title": "Search the web", "summary": "Returns web results for a query: title, address and a short description.",
+      "method": "POST", "path": "/search",
+      "body": { "query": "{query}", "max_results": "{count}" },
+      "input": { "type": "object", "properties": { "query": { "type": "string", "title": "Search text" }, "count": { "type": "integer", "title": "How many results (up to 20)" } }, "required": ["query"] },
+      "output": { "extract": { "results": { "from": "results", "each": { "title": "title", "url": "url", "snippet": "content" } } } }
+    }
+  ],
+  "triggers": []
+}

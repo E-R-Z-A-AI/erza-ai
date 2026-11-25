@@ -1,0 +1,12 @@
+{
+  "source": "docs",
+  "action": "increment",
+  "request": {
+    "method": "RESP",
+    "path": "INCRBY n 5"
+  },
+  "response": {
+    "status": 0,
+    "body": ":5"
+  }
+}

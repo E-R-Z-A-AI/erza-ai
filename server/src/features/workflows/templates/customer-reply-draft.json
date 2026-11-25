@@ -1,0 +1,106 @@
+{
+  "id": "customer-reply-draft",
+  "title": "Customer reply draft",
+  "summary": "A signed webhook delivers a customer message; ERZA searches your knowledge, drafts a reply and leaves it in the Inbox for you.",
+  "category": "business-ops",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "body": { "type": "object" }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "hits": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      },
+      "reply": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.webhook",
+        "config": {
+          "secret": "SUPPORT_HOOK_SECRET"
+        }
+      },
+      {
+        "id": "search",
+        "type": "knowledge.search",
+        "config": {
+          "query": {
+            "lang": "cel",
+            "src": "string(inputs.body)"
+          },
+          "output": "hits",
+          "limit": 5
+        }
+      },
+      {
+        "id": "draft",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Draft a short, friendly reply to the customer message in the inputs, using only the facts found in state.hits.",
+          "output": "reply"
+        }
+      },
+      {
+        "id": "tell",
+        "type": "notify",
+        "config": {
+          "title": "Reply ready for review",
+          "message": {
+            "lang": "cel",
+            "src": "state.reply"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "search",
+        "toPort": "in"
+      },
+      {
+        "from": "search",
+        "fromPort": "next",
+        "to": "draft",
+        "toPort": "in"
+      },
+      {
+        "from": "draft",
+        "fromPort": "next",
+        "to": "tell",
+        "toPort": "in"
+      },
+      {
+        "from": "tell",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

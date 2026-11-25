@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{title}}</title>
+<style>
+:root {
+  --bg: oklch(98.5% 0.004 250); --band: oklch(95.5% 0.006 250); --line: oklch(87% 0.008 250);
+  --text: oklch(24% 0.015 250); --muted: oklch(45% 0.015 250);
+  --ok: oklch(43% 0.11 150); --warn: oklch(46% 0.11 70); --bad: oklch(47% 0.17 27);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: oklch(19% 0.012 250); --band: oklch(23.5% 0.014 250); --line: oklch(34% 0.014 250);
+    --text: oklch(92% 0.008 250); --muted: oklch(73% 0.012 250);
+    --ok: oklch(79% 0.13 150); --warn: oklch(83% 0.12 80); --bad: oklch(76% 0.14 27);
+  }
+}
+* { box-sizing: border-box; }
+html { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+body { margin: 0 auto; max-width: 72rem; padding: 2rem 1.25rem 4rem; font-variant-numeric: tabular-nums; }
+::selection { background: var(--text); color: var(--bg); }
+h1 { font-size: 1.5rem; line-height: 1.25; margin: 0; font-weight: 650; text-wrap: balance; }
+h2 { font-size: 1.05rem; margin: 2.75rem 0 .6rem; padding-bottom: .4rem; border-bottom: 1px solid var(--line); font-weight: 650; }
+h2 small, h3 small { font-weight: 400; font-size: .87rem; color: var(--muted); margin-left: .5rem; }
+h3 { font-size: .87rem; margin: 1.1rem 0 .35rem; font-weight: 650; }
+p { margin: .4rem 0; max-width: 72ch; }
+.verdict { font-size: 1.05rem; margin: .7rem 0 1rem; }
+.note { color: var(--muted); }
+code { font: .87rem/1.4 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+
+.tag { display: inline-block; font-size: .72rem; font-weight: 650; letter-spacing: .05em; text-transform: uppercase;
+  line-height: 1.5; padding: 0 .45em; border: 1px solid currentColor; border-radius: 3px; white-space: nowrap; vertical-align: .08em; }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .mute { color: var(--muted); }
+
+dl.meta { display: flex; flex-wrap: wrap; gap: .3rem 2.25rem; margin: 0; }
+dl.meta div { display: flex; gap: .5rem; }
+dt { color: var(--muted); } dd { margin: 0; }
+
+ul.msgs { margin: 0; padding: 0; list-style: none; }
+ul.msgs li { padding: .4rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; max-width: 100ch; }
+ul.msgs li:last-child { border-bottom: 0; }
+
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: .42rem 1.1rem .42rem 0; border-bottom: 1px solid var(--line); }
+th { font-size: .8rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.wide { min-width: 16rem; }
+td:first-child { white-space: nowrap; }
+
+@media (max-width: 40rem) { body { padding: 1.25rem .9rem 3rem; } th, td { padding-right: .8rem; } }
+@media print {
+  html { background: #fff; color: #000; font-size: 11pt; }
+  body { max-width: none; padding: 0; }
+  .scroll { overflow: visible; }
+  h2 { break-after: avoid; } tr, li { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+{{body}}
+</body>
+</html>

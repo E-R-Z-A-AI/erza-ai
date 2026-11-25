@@ -1,0 +1,305 @@
+{
+  "id": "onedrive",
+  "name": "OneDrive",
+  "category": "files",
+  "icon": "cloud",
+  "docs": "https://learn.microsoft.com/en-us/graph/api/resources/onedrive",
+  "summary": "List, search, upload text files to and share files in OneDrive.",
+  "baseUrl": "https://graph.microsoft.com/v1.0",
+  "auth": {
+    "kind": "oauth2",
+    "authorizeUrl": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+    "tokenUrl": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+    "pkce": true,
+    "scopeSeparator": " "
+  },
+  "setup": {
+    "console": "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+    "steps": [
+      "Open the Microsoft Entra admin center, App registrations, and choose New registration (one app can serve every Microsoft service in ERZA).",
+      "Name it, and under Supported account types choose \"Accounts in any organizational directory and personal Microsoft accounts\". ERZA signs in through the common endpoint, so a single-tenant app will be refused; pick this unless your organization needs otherwise.",
+      "Under Redirect URI choose the platform Web and enter exactly: {redirectUri}",
+      "Register it, then under API permissions choose Add a permission, Microsoft Graph, Delegated permissions, and add: Files.ReadWrite. User.Read and offline_access are needed to test the connection and to stay signed in.",
+      "Under Certificates and secrets choose New client secret and copy its Value now (it is shown once).",
+      "Copy the Application (client) ID from the Overview page and the secret Value into the boxes below. Work or school accounts may need an administrator to approve the permissions."
+    ]
+  },
+  "check": {
+    "path": "/me?$select=displayName"
+  },
+  "actions": [
+    {
+      "id": "list-files",
+      "title": "List files",
+      "summary": "Lists what is in the top folder of the drive.",
+      "method": "GET",
+      "path": "/me/drive/root/children",
+      "query": {
+        "$top": "{limit}",
+        "$select": "id,name,size,webUrl,lastModifiedDateTime,folder,file"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        }
+      },
+      "scopes": [
+        "Files.Read",
+        "offline_access",
+        "User.Read"
+      ],
+      "output": {
+        "extract": "value"
+      }
+    },
+    {
+      "id": "list-folder",
+      "title": "List a folder",
+      "summary": "Lists what is in a folder given by its id.",
+      "method": "GET",
+      "path": "/me/drive/items/{folder_id}/children",
+      "query": {
+        "$top": "{limit}",
+        "$select": "id,name,size,webUrl,lastModifiedDateTime,folder,file"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "title": "Folder id"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "folder_id"
+        ]
+      },
+      "scopes": [
+        "Files.Read",
+        "offline_access",
+        "User.Read"
+      ],
+      "output": {
+        "extract": "value"
+      }
+    },
+    {
+      "id": "search-files",
+      "title": "Search files",
+      "summary": "Finds files and folders by name or content.",
+      "method": "GET",
+      "path": "/me/drive/root/search(q='{query}')",
+      "query": {
+        "$top": "{limit}",
+        "$select": "id,name,size,webUrl,lastModifiedDateTime,folder,file"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Search (no apostrophes)"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "scopes": [
+        "Files.Read",
+        "offline_access",
+        "User.Read"
+      ],
+      "output": {
+        "extract": "value"
+      }
+    },
+    {
+      "id": "upload-text-file",
+      "title": "Upload a text file",
+      "summary": "Writes a plain-text file in the top folder; a file of the same name is replaced.",
+      "method": "PUT",
+      "path": "/me/drive/root:/{name}:/content",
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": {
+        "$raw": "{content}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "File name"
+          },
+          "content": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "name",
+          "content"
+        ]
+      },
+      "scopes": [
+        "Files.ReadWrite",
+        "offline_access",
+        "User.Read"
+      ],
+      "risky": "delete",
+      "output": {
+        "extract": {
+          "id": "id",
+          "name": "name",
+          "url": "webUrl"
+        }
+      }
+    },
+    {
+      "id": "upload-text-file-to-folder",
+      "title": "Upload a text file to a folder",
+      "summary": "Writes a plain-text file in a folder given by its id; a file of the same name is replaced.",
+      "method": "PUT",
+      "path": "/me/drive/items/{folder_id}:/{name}:/content",
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": {
+        "$raw": "{content}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "title": "Folder id"
+          },
+          "name": {
+            "type": "string",
+            "title": "File name"
+          },
+          "content": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "folder_id",
+          "name",
+          "content"
+        ]
+      },
+      "scopes": [
+        "Files.ReadWrite",
+        "offline_access",
+        "User.Read"
+      ],
+      "risky": "delete",
+      "output": {
+        "extract": {
+          "id": "id",
+          "name": "name",
+          "url": "webUrl"
+        }
+      }
+    },
+    {
+      "id": "share-file",
+      "title": "Share a file",
+      "summary": "Creates a sharing link for a file or folder.",
+      "method": "POST",
+      "path": "/me/drive/items/{id}/createLink",
+      "body": {
+        "type": "{type}",
+        "scope": "{scope}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "File id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Link type (view or edit)"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Who (anonymous or organization)"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ]
+      },
+      "scopes": [
+        "Files.ReadWrite",
+        "offline_access",
+        "User.Read"
+      ],
+      "risky": "share",
+      "output": {
+        "extract": {
+          "url": "link.webUrl",
+          "type": "link.type",
+          "scope": "link.scope"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling",
+      "id": "file-changed",
+      "title": "File added or changed",
+      "summary": "Starts when a file or folder in OneDrive is created or changed; checked with the delta feed.",
+      "request": {
+        "path": "/me/drive/root/delta",
+        "query": {
+          "$select": "id,name,size,webUrl,lastModifiedDateTime,folder,file"
+        }
+      },
+      "itemsPath": "value",
+      "idPath": "id+lastModifiedDateTime",
+      "scopes": [
+        "Files.Read",
+        "offline_access",
+        "User.Read"
+      ],
+      "cursor": {
+        "param": "token",
+        "path": "@odata\\.deltaLink",
+        "match": "token=\\(?'?([^&')]+)",
+        "from": "body",
+        "start": {
+          "path": "/me/drive/root/delta",
+          "query": {
+            "token": "latest"
+          },
+          "valuePath": "@odata\\.deltaLink"
+        },
+        "page": {
+          "param": "token",
+          "path": "@odata\\.nextLink",
+          "match": "token=\\(?'?([^&')]+)"
+        }
+      }
+    }
+  ]
+}

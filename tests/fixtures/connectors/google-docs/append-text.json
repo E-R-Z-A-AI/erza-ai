@@ -1,0 +1,19 @@
+{
+  "source": "docs",
+  "request": {
+    "method": "POST",
+    "path": "/v1/documents/doc123:batchUpdate"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "documentId": "doc123",
+      "replies": [
+        {}
+      ],
+      "writeControl": {
+        "requiredRevisionId": "rev-2"
+      }
+    }
+  }
+}

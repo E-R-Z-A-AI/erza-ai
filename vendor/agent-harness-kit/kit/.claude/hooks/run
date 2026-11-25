@@ -1,0 +1,30 @@
+#!/bin/sh
+# Runs one harness hook with the best interpreter here (scripts/workflow/interpreter.sh). The wiring starts it through
+# a git alias, so git's own sh runs it on every OS and the wired line depends on no particular shell or PowerShell.
+# Claude Code and Codex both wire this one launcher.
+hook=$1
+case "$hook" in
+    session-brief|guard-edits|completion-gate) ;;
+    *) echo "run: unknown hook '$hook'" >&2; exit 2 ;;
+esac
+dir=${0%/*}
+cd "$dir/../.." || exit 1
+# git exports these to an alias; the hooks run git in other worktrees of this clone, where they would be wrong.
+unset GIT_DIR GIT_WORK_TREE GIT_PREFIX
+# Start time in milliseconds, so a hook can record its latency with the interpreter start included; empty where date
+# has no %N (macOS).
+HARNESS_HOOK_T0=$(date +%s%3N 2>/dev/null)
+case "$HARNESS_HOOK_T0" in *[!0-9]*) HARNESS_HOOK_T0='' ;; esac
+export HARNESS_HOOK_T0
+
+. ./.claude/scripts/workflow/interpreter.sh
+interpreter=$(harness_interpreter)
+case "$interpreter" in
+    pwsh|powershell) harness_run_ps1 "$interpreter" ".claude/hooks/$hook.ps1" ;;
+    bash) [ -f ".claude/hooks/$hook.sh" ] && exec bash ".claude/hooks/$hook.sh" ;;
+esac
+
+# Nothing here can run the hook: say so where it is read. The commit check and CI still enforce what must hold.
+[ "$hook" = session-brief ] &&
+    echo "HARNESS OFF: no interpreter for the harness hooks (PowerShell 7, Windows PowerShell or bash). Until one is on PATH, no hook warns and the completion gate does not run. Install PowerShell 7 (https://aka.ms/powershell) or bash."
+exit 0

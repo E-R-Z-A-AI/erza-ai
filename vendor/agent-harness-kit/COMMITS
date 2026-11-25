@@ -1,0 +1,87 @@
+v2.2.0	2026-11-19	Release v2.2.0
+f48d7cb4	2026-11-19	Kit: doctor checks AGENTS.md references, shared worktree hooks are stated, specs sync-index, PRD home
+v2.1.3	2026-11-18	Release v2.1.3
+18704225	2026-11-18	Kit installer refreshes the harness-kit skill in shared-skills projects
+v2.1.2	2026-11-18	Release v2.1.2
+3a804432	2026-11-18	Kit: pre-commit hook rebuilds a stale index into the same commit; scopes guidance marks slow commands full
+v2.1.1	2026-11-18	Release v2.1.1
+ef30d6f7	2026-11-18	Kit gate: task accept commands first, verify full profile, stale index rebuilt at commit
+v2.1.0	2026-11-18	Release v2.1.0
+d158a81b	2026-11-18	Kit: workflow help, tasks new, stop gate falls back to a task's accept commands, edit guard says it blocks
+a81047b	2026-11-15	Drift and aliases accept a folder with no git files
+1194a35	2026-11-15	Path aliases: read every workspace member; ship the proposals inbox so AGENTS.md names no missing path
+0a3f3de	2026-11-15	Shared skills: digest keys split on a literal backslash, not an invalid regex
+5807083	2026-11-15	Tests: guard-edits denies with the reason; the table and the event log expect deny
+59966cb	2026-11-15	Kit 2.1.0: guards that decide, one count per drift finding, path aliases, shared skills, a stable route
+09e0551	2026-11-15	Shared skills: one copy in .agents/skills, mirrored into each harness folder, with a sync check
+9ab299e	2026-11-15	route -Json: a stable pointer of scopes, entry files and docs; a scope id routes its paths
+65de066	2026-11-14	Path aliases: tsconfig paths, references and workspace package names resolve from the repo's own config
+5a74277	2026-11-14	Drift: count each finding once and separate stale references from missing docs
+c0df335	2026-11-14	Guards decide per finding; a parent folder of repositories is refused
+f5eb2fd	2026-11-14	Kit 2.0.1: the gate needs every check of a file to pass; bracket paths; no git warnings as paths
+1e933d8	2026-11-13	Install and migrate: README for 2.0, Codex smoke for warnings, 5.1 run
+d450e3f	2026-11-13	Platform: doctor warns on Windows PowerShell 5.1; measured latency; install fixes
+ae2bf42	2026-11-13	Metrics: one event log, git counts, a baseline and a report
+e8def20	2026-11-13	Task templates: contract.json, a goal check in accept, size: large
+9e7790e	2026-11-13	Commits: Why and Check lines; the commit check warns without Check
+c81adf4	2026-11-13	Docs without per-session maintenance: update on close, weekly drift, proposals
+9ea1b98	2026-11-13	Guards warn, the commit check enforces from git state; deny defaults
+1168d7e	2026-11-13	Completion gate: git baseline at SessionStart, recorded checks at Stop
+3024c30	2026-11-13	Profiles: core by default, full adds claims, leases and maps
+fca1ef0	2026-11-13	Stop check: verify as a runnable command, a Trap line asked for; doctor warns about a command no scope names
+32b5464	2026-11-13	Drop the Deliverable/Check line from the always-loaded text; the brief names the workflow script
+4145f4a	2026-11-12	tasks claim: run the accept commands once first, warn when the proof is already green
+f4135a2	2026-11-12	commit-check: skip the index check for a worker under a task scope
+7f6b64b	2026-11-12	commit-check: a private list of blocked literals
+3a6d15f	2026-11-12	AGENTS.md template: stop after two identical failures, check before a retried write
+83c803d	2026-11-12	commit-check: knowledge checks when .agents or an instruction file is staged
+58cec2b	2026-11-12	WRITING.md: rules for writing rules; one line in the AGENTS.md template
+189e29b	2026-11-12	doctor: a byte limit on instruction files, from Codex's project_doc_max_bytes
+7333165	2026-11-12	Scopes may declare entryFiles: where an agent starts reading each area
+76c8e81	2026-11-12	doctor and the brief name git repositories nested in the root
+66b76d4	2026-11-12	/harness-init ends by committing the harness on its own
+83df917	2026-11-12	Merge feat/kit-smart: closed holes from the kit study and the agentic-workflow comparison
+0299d81	2026-11-12	Stop hook: no duplicate -Paths under Windows PowerShell 5.1
+676ad64	2026-11-12	HARNESS.md section 7: the verify request and the new instructions
+9202004	2026-11-12	Deliverable and Check go into the commit body of an ordinary change
+accc755	2026-11-12	AGENTS.md: what is left unverified goes into the handoff stream
+50e27ff	2026-11-12	Stop asks for a recorded verify run when changed code has a command
+7cf37db	2026-11-12	AGENTS.md: say what "add no agents" meant
+6e23014	2026-11-12	/harness-init runs in one session and starts no sub-agent by default
+ce291b5	2026-11-11	doctor: one warning for the source edges no reader or dependsOn has
+119caa4	2026-11-11	HARNESS.md section 7: the limits that remain after these changes
+2fc1c56	2026-11-11	Keep hook latency near where it was
+5f78397	2026-11-11	Stop release by any doc edit: measured, not changed
+45d944f	2026-11-11	inventory and edges -FromSource, so /harness-init stops improvising
+e553706	2026-11-11	Shell writes are seen at Stop: SessionStart records a baseline
+230d22a	2026-11-11	Name each owed doc once per session, not on every matching edit
+cf0389d	2026-11-11	A local decision log, and a report section that reads it
+475b188	2026-11-11	tasks check -Execute re-runs the accept block of every review task
+b1364cc	2026-11-11	A task can no longer widen its own scope through its CONTRACT.md
+587a5c3	2026-11-11	verify -Execute that ran nothing says NOTHING RAN and exits 2
+f59392c	2026-11-11	tests: one exception is one failed test, not the end of the run
+8589a12	2026-11-11	Stamp a bundled copy from the VERSION beside its installer
+3a56c0b	2026-11-11	impact and verify read the changed files again
+fa8fc4b	2026-11-11	-Replace -Plan shows what still names the paths it would move, and what CI runs
+4be2b12	2026-11-11	-Replace archives .agent/ and other agent folders, and lists what still points at them
+09cde40	2026-11-11	Read scope edges off every build's manifests, not only .csproj
+ca75cb5	2026-11-11	Say what real sessions showed: Codex trust per checkout, measured hook cost, a Windows-safe next step
+2f278f9	2026-11-11	A bash port of the hooks, the per-change commands and the installer, held to one table
+5edb678	2026-11-11	Run the whole kit under Windows PowerShell 5.1 as well as PowerShell 7
+0d21cb1	2026-11-11	Wire every hook through one sh launcher that picks the interpreter
+711984c	2026-11-11	A malformed task contract no longer locks the repository
+b2632f6	2026-11-11	Make the guard and commit-hook changes run: link resolution, hook marker, pwsh-missing message
+ceb6129	2026-11-11	Hold up under many concurrent sessions and agents from any vendor
+290b445	2026-11-11	Replace an earlier agent setup into an archive; skills spec, links and failures in the guard
+45d1184	2026-11-10	Merge fix/codex-invalid-edit-input: explicit JSON hook denials and Stop responses, fail closed on invalid edit input
+771048d	2026-11-10	Assert successful hooks are silent rather than JSON denials
+6b9de9e	2026-11-10	Return explicit hook denials and fail closed on invalid edit input
+edfff74	2026-11-10	Close the release: Codex apply_patch and NotebookEdit enforced, installer refuses half-migrations, deterministic output
+c6b6519	2026-11-10	Move what a repository fills in out of .claude/ into .agents/harness/
+3a5ed68	2026-11-10	Harden the harness: hooks that really block, evidence that goes stale, safe updates, a CI entry point
+7623a6f	2026-11-10	Installer ignores the run-evidence folder; ROUTER sections numbered in order; TaskContracts regexes carry the escape, not a raw CR
+112b295	2026-11-10	Drop the v1 archive; the kit ships only what a target repository receives
+e5b9b21	2026-11-10	No layout, stack or machine assumed: code is every tracked file outside the knowledge and harness folders until /harness-init narrows it; every example is a placeholder
+db8a79c	2026-11-10	v2: the whole StudioV2 harness, generic — hooks with Codex mirror, workflow.ps1, task contracts, handoff streams, writing rules
+691aafc	2026-08-16	fix: pin every file to LF so the shell twins survive a Windows clone
+141c580	2026-08-16	feat: one-prompt agent knowledge kit, portable to any repo and any stack

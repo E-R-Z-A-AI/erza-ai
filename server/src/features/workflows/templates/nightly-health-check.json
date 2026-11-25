@@ -1,0 +1,125 @@
+{
+  "id": "nightly-health-check",
+  "title": "Nightly health check",
+  "summary": "Every night, fetches a status address, has a model judge it, and tells you only when something looks wrong.",
+  "category": "ops-monitoring",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "status": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      },
+      "judgement": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.schedule",
+        "config": {}
+      },
+      {
+        "id": "fetch",
+        "type": "http.request",
+        "config": {
+          "method": "GET",
+          "url": "{{secret.HEALTH_URL}}",
+          "output": "status",
+          "allowErrors": true
+        }
+      },
+      {
+        "id": "judge",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Look at the HTTP answer in state.status. Reply \"ok\" or \"alert\", then one sentence why.",
+          "output": "judgement"
+        }
+      },
+      {
+        "id": "route",
+        "type": "flow.router",
+        "config": {
+          "cases": [
+            "alert"
+          ]
+        }
+      },
+      {
+        "id": "alert",
+        "type": "notify",
+        "config": {
+          "title": "Health check needs a look",
+          "message": {
+            "lang": "cel",
+            "src": "state.judgement"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "fetch",
+        "toPort": "in"
+      },
+      {
+        "from": "fetch",
+        "fromPort": "next",
+        "to": "judge",
+        "toPort": "in"
+      },
+      {
+        "from": "judge",
+        "fromPort": "next",
+        "to": "route",
+        "toPort": "in"
+      },
+      {
+        "from": "route",
+        "fromPort": "alert",
+        "to": "alert",
+        "toPort": "in",
+        "when": {
+          "lang": "cel",
+          "src": "startsWith(state.judgement, \"alert\")"
+        }
+      },
+      {
+        "from": "route",
+        "fromPort": "default",
+        "to": "end",
+        "toPort": "in"
+      },
+      {
+        "from": "alert",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

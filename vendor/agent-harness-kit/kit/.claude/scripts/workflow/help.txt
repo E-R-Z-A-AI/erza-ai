@@ -1,0 +1,27 @@
+workflow <command> [args]     sh .claude/scripts/workflow/workflow <command>
+
+  help                          this list
+  route <path|scope-id...>      which scopes own these paths, their entry files, what to read, what the change owes
+  impact [-Base <ref>]          the same for everything git reports as changed, plus downstream scopes
+  verify [-Execute] [-Full]     the checks for the current change; -Execute runs and records them; -Full adds the commands marked full
+  handoff show|validate|close   open work streams in .agents/handoff/
+  tasks new <S-xxx>/<T-xxx> "<title>"   scaffold a task from _TEMPLATE, ids and title filled in; refuses an existing id
+  tasks check [-Execute]        every open task contract; -Execute re-runs the accept commands of tasks in review
+  tasks accept <S-xxx/T-xxx>    run a task's accept commands, record the evidence, move it to review
+  tasks claim|release <S-xxx/T-xxx>, tasks claims   leases on tasks (full profile)
+  commit-check                  the staged change and its message (the commit-msg hook)
+  commit-hook install [-LocalHooks]   install that hook into this clone; -LocalHooks, in a linked worktree, keeps the hooks in this worktree only
+  build-index, check-index      write the generated index / fail when it is stale
+  doctor                        everything, split into broken and unproven
+  report [path]                 one static HTML page of all of it; -Json prints the data
+  inventory                     one compact text of the repository for /harness-init
+  edges [-FromSource]           the scope edges in force
+  drift [-Since <date>]         docs that fell behind their code
+  propose "<text>"              write one lesson into .agents/proposals/inbox/
+  proposals [list|accept|reject <file>]
+  metrics baseline|report       git-derived counts; the weekly report
+  skills check|sync             the shared skills under .agents/skills/
+  specs sync-index             add the index rows (and a Status column) doctor asks for to specs the repository already had
+
+Without PowerShell only handoff show, commit-check, commit-hook install, tasks new and tasks claim|release|claims run
+(bash port); every other command exits 3 naming PowerShell. Details: .claude/scripts/workflow/README.md

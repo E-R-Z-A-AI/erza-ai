@@ -1,0 +1,181 @@
+{
+  "id": "notion",
+  "name": "Notion",
+  "category": "data",
+  "icon": "file-text",
+  "brand": "notion",
+  "docs": "https://developers.notion.com/reference/intro",
+  "summary": "Create pages, add blocks and query databases with an internal integration token.",
+  "baseUrl": "https://api.notion.com/v1",
+  "settings": {
+    "database_id": {
+      "label": "Database id (default for actions, needed for the trigger)",
+      "pattern": "^[A-Za-z0-9-]{32,36}$",
+      "example": "8a3b1c2d4e5f60718293a4b5c6d7e8f9",
+      "optional": true
+    }
+  },
+  "auth": {
+    "kind": "bearer"
+  },
+  "setup": {
+    "console": "https://www.notion.so/profile/integrations",
+    "steps": [
+      "Create an internal integration with the Read content and Insert content capabilities, and copy its token into the box below.",
+      "In Notion open each database or page you want ERZA to use, choose Connections, and add your integration; it sees nothing you do not share with it.",
+      "Optionally paste a database id above to use as the default and to watch it for changes."
+    ]
+  },
+  "check": {
+    "path": "/users/me"
+  },
+  "actions": [
+    {
+      "id": "create-page",
+      "title": "Create a page",
+      "summary": "Creates a page in a database.",
+      "method": "POST",
+      "path": "/pages",
+      "headers": {
+        "Notion-Version": "2022-06-28"
+      },
+      "body": {
+        "parent": {
+          "database_id": "{database_id}"
+        },
+        "properties": "{properties}",
+        "children": "{children}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "database_id": {
+            "type": "string",
+            "title": "Database id"
+          },
+          "properties": {
+            "type": "object",
+            "title": "Properties (Notion JSON)"
+          },
+          "children": {
+            "type": "array",
+            "title": "Content blocks"
+          }
+        },
+        "required": [
+          "database_id",
+          "properties"
+        ]
+      },
+      "risky": "share",
+      "output": {
+        "extract": {
+          "id": "id",
+          "url": "url"
+        }
+      }
+    },
+    {
+      "id": "append-blocks",
+      "title": "Add blocks to a page",
+      "summary": "Appends content blocks to a page or block.",
+      "method": "PATCH",
+      "path": "/blocks/{block_id}/children",
+      "headers": {
+        "Notion-Version": "2022-06-28"
+      },
+      "body": {
+        "children": "{children}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "title": "Page or block id"
+          },
+          "children": {
+            "type": "array",
+            "title": "Blocks (Notion JSON)"
+          }
+        },
+        "required": [
+          "block_id",
+          "children"
+        ]
+      },
+      "risky": "share",
+      "output": {
+        "extract": "results"
+      }
+    },
+    {
+      "id": "query-database",
+      "title": "Query a database",
+      "summary": "Reads pages of a database, optionally filtered and sorted.",
+      "method": "POST",
+      "path": "/databases/{database_id}/query",
+      "headers": {
+        "Notion-Version": "2022-06-28"
+      },
+      "body": {
+        "filter": "{filter}",
+        "sorts": "{sorts}",
+        "page_size": "{limit}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "database_id": {
+            "type": "string",
+            "title": "Database id"
+          },
+          "filter": {
+            "type": "object",
+            "title": "Filter (Notion JSON)"
+          },
+          "sorts": {
+            "type": "array",
+            "title": "Sorts"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "database_id"
+        ]
+      },
+      "output": {
+        "extract": "results"
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling",
+      "id": "database-changed",
+      "title": "Page added or edited in a database",
+      "summary": "Needs the Database id filled on the connection. Starts a run when a page is created or its last edited time changes.",
+      "request": {
+        "method": "POST",
+        "path": "/databases/{database_id}/query",
+        "headers": {
+          "Notion-Version": "2022-06-28"
+        },
+        "body": {
+          "sorts": [
+            {
+              "timestamp": "last_edited_time",
+              "direction": "descending"
+            }
+          ],
+          "page_size": 25
+        }
+      },
+      "itemsPath": "results",
+      "idPath": "id+last_edited_time"
+    }
+  ]
+}

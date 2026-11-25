@@ -1,0 +1,23 @@
+{
+  "source": "docs",
+  "action": "get-message",
+  "request": {
+    "method": "IMAP",
+    "path": "UID FETCH 7 (BODY.PEEK[])"
+  },
+  "response": {
+    "status": 0,
+    "body": {
+      "uid": 7,
+      "subject": "Invoice",
+      "text": "Please find it attached.",
+      "attachments": [
+        {
+          "name": "invoice.pdf",
+          "type": "application/pdf",
+          "size": 1200
+        }
+      ]
+    }
+  }
+}

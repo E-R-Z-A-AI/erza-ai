@@ -1,0 +1,10 @@
+{
+  "workspaces": [
+    {
+      "id": "ws_eef77974-eca3-430b-b60c-2caaae1e2a88",
+      "name": "Personal",
+      "kind": "personal",
+      "createdAt": "2026-11-17T20:05:48.558Z"
+    }
+  ]
+}

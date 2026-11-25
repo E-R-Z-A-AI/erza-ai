@@ -1,0 +1,22 @@
+[
+  "شو رأيك نعمل commit للتغييرات قبل ما نروح؟",
+  "بدي أعمل branch جديد اسمه fix-login وبعدين أعمل push",
+  "شغّل tests كلها وخبرني إذا في شي فشل",
+  "خلي Claude يراجع diff قبل ما ندمج",
+  "ERZA افتحلي worktree تاع المشروع",
+  "ليش server واقف وما عم يرد علينا؟",
+  "اعمل merge للـ branch على main بس انتبه على conflicts",
+  "بدي Codex يكتب unit tests للصفحة الجديدة",
+  "هاي API بترجع error كل ما أبعت request",
+  "ممكن تعمل pull وتشوفلي شو تغيّر من امبارح؟",
+  "deploy اليوم لازم يخلص قبل الساعة خمسة",
+  "شوف log وقللي شو المشكلة بdatabase",
+  "خلينا نفتح session جديدة على مشروع الموقع",
+  "مين غيّر config تاع docker؟",
+  "بدنا نعمل review للـ pull request قبل ما نعمل release",
+  "كمّل شغل agent بس لا تعمل push لحالك",
+  "build فشل لأنه في dependency ناقصة",
+  "سجّل ملاحظة إنه bug رجع بعد ما صلحناه",
+  "شو حالة tasks اللي على GitHub هاليوم؟",
+  "وقّف session وارجع للـ commit اللي قبل"
+]

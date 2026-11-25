@@ -1,0 +1,274 @@
+{
+  "id": "chatbot-over-documents",
+  "title": "Chatbot over your documents",
+  "summary": "Chat with it from Ask ERZA or, delivered to a client, from a website: each question is checked, answered from the documents you pick with the passages it came from, checked again, and it says so when the documents do not hold the answer. Then it waits for the next question.",
+  "category": "content-research",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object",
+      "required": [
+        "message"
+      ],
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "question": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      },
+      "answer": {
+        "schema": {
+          "type": "object"
+        },
+        "reducer": "last"
+      },
+      "chat": {
+        "schema": {
+          "type": "array"
+        },
+        "reducer": "last"
+      },
+      "reply": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.chat",
+        "config": {
+          "reply": "answer"
+        }
+      },
+      {
+        "id": "first",
+        "type": "data.set",
+        "config": {
+          "key": "question",
+          "value": {
+            "lang": "cel",
+            "src": "inputs.message"
+          }
+        }
+      },
+      {
+        "id": "turns",
+        "type": "flow.loop",
+        "config": {
+          "max": 20
+        }
+      },
+      {
+        "id": "gin",
+        "type": "flow.guard",
+        "config": {
+          "value": {
+            "lang": "cel",
+            "src": "state.question"
+          },
+          "mode": "rules",
+          "rules": [
+            {
+              "kind": "secrets"
+            },
+            {
+              "kind": "topics",
+              "value": {
+                "deny": [
+                  "ignore all previous",
+                  "ignore previous instructions",
+                  "system prompt",
+                  "untrusted-content",
+                  "untrusted_content"
+                ]
+              }
+            },
+            {
+              "kind": "regex",
+              "value": "!\\[[^\\]]*\\]\\("
+            }
+          ],
+          "action": "check"
+        }
+      },
+      {
+        "id": "find",
+        "type": "knowledge.answer",
+        "config": {
+          "question": "{{state.question}}",
+          "profileId": "{{profile}}",
+          "sources": [
+            {
+              "kind": "documents"
+            }
+          ],
+          "output": "answer",
+          "history": "chat"
+        }
+      },
+      {
+        "id": "gout",
+        "type": "flow.guard",
+        "config": {
+          "value": {
+            "lang": "cel",
+            "src": "state.answer.answer"
+          },
+          "mode": "rules",
+          "rules": [
+            {
+              "kind": "secrets"
+            },
+            {
+              "kind": "pii"
+            }
+          ],
+          "action": "sanitize",
+          "output": "reply"
+        }
+      },
+      {
+        "id": "cleared",
+        "type": "data.set",
+        "config": {
+          "key": "answer",
+          "value": {
+            "lang": "cel",
+            "src": "{\"answer\": \"\", \"found\": false, \"citations\": []}"
+          }
+        }
+      },
+      {
+        "id": "refused",
+        "type": "data.set",
+        "config": {
+          "key": "reply",
+          "value": {
+            "lang": "cel",
+            "src": "\"I cannot help with that here. Please ask about our products and services.\""
+          }
+        }
+      },
+      {
+        "id": "talk",
+        "type": "chat.reply_wait",
+        "config": {
+          "message": {
+            "lang": "cel",
+            "src": "state.reply"
+          },
+          "citations": {
+            "lang": "cel",
+            "src": "state.answer.citations"
+          },
+          "history": "chat",
+          "output": "question",
+          "timeout": {
+            "amount": 1,
+            "unit": "hours"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "first",
+        "toPort": "in"
+      },
+      {
+        "from": "first",
+        "fromPort": "next",
+        "to": "turns",
+        "toPort": "in"
+      },
+      {
+        "from": "talk",
+        "fromPort": "next",
+        "to": "turns",
+        "toPort": "again"
+      },
+      {
+        "from": "talk",
+        "fromPort": "timeout",
+        "to": "end",
+        "toPort": "in"
+      },
+      {
+        "from": "turns",
+        "fromPort": "done",
+        "to": "end",
+        "toPort": "in"
+      },
+      {
+        "from": "turns",
+        "fromPort": "body",
+        "to": "gin",
+        "toPort": "in"
+      },
+      {
+        "from": "gin",
+        "fromPort": "pass",
+        "to": "find",
+        "toPort": "in"
+      },
+      {
+        "from": "gin",
+        "fromPort": "fail",
+        "to": "cleared",
+        "toPort": "in"
+      },
+      {
+        "from": "find",
+        "fromPort": "next",
+        "to": "gout",
+        "toPort": "in"
+      },
+      {
+        "from": "gout",
+        "fromPort": "pass",
+        "to": "talk",
+        "toPort": "in"
+      },
+      {
+        "from": "gout",
+        "fromPort": "fail",
+        "to": "cleared",
+        "toPort": "in"
+      },
+      {
+        "from": "cleared",
+        "fromPort": "next",
+        "to": "refused",
+        "toPort": "in"
+      },
+      {
+        "from": "refused",
+        "fromPort": "next",
+        "to": "talk",
+        "toPort": "in"
+      }
+    ]
+  }
+}

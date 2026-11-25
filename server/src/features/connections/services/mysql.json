@@ -1,0 +1,137 @@
+{
+  "id": "mysql",
+  "name": "MySQL database",
+  "category": "data",
+  "icon": "database",
+  "brand": "mysql",
+  "docs": "https://dev.mysql.com/doc/refman/8.0/en/",
+  "summary": "Run parameterized queries (read-only unless the connection allows writes) and start workflows on new rows.",
+  "baseUrl": "mysql://{host}:{port}",
+  "transport": "mysql",
+  "settings": {
+    "host": {
+      "label": "Host",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$",
+      "example": "db.example.com"
+    },
+    "port": {
+      "label": "Port",
+      "pattern": "^[0-9]{1,5}$",
+      "example": "3306"
+    },
+    "database": {
+      "label": "Database name",
+      "pattern": "^[A-Za-z0-9_.-]{1,63}$",
+      "example": "app"
+    },
+    "ssl": {
+      "label": "Encrypt the connection (require or disable)",
+      "pattern": "^(require|disable)$",
+      "example": "require"
+    },
+    "allow_writes": {
+      "label": "Allow writes (yes or no)",
+      "pattern": "^(yes|no)$",
+      "example": "no"
+    },
+    "watch_table": {
+      "label": "Table to watch for new rows",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$",
+      "example": "orders",
+      "optional": true
+    },
+    "watch_column": {
+      "label": "Column that grows with new rows (id or created_at)",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$",
+      "example": "id",
+      "optional": true
+    }
+  },
+  "auth": {
+    "kind": "basic",
+    "labels": {
+      "username": "Database user",
+      "password": "Password"
+    }
+  },
+  "setup": {
+    "console": "https://dev.mysql.com/doc/refman/8.0/en/create-user.html",
+    "steps": [
+      "Create a MySQL user for ERZA with SELECT on only the tables it should read. Do not use root.",
+      "Keep Allow writes at no unless a workflow must change data; even then the write action asks you every time.",
+      "Queries use ? placeholders and a separate list of values, never text pasted into the SQL."
+    ]
+  },
+  "actions": [
+    {
+      "id": "query",
+      "title": "Run a read-only query",
+      "summary": "Runs one SELECT with ? placeholders in a read-only transaction; rows are capped.",
+      "method": "POST",
+      "path": "/",
+      "db": "read",
+      "input": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string",
+            "title": "SQL with ? placeholders"
+          },
+          "params": {
+            "type": "array",
+            "title": "Values for the placeholders"
+          }
+        },
+        "required": [
+          "sql"
+        ]
+      }
+    },
+    {
+      "id": "execute",
+      "title": "Run a statement that changes data",
+      "summary": "Runs one INSERT, UPDATE or DELETE with ? placeholders. Needs Allow writes on the connection and your approval.",
+      "method": "POST",
+      "path": "/",
+      "db": "write",
+      "risky": "delete",
+      "input": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string",
+            "title": "SQL with ? placeholders"
+          },
+          "params": {
+            "type": "array",
+            "title": "Values for the placeholders"
+          }
+        },
+        "required": [
+          "sql"
+        ]
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling",
+      "id": "new-row",
+      "title": "New row",
+      "summary": "Starts for each new row in the watched table (the watch column must grow, such as id or created_at). Each row carries row_id, the column's value.",
+      "request": {
+        "path": "/"
+      },
+      "watch": {
+        "table": "watch_table",
+        "column": "watch_column"
+      },
+      "itemsPath": "rows",
+      "idPath": "row_id",
+      "cursor": {
+        "param": "cursor",
+        "path": "row_id"
+      }
+    }
+  ]
+}

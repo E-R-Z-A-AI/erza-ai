@@ -1,0 +1,105 @@
+{
+  "id": "pull-request-triage",
+  "title": "Pull request triage",
+  "summary": "A signed webhook delivers a pull request; a model rates it and you are told only when it looks blocking.",
+  "category": "software-delivery",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "review": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.webhook",
+        "config": {
+          "secret": "PR_HOOK_SECRET"
+        }
+      },
+      {
+        "id": "rate",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Review the pull request in the inputs. Answer with one word, \"blocking\" or \"fine\", then a short reason on the next line.",
+          "output": "review"
+        }
+      },
+      {
+        "id": "route",
+        "type": "flow.router",
+        "config": {
+          "cases": [
+            "blocking"
+          ]
+        }
+      },
+      {
+        "id": "alert",
+        "type": "notify",
+        "config": {
+          "title": "A pull request looks blocking",
+          "message": {
+            "lang": "cel",
+            "src": "state.review"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "rate",
+        "toPort": "in"
+      },
+      {
+        "from": "rate",
+        "fromPort": "next",
+        "to": "route",
+        "toPort": "in"
+      },
+      {
+        "from": "route",
+        "fromPort": "blocking",
+        "to": "alert",
+        "toPort": "in",
+        "when": {
+          "lang": "cel",
+          "src": "startsWith(state.review, \"blocking\")"
+        }
+      },
+      {
+        "from": "route",
+        "fromPort": "default",
+        "to": "end",
+        "toPort": "in"
+      },
+      {
+        "from": "alert",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

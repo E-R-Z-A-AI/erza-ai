@@ -1,0 +1,48 @@
+{
+  "id": "postgres",
+  "name": "PostgreSQL database",
+  "category": "data",
+  "icon": "database",
+  "brand": "postgresql",
+  "docs": "https://www.postgresql.org/docs/current/",
+  "summary": "Run parameterized queries (read-only unless the connection allows writes) and start workflows on new rows.",
+  "baseUrl": "postgres://{host}:{port}",
+  "transport": "postgres",
+  "settings": {
+    "host": { "label": "Host", "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$", "example": "db.example.com" },
+    "port": { "label": "Port", "pattern": "^[0-9]{1,5}$", "example": "5432" },
+    "database": { "label": "Database name", "pattern": "^[A-Za-z0-9_.-]{1,63}$", "example": "app" },
+    "ssl": { "label": "Encrypt the connection (require or disable)", "pattern": "^(require|disable)$", "example": "require" },
+    "allow_writes": { "label": "Allow writes (yes or no)", "pattern": "^(yes|no)$", "example": "no" },
+    "watch_table": { "label": "Table to watch for new rows", "pattern": "^[a-z][a-z0-9_]{0,31}$", "example": "orders", "optional": true },
+    "watch_column": { "label": "Column that grows with new rows (id or created_at)", "pattern": "^[a-z][a-z0-9_]{0,31}$", "example": "id", "optional": true }
+  },
+  "auth": { "kind": "basic", "labels": { "username": "Database user", "password": "Password" } },
+  "setup": {
+    "console": "https://www.postgresql.org/docs/current/sql-createrole.html",
+    "steps": [
+      "Create a database user for ERZA with SELECT on only the tables it should read. Do not use an admin account.",
+      "Keep Allow writes at no unless a workflow must change data; even then the write action asks you every time.",
+      "Queries use placeholders ($1, $2) and a separate list of values, never text pasted into the SQL."
+    ]
+  },
+  "actions": [
+    {
+      "id": "query", "title": "Run a read-only query", "summary": "Runs one SELECT with $1, $2 placeholders; the database refuses any change. Rows are capped.",
+      "method": "POST", "path": "/", "db": "read",
+      "input": { "type": "object", "properties": { "sql": { "type": "string", "title": "SQL with $1, $2 placeholders" }, "params": { "type": "array", "title": "Values for the placeholders" } }, "required": ["sql"] }
+    },
+    {
+      "id": "execute", "title": "Run a statement that changes data", "summary": "Runs one INSERT, UPDATE or DELETE with placeholders. Needs Allow writes on the connection and your approval.",
+      "method": "POST", "path": "/", "db": "write", "risky": "delete",
+      "input": { "type": "object", "properties": { "sql": { "type": "string", "title": "SQL with $1, $2 placeholders" }, "params": { "type": "array", "title": "Values for the placeholders" } }, "required": ["sql"] }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling", "id": "new-row", "title": "New row", "summary": "Starts for each new row in the watched table (the watch column must grow, such as id or created_at). Each row carries row_id, the column's value.",
+      "request": { "path": "/" }, "watch": { "table": "watch_table", "column": "watch_column" },
+      "itemsPath": "rows", "idPath": "row_id", "cursor": { "param": "cursor", "path": "row_id" }
+    }
+  ]
+}

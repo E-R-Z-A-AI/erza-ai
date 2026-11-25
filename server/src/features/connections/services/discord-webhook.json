@@ -1,0 +1,71 @@
+{
+  "id": "discord-webhook",
+  "name": "Discord webhook",
+  "category": "chat",
+  "icon": "message-square",
+  "brand": "discord",
+  "docs": "https://discord.com/developers/docs/resources/webhook#execute-webhook",
+  "summary": "Post to one channel with a webhook address, no bot needed.",
+  "baseUrl": "https://discord.com/api/webhooks/{webhook_id}",
+  "settings": {
+    "webhook_id": {
+      "label": "Webhook id (the number after /webhooks/)",
+      "pattern": "^[0-9]{5,30}$",
+      "example": "123456789012345678"
+    }
+  },
+  "auth": {
+    "kind": "api_key",
+    "in": "path",
+    "name": "token"
+  },
+  "setup": {
+    "console": "https://support.discord.com/hc/en-us/articles/228383668",
+    "steps": [
+      "In Discord open Channel Settings, Integrations, Webhooks, New Webhook, and Copy Webhook URL.",
+      "The address looks like https://discord.com/api/webhooks/<id>/<token>. Put the id in the first box and the token in the API key box below."
+    ]
+  },
+  "actions": [
+    {
+      "id": "send-message",
+      "title": "Post to the channel",
+      "summary": "Posts text to the webhook channel.",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "user-agent": "DiscordBot (https://erza.local, 1)"
+      },
+      "query": {
+        "wait": "true"
+      },
+      "body": {
+        "content": "{content}",
+        "username": "{username}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "title": "Message"
+          },
+          "username": {
+            "type": "string",
+            "title": "Display name"
+          }
+        },
+        "required": [
+          "content"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id"
+        }
+      }
+    }
+  ],
+  "triggers": []
+}

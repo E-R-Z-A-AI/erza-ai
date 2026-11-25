@@ -1,0 +1,137 @@
+{
+  "id": "twilio",
+  "name": "Twilio",
+  "category": "chat",
+  "icon": "phone",
+  "docs": "https://www.twilio.com/docs/messaging/api/message-resource",
+  "summary": "Send and list SMS and start workflows from incoming SMS.",
+  "baseUrl": "https://api.twilio.com/2010-04-01/Accounts/{account_sid}",
+  "settings": {
+    "account_sid": {
+      "label": "Account SID",
+      "pattern": "^AC[a-f0-9]{32}$",
+      "example": "ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  },
+  "auth": {
+    "kind": "basic"
+  },
+  "setup": {
+    "console": "https://console.twilio.com",
+    "steps": [
+      "On the Twilio Console home page copy the Account SID into the first box and again as the username below.",
+      "Copy the Auth Token as the password below.",
+      "For incoming SMS: open the number, Messaging, A message comes in, set Webhook (HTTP POST) to the address shown on the connection, and put the Auth Token into the signing secret."
+    ]
+  },
+  "signingSecret": {
+    "label": "Auth token",
+    "help": "Twilio signs every webhook with your Auth Token (X-Twilio-Signature). ERZA checks it against the address Twilio called."
+  },
+  "check": {
+    "path": "/Messages.json"
+  },
+  "actions": [
+    {
+      "id": "send-sms",
+      "title": "Send an SMS",
+      "summary": "Sends a text message. Each message is billed by Twilio.",
+      "method": "POST",
+      "path": "/Messages.json",
+      "bodyFormat": "form",
+      "body": {
+        "To": "{to}",
+        "From": "{from}",
+        "MessagingServiceSid": "{messaging_service_sid}",
+        "Body": "{body}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "title": "To (E.164 number)"
+          },
+          "from": {
+            "type": "string",
+            "title": "From (your Twilio number)"
+          },
+          "messaging_service_sid": {
+            "type": "string",
+            "title": "Messaging service SID (instead of From)"
+          },
+          "body": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "required": [
+          "to",
+          "body"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "sid": "sid",
+          "status": "status"
+        }
+      }
+    },
+    {
+      "id": "list-messages",
+      "title": "List messages",
+      "summary": "Lists recent messages, newest first.",
+      "method": "GET",
+      "path": "/Messages.json",
+      "query": {
+        "PageSize": "{limit}",
+        "To": "{to}",
+        "From": "{from}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          },
+          "to": {
+            "type": "string",
+            "title": "Only to this number"
+          },
+          "from": {
+            "type": "string",
+            "title": "Only from this number"
+          }
+        }
+      },
+      "output": {
+        "extract": "messages"
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook",
+      "id": "sms-received",
+      "title": "SMS received",
+      "summary": "Starts when a message arrives on a Twilio number.",
+      "event": {
+        "from": "body",
+        "name": "SmsStatus",
+        "equals": "received"
+      },
+      "verify": {
+        "scheme": "hmac-sha1",
+        "header": "x-twilio-signature",
+        "signed": "{url}{form}",
+        "encoding": "base64"
+      },
+      "deliveryId": {
+        "from": "body",
+        "name": "MessageSid"
+      }
+    }
+  ]
+}

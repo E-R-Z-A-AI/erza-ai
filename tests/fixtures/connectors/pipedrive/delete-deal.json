@@ -1,0 +1,16 @@
+{
+  "source": "docs",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/deals/42"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "id": 42
+      }
+    }
+  }
+}

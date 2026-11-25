@@ -1,0 +1,90 @@
+{
+  "id": "discord",
+  "name": "Discord",
+  "category": "chat",
+  "icon": "message-square",
+  "brand": "discord",
+  "docs": "https://discord.com/developers/docs/resources/message",
+  "summary": "Send messages and list channels with a bot token. Starting workflows from Discord interactions needs Ed25519 signature checks, which ERZA does not do yet.",
+  "baseUrl": "https://discord.com/api/v10",
+  "auth": {
+    "kind": "api_key",
+    "in": "header",
+    "name": "Authorization",
+    "prefix": "Bot "
+  },
+  "setup": {
+    "console": "https://discord.com/developers/applications",
+    "steps": [
+      "Open the Discord developer portal and choose New Application.",
+      "Under Bot, choose Reset Token and copy the token into the API key box below (ERZA adds the word Bot for you).",
+      "Invite the bot to your server with the bot scope and the permissions View Channels and Send Messages.",
+      "To post without a bot, use the Discord webhook service instead."
+    ]
+  },
+  "check": {
+    "path": "/users/@me"
+  },
+  "actions": [
+    {
+      "id": "send-message",
+      "title": "Send a channel message",
+      "summary": "Posts text to a channel as the bot.",
+      "method": "POST",
+      "path": "/channels/{channel_id}/messages",
+      "headers": {
+        "user-agent": "DiscordBot (https://erza.local, 1)"
+      },
+      "body": {
+        "content": "{content}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "title": "Channel id"
+          },
+          "content": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "required": [
+          "channel_id",
+          "content"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id",
+          "channel_id": "channel_id"
+        }
+      }
+    },
+    {
+      "id": "list-channels",
+      "title": "List channels",
+      "summary": "Lists the channels of a server the bot is in.",
+      "method": "GET",
+      "path": "/guilds/{guild_id}/channels",
+      "headers": {
+        "user-agent": "DiscordBot (https://erza.local, 1)"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "guild_id": {
+            "type": "string",
+            "title": "Server id"
+          }
+        },
+        "required": [
+          "guild_id"
+        ]
+      }
+    }
+  ],
+  "triggers": []
+}

@@ -1,0 +1,12 @@
+{
+  "source": "docs",
+  "action": "list-push",
+  "request": {
+    "method": "RESP",
+    "path": "RPUSH l x"
+  },
+  "response": {
+    "status": 0,
+    "body": ":1"
+  }
+}

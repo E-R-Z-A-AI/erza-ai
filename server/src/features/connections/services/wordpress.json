@@ -1,0 +1,63 @@
+{
+  "id": "wordpress",
+  "name": "WordPress",
+  "category": "content",
+  "icon": "newspaper",
+  "docs": "https://developer.wordpress.org/rest-api/reference/posts/",
+  "summary": "List and read posts, write drafts, publish and trash posts on your WordPress site, with an Application Password.",
+  "baseUrl": "https://{site}/wp-json/wp/v2",
+  "settings": { "site": { "label": "Site address (host and folder, no https://)", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+(/[a-z0-9._~-]+)*$", "example": "blog.example.com" } },
+  "auth": { "kind": "basic", "labels": { "username": "WordPress user name", "password": "Application Password" } },
+  "setup": {
+    "console": "https://wordpress.org/documentation/article/application-passwords/",
+    "steps": [
+      "Create a WordPress user just for ERZA with the Author or Editor role: an Application Password carries every right of its user, and WordPress has no narrower scopes.",
+      "Sign in as that user, open Users, Profile, Application Passwords, give it the name ERZA and choose Add New Application Password.",
+      "Copy the password WordPress shows once. Your site must be served over HTTPS; WordPress refuses Application Passwords otherwise.",
+      "Enter the site address without https:// (blog.example.com, or example.com/blog for a site in a folder), the user name and the password."
+    ]
+  },
+  "check": { "path": "/users/me" },
+  "limits": { "buckets": { "default": { "perMinute": 60 } }, "concurrent": 2 },
+  "actions": [
+    {
+      "id": "list-posts", "title": "List posts", "summary": "Lists published posts page by page, newest first, with their rendered title and text.",
+      "method": "GET", "path": "/posts", "query": { "orderby": "date", "order": "desc", "search": "{search}" },
+      "input": { "type": "object", "properties": { "search": { "type": "string", "title": "Only posts containing" } } },
+      "untrusted": true,
+      "paginate": { "mode": "page", "param": "page", "size": { "param": "per_page", "value": 100 }, "itemsPath": "." }
+    },
+    {
+      "id": "get-post", "title": "Read a post", "summary": "Reads one post by id: its title, text, status and address, as written on the site.",
+      "method": "GET", "path": "/posts/{id}",
+      "input": { "type": "object", "properties": { "id": { "type": "integer", "title": "Post id" } }, "required": ["id"] },
+      "untrusted": true,
+      "output": { "extract": { "id": "id", "title": "title.rendered", "content": "content.rendered", "status": "status", "link": "link" } }
+    },
+    {
+      "id": "create-draft", "title": "Write a draft", "summary": "Saves a new post as a draft; nobody outside the site sees it until it is published.",
+      "method": "POST", "path": "/posts", "body": { "title": "{title}", "content": "{content}", "excerpt": "{excerpt}", "status": "draft" },
+      "input": { "type": "object", "properties": { "title": { "type": "string", "title": "Title" }, "content": { "type": "string", "title": "Text (HTML allowed)" }, "excerpt": { "type": "string", "title": "Excerpt" } }, "required": ["title", "content"] },
+      "output": { "extract": { "id": "id", "status": "status", "link": "link" } }
+    },
+    {
+      "id": "publish-post", "title": "Publish a post", "summary": "Publishes an existing draft, so everyone who visits the site can read it.",
+      "method": "POST", "path": "/posts/{id}", "body": { "status": "publish" }, "risky": "publish",
+      "input": { "type": "object", "properties": { "id": { "type": "integer", "title": "Post id" } }, "required": ["id"] },
+      "output": { "extract": { "id": "id", "status": "status", "link": "link" } }
+    },
+    {
+      "id": "delete-post", "title": "Move a post to the trash", "summary": "Moves a post to the trash, where it stays until someone empties it on the site.",
+      "method": "DELETE", "path": "/posts/{id}", "risky": "delete",
+      "input": { "type": "object", "properties": { "id": { "type": "integer", "title": "Post id" } }, "required": ["id"] },
+      "output": { "extract": { "id": "id", "status": "status" } }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling", "id": "new-post", "title": "New or changed post", "summary": "Starts when a post is published or changed on the site, checked newest first.",
+      "request": { "path": "/posts", "query": { "orderby": "date", "order": "desc", "per_page": "20" } },
+      "idPath": "id+modified"
+    }
+  ]
+}

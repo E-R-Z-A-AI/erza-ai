@@ -1,0 +1,11 @@
+{
+  "source": "docs",
+  "request": {
+    "method": "DELETE",
+    "path": "/rest/posts/urn%3Ali%3Ashare%3A7000000000000000001"
+  },
+  "response": {
+    "status": 204,
+    "body": ""
+  }
+}

@@ -1,0 +1,387 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@font-face {
+  font-family: "Sora";
+  src: url("/fonts/sora-latin.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Sora";
+  src: url("/fonts/sora-latin-ext.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* The rail stays dark in both themes; the light theme changes the work surface only. */
+:root {
+  --rail: #151515;
+  --rail-raised: #1b1b1b;
+  --rail-hover: #222222;
+  --rail-active: #2a2a2a;
+  --rail-ink: #f1f0f0;
+  --rail-muted: #aeabac;
+  --rail-bad: #ff9a7a;
+  --rail-rule: #2c2c2c;
+  --rail-live: #ff5d73;
+  --ground: #f4f3f3;
+  --paper: #ffffff;
+  --raised: #f0eeee;
+  --sunk: #ebe9e9;
+  --ink: #1c1b1b;
+  --muted: #565253;
+  --faint: #6a6667;
+  --rule: #e2dfdf;
+  --rule-strong: #d4d0d0;
+  --bubble: #ffffff;
+  --bubble-hi: #f0eeee;
+  --bubble-press: #e4e1e1;
+  --user: #f3d9df;
+  --accent: #cf1f3c;
+  --accent-hi: #b3122f;
+  --fix-soft: #f7e6de;
+  --state-idle: #cf1f3c;
+  --state-listening: #8a6a76;
+  --state-thinking: #8a5a00;
+  --state-speaking: #b3122f;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-hover: 150ms;
+  --dur-fact: 220ms;
+  --dur-arrive: 260ms;
+  --dur-rail: 300ms;
+  /* A control's edge must reach 3:1 against bubble and bubble-hi (WCAG 1.4.11). */
+  --field: #858182;
+  --ok: #0f7a54;
+  --ok-soft: #e3f0eb;
+  --bad: #b3411a;
+  --bad-soft: #f6e8e2;
+  --warn: #8a5a00;
+  --warn-soft: #f2ebdd;
+  --live: #b3122f;
+  --live-soft: #f7e4e8;
+  --live-fill: #cf1f3c;
+  --neutral: #565253;
+  --neutral-soft: #f0eeee;
+  --focus: #b3122f;
+  --on-live: #ffffff;
+  --glow: 200 16 46;
+  --line-1: #2f6fd0;
+  --line-2: #1f8a83;
+  --line-3: #7a4fc4;
+  --line-4: #c0447f;
+  --line-5: #b8662e;
+  --line-6: #6f8a25;
+  --line-7: #4f6b91;
+  --line-8: #9a3f62;
+  /* Chart series that are not states: a luminance ramp, so they part without hue and survive colour blindness. */
+  --chart-1: #1c1c23;
+  --chart-2: #5b5b67;
+  --chart-3: #8d8d99;
+  --chart-ok: #0f7a54;
+  --chart-warn: #8a5a00;
+  --chart-context: #868692;
+  --cat-start: #18794e;
+  --cat-ai: #c8102e;
+  --cat-flow: #2f5fb3;
+  --cat-data: #6a4cb5;
+  --cat-tools: #0e7380;
+  --cat-human: #8a5705;
+  --cat-time: #546473;
+  --cat-project: #a8478b;
+  --shadow-ink: 12 12 16;
+  --rail-w: 228px;
+  --rail-w-compact: 64px;
+  --topbar-h: 3.25rem;
+  --tabbar-h: 3.5rem;
+  /* The smallest target a finger gets on a touch screen (WCAG 2.5.5). */
+  --hit: 44px;
+  /* What a bottom-docked element keeps clear of: the phone tab bar, nothing on wide screens. */
+  --dock-b: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+  --drawer-w: 284px;
+  --state-col: 132px;
+  --state-col-wide: 208px;
+  --panel-w: 420px;
+  --list-w: 288px;
+  --read-w: 46rem;
+  --context-w: 300px;
+  color-scheme: light;
+}
+
+@media (min-width: 64rem) { :root { --dock-b: 0px; } }
+
+[data-theme="dark"] {
+  --rail: #151515;
+  --rail-raised: #1b1b1b;
+  --rail-hover: #222222;
+  --rail-active: #2a2a2a;
+  --rail-ink: #f1f0f0;
+  --rail-muted: #aeabac;
+  --rail-rule: #2c2c2c;
+  --ground: #1b1b1b;
+  --paper: #2a2a2a;
+  --raised: #333333;
+  --sunk: #151515;
+  --bubble: #2a2a2a;
+  --bubble-hi: #333333;
+  --bubble-press: #424242;
+  --user: #4a1022;
+  --accent: #cf1f3c;
+  --accent-hi: #e0294a;
+  --fix-soft: #2a1a14;
+  --state-idle: #cf1f3c;
+  --state-listening: #d9c3cc;
+  --state-thinking: #f0b84f;
+  --state-speaking: #ff3c5a;
+  --ink: #f1f0f0;
+  --muted: #aeabac;
+  --faint: #9d9a9b;
+  --rule: #2c2c2c;
+  --rule-strong: #424242;
+  --field: #7e7b7c;
+  --ok: #4fd6a0;
+  --ok-soft: #14291f;
+  --bad: #ff8459;
+  --bad-soft: #2d1a12;
+  --warn: #f0b84f;
+  --warn-soft: #2a1f08;
+  --live: #ff5d73;
+  --live-soft: #33141d;
+  --live-fill: #cf1f3c;
+  --neutral: #aeabac;
+  --neutral-soft: #333333;
+  --focus: #ff5d73;
+  --glow: 255 60 90;
+  --line-1: #6e9bff;
+  --line-2: #4cc2b8;
+  --line-3: #a98bf0;
+  --line-4: #ec7fb1;
+  --line-5: #e39a60;
+  --line-6: #a6c25a;
+  --line-7: #8aa6cc;
+  --line-8: #d27e9d;
+  --chart-1: #e6e6ee;
+  --chart-2: #a3a3b2;
+  --chart-3: #6c6c7b;
+  --chart-ok: #2fa87a;
+  --chart-warn: #bd8726;
+  --chart-context: #767685;
+  --cat-start: #4fd6a0;
+  --cat-ai: #ff5d73;
+  --cat-flow: #7aa7ff;
+  --cat-data: #b39dff;
+  --cat-tools: #4cc9d6;
+  --cat-human: #f0b84f;
+  --cat-time: #9db0c0;
+  --cat-project: #e58fcb;
+  --shadow-ink: 0 0 0;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-rail: var(--rail);
+  --color-rail-raised: var(--rail-raised);
+  --color-rail-ink: var(--rail-ink);
+  --color-rail-muted: var(--rail-muted);
+  --color-rail-hover: var(--rail-hover);
+  --color-rail-active: var(--rail-active);
+  --color-rail-bad: var(--rail-bad);
+  --color-rail-rule: var(--rail-rule);
+  --color-rail-live: var(--rail-live);
+  --color-ground: var(--ground);
+  --color-paper: var(--paper);
+  --color-raised: var(--raised);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-field: var(--field);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-live: var(--live);
+  --color-live-soft: var(--live-soft);
+  --color-live-fill: var(--live-fill);
+  --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-on-live: var(--on-live);
+  --color-bubble: var(--bubble);
+  --color-bubble-hi: var(--bubble-hi);
+  --color-bubble-press: var(--bubble-press);
+  --color-user: var(--user);
+  --color-accent: var(--accent);
+  --color-accent-hi: var(--accent-hi);
+  --color-fix-soft: var(--fix-soft);
+  --color-state-idle: var(--state-idle);
+  --color-state-listening: var(--state-listening);
+  --color-state-thinking: var(--state-thinking);
+  --color-state-speaking: var(--state-speaking);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-ok: var(--chart-ok);
+  --color-chart-warn: var(--chart-warn);
+  --color-chart-context: var(--chart-context);
+  /* Seven steps; the role names stay so each call site keeps saying what the text is. */
+  --text-label: 12px;
+  --text-caption: 12px;
+  --text-meta: 13px;
+  --text-note: 13px;
+  --text-body: 14px;
+  --text-item: 14px;
+  --text-read: 15px;
+  --text-heading: 15px;
+  --text-title: 17px;
+  --text-title-lg: 20px;
+  --text-page: 22px;
+  --radius-cell: 6px;
+  --radius-box: 12px;
+  --radius-panel: 16px;
+  --shadow-card: none;
+  --shadow-pop: 0 18px 44px -12px rgb(var(--shadow-ink) / 0.45), 0 2px 8px rgb(var(--shadow-ink) / 0.12);
+  --shadow-glow: 0 0 0 1px rgb(255 93 115 / 0.4), 0 8px 18px -8px rgb(0 0 0 / 0.6);
+  --font-sans: "Sora", "Segoe UI Variable Text", "Segoe UI", "Noto Sans Arabic", "Segoe UI Arabic", system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --ease-out: var(--ease);
+  --font-mono: ui-monospace, "Cascadia Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, "Noto Sans Mono", monospace;
+}
+
+@layer base {
+html {
+  /* Focused or scrolled-to content stops below the sticky phone top bar instead of under it. */
+  scroll-padding-top: calc(var(--topbar-h) + 8px);
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 64rem) { html { scroll-padding-top: 0; } }
+
+body { margin: 0; background: var(--ground); }
+
+::selection { background: color-mix(in srgb, var(--live-fill) 55%, var(--ground)); color: var(--ink); }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+* { scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
+
+input, textarea, select { caret-color: var(--live); accent-color: var(--live-fill); }
+
+::placeholder { color: var(--faint); opacity: 1; }
+
+a { color: var(--live); text-underline-offset: 3px; }
+
+/* User and repository text: direction follows the text itself, so Arabic, English and paths each render correctly. */
+.bidi, .bidi-line { unicode-bidi: plaintext; }
+.bidi { text-align: start; }
+/* A title in a row: its own direction inside, but it stays at the interface's start beside its stamp.
+   Physical sides, because Chrome resolves match-parent against the element's own direction. */
+.bidi-line { text-align: left; }
+html[dir="rtl"] .bidi-line { text-align: right; }
+/* A direction already chosen by majority script is kept; plaintext would fall back to the first letter. */
+:is(.bidi, .bidi-line):is([dir="ltr"], [dir="rtl"]) { unicode-bidi: isolate; }
+
+pre, code, kbd { font-family: var(--font-mono); font-size: 0.92em; }
+}
+
+@layer components {
+/* Flat bubble: depth is a step in grey, never a gradient or shadow. */
+.surface { border: 1px solid var(--rule); background: var(--bubble); }
+
+.display { font-family: var(--font-display); letter-spacing: -0.01em; }
+
+/* A sideways-scrolling strip fades out at each edge that has more behind it. */
+.edge-fade[data-left] { mask-image: linear-gradient(to right, transparent, #000 1.5rem); }
+.edge-fade[data-right] { mask-image: linear-gradient(to left, transparent, #000 1.5rem); }
+.edge-fade[data-left][data-right] { mask-image: linear-gradient(to right, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent); }
+
+/* A floor of perspective lines fading into the dark, behind the Home portrait. */
+.grid-floor {
+  background-image: linear-gradient(rgb(var(--glow) / 0.34) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--glow) / 0.34) 1px, transparent 1px);
+  background-size: 44px 44px;
+  transform: perspective(520px) rotateX(62deg);
+  transform-origin: 50% 0;
+  mask-image: radial-gradient(ellipse 60% 75% at 50% 0, #000 10%, transparent 72%);
+}
+}
+
+@keyframes stamp-in { from { opacity: 0.35; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+.stamp-in { animation: stamp-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes pulse-line { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.pulse-line { animation: pulse-line 2.4s ease-in-out infinite; }
+
+/* Placeholders appear only after a beat, so a fast load never flashes them. */
+@keyframes skeleton-in { from { opacity: 0; } to { opacity: 1; } }
+.skeleton { animation: skeleton-in 200ms ease-out 180ms both; }
+.skeleton > * > * { animation: pulse-line 1.6s ease-in-out infinite; }
+
+/* A screen arrives with a short rise; drawers slide from their edge; notices rise from the bottom. */
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* backwards, not both: a transform kept after the rise would trap the phone detail sheet inside the screen. */
+.view-in { animation: view-in 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@keyframes drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+.drawer-in { animation: drawer-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+[dir="rtl"] .drawer-in { animation-name: drawer-in-rtl; }
+@keyframes drawer-in-rtl { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.fade-in { animation: fade-in 180ms ease-out both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+.toast-in { animation: toast-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+/* The rail's scroll area fades at its edges, so a line scrolled under the logo never shows cut in half. */
+.rail-scroll { mask-image: linear-gradient(transparent, #000 0.75rem, #000 calc(100% - 0.75rem), transparent); }
+/* Menus rise a little beside their button; on phones they come up as a sheet from the bottom edge. */
+@keyframes pop-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+.pop-in { animation: pop-in 140ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (width < 40rem) { .pop-in { animation: sheet-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both; } }
+/* A message reached from a search is ringed for a moment, so the eye finds it after the jump. */
+[data-landed] { border-radius: var(--radius-panel); outline: 2px solid var(--live); outline-offset: 6px; }
+
+/* A finger needs 44px: controls grow on touch screens only, so the pointer layout keeps its density. */
+@media (pointer: coarse) {
+  button, [role="button"], [role="tab"], [role="radio"], [role="switch"], [role="checkbox"], [role="menuitem"], [role="option"], select, summary, textarea,
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"]), a[href]:where(.block, .flex, .inline-flex) { min-height: var(--hit); }
+  button, [role="button"], [role="tab"], [role="radio"], [role="switch"], [role="checkbox"] { min-width: var(--hit); }
+  label:has(input[type="checkbox"], input[type="radio"]) { min-height: var(--hit); min-width: var(--hit); align-items: center; }
+}
+
+/* Reduced motion keeps every state change and drops the travel: entrances become instant. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Artifacts: numbered source lines (the numbers are not text, so a selection is exactly the file's text), commented
+   passages painted by the CSS Highlight API, and the ground behind an image. */
+.source-lines > span { display: block; position: relative; padding-left: 4.5em; }
+.source-lines > span::before { content: attr(data-n); position: absolute; left: 0; width: 3.5em; text-align: right; color: var(--faint); user-select: none; font-variant-numeric: tabular-nums; }
+::highlight(review) { background-color: color-mix(in srgb, var(--live) 14%, transparent); text-decoration: underline 1px var(--live); text-underline-offset: 3px; }
+::highlight(review-active) { background-color: color-mix(in srgb, var(--live) 32%, transparent); color: var(--ink); }
+.checker { background: repeating-conic-gradient(var(--sunk) 0 25%, var(--paper) 0 50%) 0 0 / 16px 16px; }
+
+.cat-chip { color: var(--cat); background: color-mix(in srgb, var(--cat) 15%, transparent); }
+.note-paper { background: color-mix(in srgb, var(--cat) 16%, var(--paper)); border-color: color-mix(in srgb, var(--cat) 50%, transparent); }
+
+/* Canvas ports keep 24px on screen (WCAG 2.5.8); the desktop cap is the port row pitch in StepNode, so ports never overlap.
+   Under a finger every canvas target is 44px on screen down to half zoom, and port rows grow with it. */
+.wf-target { --wf-size: clamp(28px, calc(26px / var(--wf-zoom, 1)), 42px); width: var(--wf-size) !important; height: var(--wf-size) !important; }
+.wf-add { inset-inline-end: calc(-2 * var(--wf-size)); }
+@media (pointer: coarse) {
+  .wf-target, .wf-row, .wf-tap, [data-edge-tools] { --wf-size: clamp(var(--hit), calc(var(--hit) / var(--wf-zoom, 1)), calc(2 * var(--hit))); }
+  .wf-row { min-height: calc(var(--wf-size) + 4px); padding-inline: calc(var(--wf-size) / 2 + 6px); }
+  .wf-tap { width: var(--wf-size); height: var(--wf-size); }
+}
+.react-flow .react-flow__attribution { background: var(--paper); }
+.react-flow .react-flow__attribution a { color: var(--muted); }

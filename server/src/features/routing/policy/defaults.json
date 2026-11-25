@@ -1,0 +1,60 @@
+{
+  "tiers": ["light", "standard", "strong", "frontier"],
+  "kinds": {
+    "question": { "floor": "light", "effort": "light" },
+    "summary": { "floor": "light", "effort": "light" },
+    "write": { "floor": "standard", "effort": "standard" },
+    "research": { "floor": "standard", "effort": "standard" },
+    "change": { "floor": "standard", "effort": "standard" },
+    "review": { "floor": "standard", "effort": "standard" },
+    "plan": { "floor": "strong", "effort": "standard" },
+    "unknown": { "floor": "standard", "effort": "standard" }
+  },
+  "table": {
+    "question": { "S": "light", "M": "standard", "L": "standard", "XL": "strong" },
+    "summary": { "S": "light", "M": "light", "L": "standard", "XL": "standard" },
+    "write": { "S": "standard", "M": "standard", "L": "standard", "XL": "strong" },
+    "research": { "S": "standard", "M": "standard", "L": "strong", "XL": "strong" },
+    "change": { "S": "standard", "M": "standard", "L": "strong", "XL": "strong" },
+    "review": { "S": "strong", "M": "strong", "L": "strong", "XL": "frontier" },
+    "plan": { "S": "strong", "M": "strong", "L": "strong", "XL": "frontier" },
+    "unknown": { "S": "standard", "M": "standard", "L": "strong", "XL": "strong" }
+  },
+  "rules": [
+    { "id": "critical-change", "on": true, "text": "A change to critical code or a flagged request starts on a strong model with deep effort.", "when": { "kinds": ["change", "unknown"], "critical": true }, "minTier": "strong", "effort": "deep" },
+    { "id": "security-work", "on": true, "text": "Work that touches secrets, production, money or deletion starts on a strong model for changes, plans and reviews, and on a standard one for the rest.", "when": { "risk": ["secrets", "production", "money", "deletion"] }, "minTier": { "change": "strong", "plan": "strong", "review": "strong", "*": "standard" } },
+    { "id": "done-gate", "on": true, "text": "Work that must pass a check never starts on the lightest tier.", "when": { "doneGate": true }, "minTier": "standard" },
+    { "id": "unattended-write", "on": true, "text": "Nobody watches unattended writing, so it starts on a standard model at least and never on a local one.", "when": { "attended": false, "kinds": ["change", "write", "unknown"] }, "minTier": "standard" },
+    { "id": "code-review", "on": true, "text": "A code review is the quality gate, so it starts on a strong model.", "when": { "kinds": ["review"], "domain": ["code"] }, "minTier": "strong" },
+    { "id": "review-not-weaker", "on": true, "text": "A review never uses a weaker model than the one that made the work." },
+    { "id": "local-kinds", "on": true, "text": "A local model takes only the kinds of work you allowed it, watched, and never critical work.", "when": { "group": ["local"] } },
+    { "id": "needs-tools", "on": true, "text": "A model that cannot call tools cannot read or change files, so it is not picked for a chat." },
+    { "id": "unrated", "on": true, "text": "A model with no tier is used only when you pick it yourself." },
+    { "id": "untrusted-text", "on": true, "text": "Text that came from outside can only make the pick stronger, never weaker." },
+    { "id": "retry-up", "on": true, "text": "A second try after a quality problem starts one tier above the first." },
+    { "id": "ambiguous", "on": true, "text": "A request that does not say what done means starts one tier up." }
+  ],
+  "prefer": {},
+  "personaByKind": {},
+  "myRules": [],
+  "criticalPaths": ["**/auth/**", "**/migrations/**", "**/.github/workflows/**"],
+  "typicalTokens": {
+    "question": { "S": { "in": 60000, "out": 1500 }, "M": { "in": 120000, "out": 3000 }, "L": { "in": 250000, "out": 6000 }, "XL": { "in": 500000, "out": 12000 } },
+    "summary": { "S": { "in": 40000, "out": 1500 }, "M": { "in": 80000, "out": 3000 }, "L": { "in": 160000, "out": 6000 }, "XL": { "in": 320000, "out": 10000 } },
+    "write": { "S": { "in": 80000, "out": 6000 }, "M": { "in": 160000, "out": 12000 }, "L": { "in": 300000, "out": 24000 }, "XL": { "in": 600000, "out": 48000 } },
+    "research": { "S": { "in": 150000, "out": 6000 }, "M": { "in": 300000, "out": 12000 }, "L": { "in": 600000, "out": 24000 }, "XL": { "in": 1200000, "out": 48000 } },
+    "change": { "S": { "in": 200000, "out": 8000 }, "M": { "in": 500000, "out": 20000 }, "L": { "in": 1000000, "out": 40000 }, "XL": { "in": 2000000, "out": 80000 } },
+    "review": { "S": { "in": 150000, "out": 5000 }, "M": { "in": 300000, "out": 10000 }, "L": { "in": 600000, "out": 20000 }, "XL": { "in": 1200000, "out": 40000 } },
+    "plan": { "S": { "in": 150000, "out": 8000 }, "M": { "in": 300000, "out": 16000 }, "L": { "in": 600000, "out": 32000 }, "XL": { "in": 1200000, "out": 64000 } },
+    "unknown": { "S": { "in": 150000, "out": 6000 }, "M": { "in": 300000, "out": 12000 }, "L": { "in": 600000, "out": 24000 }, "XL": { "in": 1200000, "out": 48000 } }
+  },
+  "priors": {
+    "change": {
+      "S": { "light": 0.4, "standard": 0.25, "strong": 0.2, "frontier": 0.18 },
+      "M": { "light": 0.45, "standard": 0.3, "strong": 0.25, "frontier": 0.22 },
+      "L": { "light": 0.6, "standard": 0.45, "strong": 0.33, "frontier": 0.28 },
+      "XL": { "light": 0.7, "standard": 0.55, "strong": 0.4, "frontier": 0.33 }
+    }
+  },
+  "reviewMinutes": { "S": 3, "M": 8, "L": 20, "XL": 45 }
+}

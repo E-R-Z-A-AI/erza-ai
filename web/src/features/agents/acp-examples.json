@@ -1,0 +1,6 @@
+[
+  { "name": "Gemini CLI", "command": "gemini", "args": ["--acp"], "docs": "https://geminicli.com/docs/cli/acp-mode/", "install": "Install Gemini CLI and sign in from its own command line first." },
+  { "name": "OpenCode", "command": "opencode", "args": ["acp"], "docs": "https://opencode.ai/docs/acp/", "install": "Install OpenCode and set up its model first." },
+  { "name": "Hermes Agent", "command": "hermes", "args": ["acp"], "docs": "https://hermes-agent.nousresearch.com/docs/user-guide/features/acp", "install": "Install Hermes Agent, then add its ACP extra as its documentation shows." },
+  { "name": "Codex (ACP adapter)", "command": "codex-acp", "args": [], "docs": "https://github.com/agentclientprotocol/codex-acp", "install": "Install it with: npm install -g @agentclientprotocol/codex-acp" }
+]

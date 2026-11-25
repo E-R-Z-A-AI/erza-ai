@@ -1,0 +1,12 @@
+{
+  "source": "docs",
+  "action": "publish-message",
+  "request": {
+    "method": "RESP",
+    "path": "PUBLISH c hi"
+  },
+  "response": {
+    "status": 0,
+    "body": ":2"
+  }
+}

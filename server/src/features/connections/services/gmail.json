@@ -1,0 +1,32 @@
+{
+  "id": "gmail",
+  "name": "Gmail",
+  "category": "email",
+  "icon": "mail",
+  "brand": "gmail",
+  "docs": "https://developers.google.com/gmail/api/reference/rest",
+  "summary": "Send, reply to, search, read and label email in a Google account.",
+  "baseUrl": "https://gmail.googleapis.com",
+  "auth": {
+    "kind": "oauth2",
+    "authorizeUrl": "https://accounts.google.com/o/oauth2/v2/auth",
+    "tokenUrl": "https://oauth2.googleapis.com/token",
+    "revokeUrl": "https://oauth2.googleapis.com/revoke",
+    "pkce": true,
+    "scopeSeparator": " ",
+    "authorizeParams": { "access_type": "offline", "prompt": "consent" } },
+  "setup": {
+    "console": "https://console.cloud.google.com/apis/credentials",
+    "steps": [ "Open the Google Cloud console and create a project, or pick one you already use.", "Under APIs and services, Library, find the Gmail API and choose Enable.", "Under OAuth consent screen (Google Auth platform, Branding), choose External, fill in an app name and your email, and under Audience add yourself as a test user. While the app is in testing Google renews sign-ins every 7 days; publish it to avoid that.", "Under Credentials, choose Create credentials, OAuth client ID, and pick the type Web application.", "Under Authorized redirect URIs add exactly: {redirectUri}", "Create it, then copy the client ID and the client secret into the boxes below. Google may warn that the app is unverified when you sign in: choose Advanced, then continue, since it is your own app." ] },
+  "check": {
+    "path": "/gmail/v1/users/me/profile" },
+  "actions": [
+    { "id": "send-email", "title": "Send an email", "summary": "Sends a plain-text message from the connected account.", "method": "POST", "path": "/gmail/v1/users/me/messages/send", "body": { "raw": { "$mime": { "to": "{to}", "cc": "{cc}", "subject": "{subject}", "body": "{body}" } } }, "input": { "type": "object", "properties": { "to": { "type": "string", "title": "To" }, "cc": { "type": "string", "title": "Cc" }, "subject": { "type": "string", "title": "Subject" }, "body": { "type": "string", "title": "Message" } }, "required": [ "to", "subject", "body" ] }, "scopes": [ "https://www.googleapis.com/auth/gmail.send" ], "risky": "send", "output": { "extract": { "id": "id", "threadId": "threadId" } } },
+    { "id": "search-messages", "title": "Search messages", "summary": "Finds messages with a Gmail search such as from:boss is:unread.", "method": "GET", "path": "/gmail/v1/users/me/messages", "query": { "q": "{query}", "maxResults": "{limit}" }, "input": { "type": "object", "properties": { "query": { "type": "string", "title": "Search" }, "limit": { "type": "integer", "title": "How many" } }, "required": [ "query" ] }, "scopes": [ "https://www.googleapis.com/auth/gmail.readonly" ], "output": { "extract": "messages" } },
+    { "id": "get-message", "title": "Read a message", "summary": "Reads one message by its id: subject, sender, a snippet and the Message-ID used to reply.", "method": "GET", "path": "/gmail/v1/users/me/messages/{id}", "query": { "format": "full" }, "input": { "type": "object", "properties": { "id": { "type": "string", "title": "Message id" } }, "required": [ "id" ] }, "scopes": [ "https://www.googleapis.com/auth/gmail.readonly" ], "output": { "extract": { "id": "id", "threadId": "threadId", "snippet": "snippet", "subject": "payload.headers[name=Subject].value", "from": "payload.headers[name=From].value", "date": "payload.headers[name=Date].value", "messageId": "payload.headers[name=Message-ID].value" } } },
+    { "id": "reply-to-email", "title": "Reply to an email", "summary": "Sends a plain-text reply inside an existing conversation.", "method": "POST", "path": "/gmail/v1/users/me/messages/send", "body": { "threadId": "{threadId}", "raw": { "$mime": { "to": "{to}", "cc": "{cc}", "subject": "{subject}", "body": "{body}", "inReplyTo": "{inReplyTo}" } } }, "input": { "type": "object", "properties": { "threadId": { "type": "string", "title": "Conversation (thread) id" }, "inReplyTo": { "type": "string", "title": "Message-ID of the message answered" }, "to": { "type": "string", "title": "To" }, "cc": { "type": "string", "title": "Cc" }, "subject": { "type": "string", "title": "Subject (the same as the message answered, Gmail uses it to keep the thread)" }, "body": { "type": "string", "title": "Message" } }, "required": [ "threadId", "to", "subject", "body" ] }, "scopes": [ "https://www.googleapis.com/auth/gmail.send" ], "risky": "send", "output": { "extract": { "id": "id", "threadId": "threadId" } } },
+    { "id": "add-label", "title": "Add or remove labels", "summary": "Adds labels to a message and optionally removes others (use list labels for the ids).", "method": "POST", "path": "/gmail/v1/users/me/messages/{id}/modify", "body": { "addLabelIds": "{add}", "removeLabelIds": "{remove}" }, "input": { "type": "object", "properties": { "id": { "type": "string", "title": "Message id" }, "add": { "type": "array", "title": "Label ids to add" }, "remove": { "type": "array", "title": "Label ids to remove" } }, "required": [ "id", "add" ] }, "scopes": [ "https://www.googleapis.com/auth/gmail.modify" ], "output": { "extract": { "id": "id", "labelIds": "labelIds" } } },
+    { "id": "list-labels", "title": "List labels", "summary": "Lists the labels of the account with their ids.", "method": "GET", "path": "/gmail/v1/users/me/labels", "input": { "type": "object", "properties": {} }, "scopes": [ "https://www.googleapis.com/auth/gmail.readonly" ], "output": { "extract": "labels" } } ],
+  "triggers": [
+    { "kind": "polling", "id": "new-email", "title": "New email", "summary": "Starts when a message arrives in the inbox; checked on an interval.", "request": { "path": "/gmail/v1/users/me/messages", "query": { "labelIds": "INBOX", "maxResults": "20" } }, "itemsPath": "messages", "idPath": "id", "scopes": [ "https://www.googleapis.com/auth/gmail.readonly" ] } ]
+}

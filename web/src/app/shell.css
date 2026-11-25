@@ -1,0 +1,5 @@
+.app-shell { --rail-open: var(--rail-w); --rail-cur: var(--rail-w-compact); }
+.app-shell[data-rail='open'] { --rail-cur: var(--rail-open); }
+@media (min-width: 64rem) {
+  .app-shell { display: grid; grid-template-columns: var(--rail-cur) minmax(0, 1fr); transition: grid-template-columns var(--dur-rail) var(--ease); }
+}

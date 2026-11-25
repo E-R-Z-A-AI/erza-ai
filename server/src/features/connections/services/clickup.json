@@ -1,0 +1,191 @@
+{
+  "id": "clickup",
+  "name": "ClickUp",
+  "category": "work",
+  "icon": "check-circle",
+  "brand": "clickup",
+  "docs": "https://developer.clickup.com/reference",
+  "summary": "Create tasks, change their status and comment with a personal API token.",
+  "baseUrl": "https://api.clickup.com/api/v2",
+  "auth": {
+    "kind": "api_key",
+    "in": "header",
+    "name": "Authorization"
+  },
+  "setup": {
+    "console": "https://app.clickup.com/settings/apps",
+    "steps": [
+      "Open Settings, Apps, and generate a personal API token (starts with pk_); paste it below.",
+      "For webhooks: create one with POST /team/<team id>/webhook pointing at the address shown on the connection; the reply holds a secret, which goes into the signing secret box."
+    ]
+  },
+  "signingSecret": {
+    "label": "Webhook secret",
+    "help": "Returned when the webhook is created; ClickUp signs each delivery with it (X-Signature)."
+  },
+  "check": {
+    "path": "/user"
+  },
+  "actions": [
+    {
+      "id": "create-task",
+      "title": "Create a task",
+      "summary": "Creates a task in a list.",
+      "method": "POST",
+      "path": "/list/{list_id}/task",
+      "body": {
+        "name": "{name}",
+        "description": "{description}",
+        "status": "{status}",
+        "priority": "{priority}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "list_id": {
+            "type": "string",
+            "title": "List id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Task name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "priority": {
+            "type": "integer",
+            "title": "Priority 1 (urgent) to 4 (low)"
+          }
+        },
+        "required": [
+          "list_id",
+          "name"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id",
+          "url": "url"
+        }
+      }
+    },
+    {
+      "id": "update-status",
+      "title": "Change a task status",
+      "summary": "Sets the status of a task.",
+      "method": "PUT",
+      "path": "/task/{task_id}",
+      "body": {
+        "status": "{status}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "title": "Task id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status name"
+          }
+        },
+        "required": [
+          "task_id",
+          "status"
+        ]
+      },
+      "output": {
+        "extract": {
+          "id": "id",
+          "status": "status.status"
+        }
+      }
+    },
+    {
+      "id": "add-comment",
+      "title": "Comment on a task",
+      "summary": "Adds a comment to a task.",
+      "method": "POST",
+      "path": "/task/{task_id}/comment",
+      "body": {
+        "comment_text": "{text}",
+        "notify_all": false
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "title": "Task id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Comment"
+          }
+        },
+        "required": [
+          "task_id",
+          "text"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook",
+      "id": "task-created",
+      "title": "Task created",
+      "summary": "Starts when a task is created.",
+      "event": {
+        "from": "body",
+        "name": "event",
+        "equals": "taskCreated"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "x-signature",
+        "signed": "{body}",
+        "encoding": "hex"
+      },
+      "deliveryId": {
+        "from": "body",
+        "name": "history_items[0].id"
+      }
+    },
+    {
+      "kind": "webhook",
+      "id": "task-status-updated",
+      "title": "Task status changed",
+      "summary": "Starts when a task status changes.",
+      "event": {
+        "from": "body",
+        "name": "event",
+        "equals": "taskStatusUpdated"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "x-signature",
+        "signed": "{body}",
+        "encoding": "hex"
+      },
+      "deliveryId": {
+        "from": "body",
+        "name": "history_items[0].id"
+      }
+    }
+  ]
+}

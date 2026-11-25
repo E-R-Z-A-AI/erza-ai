@@ -1,0 +1,176 @@
+{
+  "id": "outlook-mail",
+  "name": "Outlook mail",
+  "category": "email",
+  "icon": "mail",
+  "docs": "https://learn.microsoft.com/en-us/graph/api/resources/mail-api-overview",
+  "summary": "Send, list and search email in a Microsoft 365 or Outlook.com mailbox.",
+  "baseUrl": "https://graph.microsoft.com/v1.0",
+  "auth": {
+    "kind": "oauth2",
+    "authorizeUrl": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+    "tokenUrl": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+    "pkce": true,
+    "scopeSeparator": " "
+  },
+  "setup": {
+    "console": "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+    "steps": [
+      "Open the Microsoft Entra admin center, App registrations, and choose New registration (one app can serve every Microsoft service in ERZA).",
+      "Name it, and under Supported account types choose \"Accounts in any organizational directory and personal Microsoft accounts\". ERZA signs in through the common endpoint, so a single-tenant app will be refused; pick this unless your organization needs otherwise.",
+      "Under Redirect URI choose the platform Web and enter exactly: {redirectUri}",
+      "Register it, then under API permissions choose Add a permission, Microsoft Graph, Delegated permissions, and add: Mail.Read and Mail.Send. User.Read and offline_access are needed to test the connection and to stay signed in.",
+      "Under Certificates and secrets choose New client secret and copy its Value now (it is shown once).",
+      "Copy the Application (client) ID from the Overview page and the secret Value into the boxes below. Work or school accounts may need an administrator to approve the permissions."
+    ]
+  },
+  "check": {
+    "path": "/me?$select=displayName"
+  },
+  "actions": [
+    {
+      "id": "send-email",
+      "title": "Send an email",
+      "summary": "Sends a plain-text message to one recipient and keeps a copy in Sent Items.",
+      "method": "POST",
+      "path": "/me/sendMail",
+      "body": {
+        "message": {
+          "subject": "{subject}",
+          "body": {
+            "contentType": "Text",
+            "content": "{body}"
+          },
+          "toRecipients": [
+            {
+              "emailAddress": {
+                "address": "{to}"
+              }
+            }
+          ]
+        },
+        "saveToSentItems": true
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "title": "To (one address)"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ]
+      },
+      "scopes": [
+        "Mail.Send",
+        "offline_access",
+        "User.Read"
+      ],
+      "risky": "send"
+    },
+    {
+      "id": "list-messages",
+      "title": "List messages",
+      "summary": "Lists the newest messages of the inbox, optionally filtered (e.g. isRead eq false).",
+      "method": "GET",
+      "path": "/me/mailFolders/inbox/messages",
+      "query": {
+        "$top": "{limit}",
+        "$filter": "{filter}",
+        "$select": "id,subject,from,receivedDateTime,bodyPreview,isRead,webLink"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          },
+          "filter": {
+            "type": "string",
+            "title": "Filter (OData, optional)"
+          }
+        }
+      },
+      "scopes": [
+        "Mail.Read",
+        "offline_access",
+        "User.Read"
+      ],
+      "output": {
+        "extract": "value"
+      }
+    },
+    {
+      "id": "search-messages",
+      "title": "Search messages",
+      "summary": "Finds messages in the mailbox with a text search.",
+      "method": "GET",
+      "path": "/me/messages",
+      "query": {
+        "$search": "\"{query}\"",
+        "$top": "{limit}",
+        "$select": "id,subject,from,receivedDateTime,bodyPreview,isRead,webLink"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Search"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "scopes": [
+        "Mail.Read",
+        "offline_access",
+        "User.Read"
+      ],
+      "output": {
+        "extract": "value"
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling",
+      "id": "new-email",
+      "title": "New email",
+      "summary": "Starts when a message arrives in the inbox; checked on an interval.",
+      "request": {
+        "path": "/me/mailFolders/inbox/messages",
+        "query": {
+          "$top": "20",
+          "$orderby": "receivedDateTime desc",
+          "$select": "id,subject,from,receivedDateTime,bodyPreview,isRead,webLink"
+        }
+      },
+      "itemsPath": "value",
+      "idPath": "id",
+      "scopes": [
+        "Mail.Read",
+        "offline_access",
+        "User.Read"
+      ]
+    }
+  ]
+}

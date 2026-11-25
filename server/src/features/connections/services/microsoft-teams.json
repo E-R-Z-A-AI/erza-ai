@@ -1,0 +1,126 @@
+{
+  "id": "microsoft-teams",
+  "name": "Microsoft Teams",
+  "category": "chat",
+  "icon": "users",
+  "docs": "https://learn.microsoft.com/en-us/graph/api/resources/teams-api-overview",
+  "summary": "Post to a Teams channel and list your teams and channels (work or school accounts only; Microsoft does not offer these to personal accounts).",
+  "baseUrl": "https://graph.microsoft.com/v1.0",
+  "auth": {
+    "kind": "oauth2",
+    "authorizeUrl": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+    "tokenUrl": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+    "pkce": true,
+    "scopeSeparator": " "
+  },
+  "setup": {
+    "console": "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+    "steps": [
+      "Open the Microsoft Entra admin center, App registrations, and choose New registration (one app can serve every Microsoft service in ERZA).",
+      "Name it, and under Supported account types choose \"Accounts in any organizational directory and personal Microsoft accounts\". ERZA signs in through the common endpoint, so a single-tenant app will be refused; pick this unless your organization needs otherwise.",
+      "Under Redirect URI choose the platform Web and enter exactly: {redirectUri}",
+      "Register it, then under API permissions choose Add a permission, Microsoft Graph, Delegated permissions, and add: Team.ReadBasic.All, Channel.ReadBasic.All and ChannelMessage.Send. User.Read and offline_access are needed to test the connection and to stay signed in.",
+      "Under Certificates and secrets choose New client secret and copy its Value now (it is shown once).",
+      "Copy the Application (client) ID from the Overview page and the secret Value into the boxes below. Work or school accounts may need an administrator to approve the permissions."
+    ]
+  },
+  "check": {
+    "path": "/me?$select=displayName"
+  },
+  "actions": [
+    {
+      "id": "list-teams",
+      "title": "List teams",
+      "summary": "Lists the teams the account has joined.",
+      "method": "GET",
+      "path": "/me/joinedTeams",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "scopes": [
+        "Team.ReadBasic.All",
+        "offline_access",
+        "User.Read"
+      ],
+      "output": {
+        "extract": "value"
+      }
+    },
+    {
+      "id": "list-channels",
+      "title": "List channels",
+      "summary": "Lists the channels of a team.",
+      "method": "GET",
+      "path": "/teams/{team_id}/channels",
+      "input": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team id"
+          }
+        },
+        "required": [
+          "team_id"
+        ]
+      },
+      "scopes": [
+        "Channel.ReadBasic.All",
+        "offline_access",
+        "User.Read"
+      ],
+      "output": {
+        "extract": "value"
+      }
+    },
+    {
+      "id": "send-channel-message",
+      "title": "Send a channel message",
+      "summary": "Posts a plain-text message to a channel; everyone in it can read it.",
+      "method": "POST",
+      "path": "/teams/{team_id}/channels/{channel_id}/messages",
+      "body": {
+        "body": {
+          "contentType": "text",
+          "content": "{text}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team id"
+          },
+          "channel_id": {
+            "type": "string",
+            "title": "Channel id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "required": [
+          "team_id",
+          "channel_id",
+          "text"
+        ]
+      },
+      "scopes": [
+        "ChannelMessage.Send",
+        "offline_access",
+        "User.Read"
+      ],
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id",
+          "url": "webUrl"
+        }
+      }
+    }
+  ],
+  "triggers": []
+}

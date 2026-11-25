@@ -1,0 +1,23 @@
+{
+  "source": "docs",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/persons"
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "success": true,
+      "data": {
+        "id": 7,
+        "name": "Sample Person",
+        "phone": [
+          {
+            "value": "+10000000000",
+            "primary": true
+          }
+        ]
+      }
+    }
+  }
+}

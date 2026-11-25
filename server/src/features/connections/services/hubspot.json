@@ -1,0 +1,53 @@
+{
+  "id": "hubspot",
+  "name": "HubSpot",
+  "category": "crm",
+  "icon": "users",
+  "brand": "hubspot",
+  "docs": "https://developers.hubspot.com/docs/api/crm/understanding-the-crm",
+  "summary": "Create and update contacts, create deals and search the CRM with a private app token.",
+  "baseUrl": "https://api.hubapi.com",
+  "auth": { "kind": "bearer" },
+  "setup": {
+    "console": "https://app.hubspot.com/l/private-apps",
+    "steps": [
+      "In HubSpot open Settings, Integrations, Private Apps and choose Create a private app.",
+      "On the Scopes tab tick only what you will use: crm.objects.contacts.read and crm.objects.contacts.write for contacts, crm.objects.deals.read and crm.objects.deals.write for deals.",
+      "Create the app, then copy its access token into the box below."
+    ]
+  },
+  "check": { "path": "/crm/v3/objects/contacts?limit=1" },
+  "actions": [
+    {
+      "id": "create-contact", "title": "Create a contact", "summary": "Adds a contact to the CRM.",
+      "method": "POST", "path": "/crm/v3/objects/contacts", "body": { "properties": { "email": "{email}", "firstname": "{firstname}", "lastname": "{lastname}", "phone": "{phone}" } },
+      "input": { "type": "object", "properties": { "email": { "type": "string", "title": "Email" }, "firstname": { "type": "string", "title": "First name" }, "lastname": { "type": "string", "title": "Last name" }, "phone": { "type": "string", "title": "Phone" } }, "required": ["email"] },
+      "output": { "extract": { "id": "id", "createdAt": "createdAt" } }
+    },
+    {
+      "id": "update-contact", "title": "Update a contact", "summary": "Changes properties of a contact by its id.",
+      "method": "PATCH", "path": "/crm/v3/objects/contacts/{contact_id}", "body": { "properties": "{properties}" },
+      "input": { "type": "object", "properties": { "contact_id": { "type": "string", "title": "Contact id" }, "properties": { "type": "object", "title": "Properties to set" } }, "required": ["contact_id", "properties"] },
+      "output": { "extract": { "id": "id", "updatedAt": "updatedAt" } }
+    },
+    {
+      "id": "create-deal", "title": "Create a deal", "summary": "Adds a deal to a pipeline.",
+      "method": "POST", "path": "/crm/v3/objects/deals", "body": { "properties": { "dealname": "{dealname}", "amount": "{amount}", "pipeline": "{pipeline}", "dealstage": "{dealstage}" } },
+      "input": { "type": "object", "properties": { "dealname": { "type": "string", "title": "Deal name" }, "amount": { "type": "string", "title": "Amount" }, "pipeline": { "type": "string", "title": "Pipeline id" }, "dealstage": { "type": "string", "title": "Stage id" } }, "required": ["dealname"] },
+      "output": { "extract": { "id": "id", "createdAt": "createdAt" } }
+    },
+    {
+      "id": "search", "title": "Search the CRM", "summary": "Searches contacts, deals, companies or tickets by text or filters.",
+      "method": "POST", "path": "/crm/v3/objects/{object_type}/search", "body": { "query": "{query}", "filterGroups": "{filter_groups}", "properties": "{properties}", "limit": "{limit}" },
+      "input": { "type": "object", "properties": { "object_type": { "type": "string", "title": "Object (contacts, deals, companies, tickets)" }, "query": { "type": "string", "title": "Text to find" }, "filter_groups": { "type": "array", "title": "Filter groups (HubSpot format)" }, "properties": { "type": "array", "title": "Properties to return" }, "limit": { "type": "integer", "title": "How many (up to 200)" } }, "required": ["object_type"] },
+      "output": { "extract": "results" }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling", "id": "contact-changed", "title": "Contact created or changed", "summary": "Starts when a contact is created or modified.",
+      "request": { "method": "POST", "path": "/crm/v3/objects/contacts/search", "body": { "filterGroups": [{ "filters": [{ "propertyName": "lastmodifieddate", "operator": "HAS_PROPERTY" }] }], "sorts": [{ "propertyName": "lastmodifieddate", "direction": "DESCENDING" }], "limit": 50 } },
+      "itemsPath": "results", "idPath": "id+updatedAt"
+    }
+  ]
+}

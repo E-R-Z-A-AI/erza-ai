@@ -1,0 +1,109 @@
+{
+  "id": "release-notes",
+  "title": "Release notes",
+  "summary": "Turns a list of merged changes into release notes, asks you to approve them, then sends them to a webhook.",
+  "category": "software-delivery",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object", "required": ["changes"],
+      "properties": {
+        "changes": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "notes": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      },
+      "sent": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.manual",
+        "config": {}
+      },
+      {
+        "id": "write",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Write release notes from the list of changes in the inputs. Group them as New, Improved and Fixed.",
+          "output": "notes"
+        }
+      },
+      {
+        "id": "approve",
+        "type": "human.approval",
+        "config": {
+          "message": "Publish these release notes?"
+        }
+      },
+      {
+        "id": "publish",
+        "type": "http.request",
+        "config": {
+          "method": "POST",
+          "url": "{{secret.RELEASE_NOTES_WEBHOOK_URL}}",
+          "output": "sent",
+          "body": {
+            "lang": "cel",
+            "src": "string(state.notes)"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "write",
+        "toPort": "in"
+      },
+      {
+        "from": "write",
+        "fromPort": "next",
+        "to": "approve",
+        "toPort": "in"
+      },
+      {
+        "from": "approve",
+        "fromPort": "approved",
+        "to": "publish",
+        "toPort": "in"
+      },
+      {
+        "from": "approve",
+        "fromPort": "rejected",
+        "to": "end",
+        "toPort": "in"
+      },
+      {
+        "from": "publish",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

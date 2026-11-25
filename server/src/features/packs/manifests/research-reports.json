@@ -1,0 +1,33 @@
+{
+  "id": "research-reports",
+  "name": "Research and reports",
+  "purpose": "Write evidence-based reports: weigh claims critically, manage citations, draft structured manuscripts and market research. A small offline-leaning subset; skills that need paid search keys were left out.",
+  "sources": [
+    {
+      "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "commit": "2d2065fb4520fa3f3f2bcf61cff26ec8b7eba4b5",
+      "licenseFile": "LICENSE.md",
+      "skills": [
+        { "path": "skills/scientific-writing", "license": "MIT" },
+        { "path": "skills/scientific-critical-thinking", "license": "MIT" },
+        { "path": "skills/citation-management", "license": "MIT" },
+        { "path": "skills/market-research-reports", "license": "MIT" }
+      ]
+    }
+  ],
+  "license": "MIT",
+  "attribution": "Skills by K-Dense Inc., from github.com/K-Dense-AI/scientific-agent-skills. The project is MIT (LICENSE.md, kept); each chosen skill declares MIT in its own SKILL.md.",
+  "requirements": [
+    "Python 3.11 or later for the optional bundled command-line tools",
+    "citation-management needs Python requests and network access to OpenAlex, Crossref, PubMed, arXiv, DataCite and doi.org",
+    "XeLaTeX or LuaLaTeX only for the optional LaTeX report template"
+  ],
+  "review": { "status": "unreviewed" },
+  "acceptance": [
+    "Draft a two-page report on a given topic with sources listed: scientific-writing is opened.",
+    "Check whether three cited DOIs resolve and format them as a reference list: citation-management is opened.",
+    "Size a small market with stated assumptions: market-research-reports is opened.",
+    "Should not activate: fix a failing unit test; none of these skills is opened.",
+    "Not run yet: no case above has a recorded version, runtime and date."
+  ]
+}

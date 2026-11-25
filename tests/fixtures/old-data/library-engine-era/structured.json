@@ -1,0 +1,1043 @@
+{
+ "migrations": [
+  [
+   "workflows",
+   [
+    {
+     "id": "001-workflows",
+     "up": "CREATE TABLE workflow (id TEXT PRIMARY KEY, name TEXT NOT NULL, scope_kind TEXT NOT NULL, scope_id TEXT NOT NULL, owner_id TEXT NOT NULL, visibility TEXT NOT NULL, published_version_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);\nCREATE TABLE workflow_draft (workflow_id TEXT PRIMARY KEY REFERENCES workflow (id) ON DELETE CASCADE, revision INTEGER NOT NULL, definition JSONB NOT NULL, layout JSONB NOT NULL, updated_at TEXT NOT NULL);\nCREATE TABLE workflow_version (id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL REFERENCES workflow (id) ON DELETE CASCADE, number INTEGER NOT NULL, content_hash TEXT NOT NULL, definition JSONB NOT NULL, pins JSONB NOT NULL, published_at TEXT NOT NULL, published_by TEXT NOT NULL, UNIQUE (workflow_id, number));\nCREATE RULE workflow_version_insert_only AS ON UPDATE TO workflow_version DO INSTEAD NOTHING;"
+    }
+   ]
+  ],
+  [
+   "workflow-runs",
+   [
+    {
+     "id": "001-runs",
+     "up": "CREATE TABLE run (id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL, version_id TEXT NOT NULL, adapter TEXT NOT NULL, scope_kind TEXT NOT NULL, scope_id TEXT NOT NULL, run_as TEXT NOT NULL, project_id TEXT, trigger_ref JSONB, state TEXT NOT NULL, input JSONB NOT NULL, vars JSONB NOT NULL, output JSONB, failure TEXT, idempotency_key TEXT, lease_owner TEXT, lease_until BIGINT, last_seq INTEGER NOT NULL DEFAULT 0, started_at TEXT NOT NULL, finished_at TEXT);\nCREATE UNIQUE INDEX run_idempotency ON run (scope_kind, scope_id, idempotency_key) WHERE idempotency_key IS NOT NULL;\nCREATE INDEX run_by_state ON run (state);\nCREATE TABLE run_step (run_id TEXT NOT NULL REFERENCES run (id) ON DELETE CASCADE, visit INTEGER NOT NULL, attempt INTEGER NOT NULL, node_id TEXT NOT NULL, state TEXT NOT NULL, input JSONB, output JSONB, handle JSONB, cost_usd DOUBLE PRECISION, ms INTEGER, error TEXT, started_at TEXT NOT NULL, PRIMARY KEY (run_id, visit, attempt));\nCREATE TABLE run_event (run_id TEXT NOT NULL REFERENCES run (id) ON DELETE CASCADE, seq INTEGER NOT NULL, at TEXT NOT NULL, event JSONB NOT NULL, PRIMARY KEY (run_id, seq));\nCREATE TABLE run_interrupt (id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES run (id) ON DELETE CASCADE, node_id TEXT NOT NULL, state TEXT NOT NULL, interrupt JSONB NOT NULL, decision JSONB, due_at BIGINT, created_at TEXT NOT NULL, answered_by TEXT);\nCREATE INDEX run_interrupt_open ON run_interrupt (state);"
+    }
+   ]
+  ],
+  [
+   "access-policy",
+   [
+    {
+     "id": "001-policy",
+     "up": "CREATE TABLE policy (level TEXT NOT NULL, level_id TEXT NOT NULL, policy JSONB NOT NULL, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (level, level_id));"
+    }
+   ]
+  ],
+  [
+   "graph",
+   [
+    {
+     "id": "001-graph",
+     "up": "CREATE TABLE graph_node (id TEXT PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL, project_id TEXT, origin TEXT NOT NULL, owner_id TEXT NOT NULL, visibility TEXT NOT NULL, attrs JSONB NOT NULL, updated_at TEXT NOT NULL);\nCREATE TABLE graph_edge (src TEXT NOT NULL, dst TEXT NOT NULL, kind TEXT NOT NULL, source TEXT NOT NULL, conf REAL NOT NULL, project_id TEXT, origin TEXT NOT NULL, PRIMARY KEY (src, dst, kind));\nCREATE INDEX graph_edge_dst ON graph_edge (dst, kind);\nCREATE INDEX graph_node_project ON graph_node (project_id, kind);\nCREATE TABLE graph_project (project_id TEXT PRIMARY KEY, hash TEXT NOT NULL, extracted_at TEXT NOT NULL);"
+    }
+   ]
+  ]
+ ],
+ "rows": {
+  "workflow": [
+   {
+    "id": "24054647-fa54-4991-b44d-e180ce01fe16",
+    "name": "Old flow",
+    "scope_kind": "personal",
+    "scope_id": "owner",
+    "owner_id": "person:owner",
+    "visibility": "private",
+    "published_version_id": null,
+    "created_at": "2026-11-17T20:04:12.062Z",
+    "updated_at": "2026-11-17T20:04:12.062Z"
+   },
+   {
+    "id": "83f2a8ae-4c94-4b4a-896a-fdd9c7db0f8f",
+    "name": "Set a value",
+    "scope_kind": "personal",
+    "scope_id": "owner",
+    "owner_id": "person:owner",
+    "visibility": "private",
+    "published_version_id": "aa6dffee-7fb9-4136-900b-127c387bcb02",
+    "created_at": "2026-11-17T20:04:12.086Z",
+    "updated_at": "2026-11-17T20:04:12.107Z"
+   },
+   {
+    "id": "1db30285-32a8-44f4-9670-05beba561ccb",
+    "name": "Ask first",
+    "scope_kind": "personal",
+    "scope_id": "owner",
+    "owner_id": "person:owner",
+    "visibility": "private",
+    "published_version_id": "717c90fb-82db-4f92-9940-214876c24a68",
+    "created_at": "2026-11-17T20:04:12.447Z",
+    "updated_at": "2026-11-17T20:04:12.464Z"
+   },
+   {
+    "id": "3a405523-7b03-4300-805d-ab473537c57f",
+    "name": "Ask later",
+    "scope_kind": "personal",
+    "scope_id": "owner",
+    "owner_id": "person:owner",
+    "visibility": "private",
+    "published_version_id": "621e2c8e-233d-4e83-8f55-c91e9f869f0b",
+    "created_at": "2026-11-17T20:04:30.536Z",
+    "updated_at": "2026-11-17T20:04:30.594Z"
+   }
+  ],
+  "workflow_draft": [
+   {
+    "workflow_id": "24054647-fa54-4991-b44d-e180ce01fe16",
+    "revision": 1,
+    "definition": {
+     "edges": [
+      {
+       "to": "end",
+       "from": "start",
+       "toPort": "in",
+       "fromPort": "next"
+      }
+     ],
+     "entry": "start",
+     "nodes": [
+      {
+       "id": "start",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "end",
+       "type": "flow.end",
+       "config": {}
+      }
+     ],
+     "state": {},
+     "inputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "outputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "schemaVersion": 1
+    },
+    "layout": {
+     "nodes": {}
+    },
+    "updated_at": "2026-11-17T20:04:12.062Z"
+   },
+   {
+    "workflow_id": "83f2a8ae-4c94-4b4a-896a-fdd9c7db0f8f",
+    "revision": 2,
+    "definition": {
+     "edges": [
+      {
+       "to": "set",
+       "from": "start",
+       "toPort": "in",
+       "fromPort": "next"
+      },
+      {
+       "to": "end",
+       "from": "set",
+       "toPort": "in",
+       "fromPort": "next"
+      }
+     ],
+     "entry": "start",
+     "nodes": [
+      {
+       "id": "start",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "set",
+       "type": "data.set",
+       "config": {
+        "key": "k",
+        "value": {
+         "src": "\"v\"",
+         "lang": "cel"
+        }
+       }
+      },
+      {
+       "id": "end",
+       "type": "flow.end",
+       "config": {}
+      }
+     ],
+     "state": {
+      "k": {
+       "schema": {},
+       "reducer": "last"
+      }
+     },
+     "inputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "outputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "schemaVersion": 1
+    },
+    "layout": {
+     "nodes": {}
+    },
+    "updated_at": "2026-11-17T20:04:12.091Z"
+   },
+   {
+    "workflow_id": "1db30285-32a8-44f4-9670-05beba561ccb",
+    "revision": 2,
+    "definition": {
+     "edges": [
+      {
+       "to": "ask",
+       "from": "start",
+       "toPort": "in",
+       "fromPort": "next"
+      },
+      {
+       "to": "set",
+       "from": "ask",
+       "toPort": "in",
+       "fromPort": "approved"
+      },
+      {
+       "to": "end",
+       "from": "ask",
+       "toPort": "in",
+       "fromPort": "rejected"
+      },
+      {
+       "to": "end",
+       "from": "set",
+       "toPort": "in",
+       "fromPort": "next"
+      }
+     ],
+     "entry": "start",
+     "nodes": [
+      {
+       "id": "start",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "ask",
+       "type": "human.approval",
+       "config": {
+        "message": "Old approval: go on?"
+       }
+      },
+      {
+       "id": "set",
+       "type": "data.set",
+       "config": {
+        "key": "k",
+        "value": {
+         "src": "\"after\"",
+         "lang": "cel"
+        }
+       }
+      },
+      {
+       "id": "end",
+       "type": "flow.end",
+       "config": {}
+      }
+     ],
+     "state": {
+      "k": {
+       "schema": {},
+       "reducer": "last"
+      }
+     },
+     "inputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "outputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "schemaVersion": 1
+    },
+    "layout": {
+     "nodes": {}
+    },
+    "updated_at": "2026-11-17T20:04:12.452Z"
+   },
+   {
+    "workflow_id": "3a405523-7b03-4300-805d-ab473537c57f",
+    "revision": 2,
+    "definition": {
+     "edges": [
+      {
+       "to": "ask",
+       "from": "start",
+       "toPort": "in",
+       "fromPort": "next"
+      },
+      {
+       "to": "set",
+       "from": "ask",
+       "toPort": "in",
+       "fromPort": "approved"
+      },
+      {
+       "to": "end",
+       "from": "ask",
+       "toPort": "in",
+       "fromPort": "rejected"
+      },
+      {
+       "to": "end",
+       "from": "set",
+       "toPort": "in",
+       "fromPort": "next"
+      }
+     ],
+     "entry": "start",
+     "nodes": [
+      {
+       "id": "start",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "ask",
+       "type": "human.approval",
+       "config": {
+        "message": "Run by the old engine: go on?"
+       }
+      },
+      {
+       "id": "set",
+       "type": "data.set",
+       "config": {
+        "key": "k",
+        "value": {
+         "src": "\"after\"",
+         "lang": "cel"
+        }
+       }
+      },
+      {
+       "id": "end",
+       "type": "flow.end",
+       "config": {}
+      }
+     ],
+     "state": {
+      "k": {
+       "schema": {},
+       "reducer": "last"
+      }
+     },
+     "inputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "outputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "schemaVersion": 1
+    },
+    "layout": {
+     "nodes": {}
+    },
+    "updated_at": "2026-11-17T20:04:30.561Z"
+   }
+  ],
+  "workflow_version": [
+   {
+    "id": "aa6dffee-7fb9-4136-900b-127c387bcb02",
+    "workflow_id": "83f2a8ae-4c94-4b4a-896a-fdd9c7db0f8f",
+    "number": 1,
+    "content_hash": "fa9af4d81279c77b72d1725740ceb12d64309b7ce944bb4da8b25aea75eb9e23",
+    "definition": {
+     "edges": [
+      {
+       "to": "set",
+       "from": "start",
+       "toPort": "in",
+       "fromPort": "next"
+      },
+      {
+       "to": "end",
+       "from": "set",
+       "toPort": "in",
+       "fromPort": "next"
+      }
+     ],
+     "entry": "start",
+     "nodes": [
+      {
+       "id": "start",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "set",
+       "type": "data.set",
+       "config": {
+        "key": "k",
+        "value": {
+         "src": "\"v\"",
+         "lang": "cel"
+        }
+       }
+      },
+      {
+       "id": "end",
+       "type": "flow.end",
+       "config": {}
+      }
+     ],
+     "state": {
+      "k": {
+       "schema": {},
+       "reducer": "last"
+      }
+     },
+     "inputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "outputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "schemaVersion": 1
+    },
+    "pins": [],
+    "published_at": "2026-11-17T20:04:12.105Z",
+    "published_by": "person:owner"
+   },
+   {
+    "id": "717c90fb-82db-4f92-9940-214876c24a68",
+    "workflow_id": "1db30285-32a8-44f4-9670-05beba561ccb",
+    "number": 1,
+    "content_hash": "a541ffeeb5cdd6100e032d700a9d874d49acd85b534c460ab9c55e106778ea9c",
+    "definition": {
+     "edges": [
+      {
+       "to": "ask",
+       "from": "start",
+       "toPort": "in",
+       "fromPort": "next"
+      },
+      {
+       "to": "set",
+       "from": "ask",
+       "toPort": "in",
+       "fromPort": "approved"
+      },
+      {
+       "to": "end",
+       "from": "ask",
+       "toPort": "in",
+       "fromPort": "rejected"
+      },
+      {
+       "to": "end",
+       "from": "set",
+       "toPort": "in",
+       "fromPort": "next"
+      }
+     ],
+     "entry": "start",
+     "nodes": [
+      {
+       "id": "start",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "ask",
+       "type": "human.approval",
+       "config": {
+        "message": "Old approval: go on?"
+       }
+      },
+      {
+       "id": "set",
+       "type": "data.set",
+       "config": {
+        "key": "k",
+        "value": {
+         "src": "\"after\"",
+         "lang": "cel"
+        }
+       }
+      },
+      {
+       "id": "end",
+       "type": "flow.end",
+       "config": {}
+      }
+     ],
+     "state": {
+      "k": {
+       "schema": {},
+       "reducer": "last"
+      }
+     },
+     "inputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "outputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "schemaVersion": 1
+    },
+    "pins": [],
+    "published_at": "2026-11-17T20:04:12.462Z",
+    "published_by": "person:owner"
+   },
+   {
+    "id": "621e2c8e-233d-4e83-8f55-c91e9f869f0b",
+    "workflow_id": "3a405523-7b03-4300-805d-ab473537c57f",
+    "number": 1,
+    "content_hash": "05b50b8ecf5677ab1e4189fc0ecc9364d326e07e6e4b0f73249a91725786cf94",
+    "definition": {
+     "edges": [
+      {
+       "to": "ask",
+       "from": "start",
+       "toPort": "in",
+       "fromPort": "next"
+      },
+      {
+       "to": "set",
+       "from": "ask",
+       "toPort": "in",
+       "fromPort": "approved"
+      },
+      {
+       "to": "end",
+       "from": "ask",
+       "toPort": "in",
+       "fromPort": "rejected"
+      },
+      {
+       "to": "end",
+       "from": "set",
+       "toPort": "in",
+       "fromPort": "next"
+      }
+     ],
+     "entry": "start",
+     "nodes": [
+      {
+       "id": "start",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "ask",
+       "type": "human.approval",
+       "config": {
+        "message": "Run by the old engine: go on?"
+       }
+      },
+      {
+       "id": "set",
+       "type": "data.set",
+       "config": {
+        "key": "k",
+        "value": {
+         "src": "\"after\"",
+         "lang": "cel"
+        }
+       }
+      },
+      {
+       "id": "end",
+       "type": "flow.end",
+       "config": {}
+      }
+     ],
+     "state": {
+      "k": {
+       "schema": {},
+       "reducer": "last"
+      }
+     },
+     "inputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "outputs": {
+      "type": "object",
+      "properties": {}
+     },
+     "schemaVersion": 1
+    },
+    "pins": [],
+    "published_at": "2026-11-17T20:04:30.593Z",
+    "published_by": "person:owner"
+   }
+  ],
+  "run": [
+   {
+    "id": "34eec7f1-ea22-4f44-a572-bfdaf3febd3f",
+    "workflow_id": "1db30285-32a8-44f4-9670-05beba561ccb",
+    "version_id": "717c90fb-82db-4f92-9940-214876c24a68",
+    "adapter": "own",
+    "scope_kind": "personal",
+    "scope_id": "owner",
+    "run_as": "owner",
+    "project_id": null,
+    "trigger_ref": {
+     "id": null,
+     "kind": "manual"
+    },
+    "state": "waiting",
+    "input": {},
+    "vars": {
+     "joins": {},
+     "loops": {},
+     "parked": {
+      "fa641ec6-ff18-4cc4-a5e3-a731089a8c19": {
+       "node": "ask",
+       "visit": 2
+      }
+     },
+     "values": {
+      "k": null
+     },
+     "visits": 2,
+     "frontier": []
+    },
+    "output": null,
+    "failure": null,
+    "idempotency_key": null,
+    "lease_owner": null,
+    "lease_until": null,
+    "last_seq": 5,
+    "started_at": "2026-11-17T20:04:12.469Z",
+    "finished_at": null
+   },
+   {
+    "id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "workflow_id": "83f2a8ae-4c94-4b4a-896a-fdd9c7db0f8f",
+    "version_id": "aa6dffee-7fb9-4136-900b-127c387bcb02",
+    "adapter": "own",
+    "scope_kind": "personal",
+    "scope_id": "owner",
+    "run_as": "owner",
+    "project_id": null,
+    "trigger_ref": {
+     "id": null,
+     "kind": "manual"
+    },
+    "state": "finished",
+    "input": {},
+    "vars": {
+     "joins": {},
+     "loops": {},
+     "parked": {},
+     "values": {
+      "k": "v"
+     },
+     "visits": 3,
+     "frontier": []
+    },
+    "output": {
+     "k": "v"
+    },
+    "failure": null,
+    "idempotency_key": null,
+    "lease_owner": null,
+    "lease_until": null,
+    "last_seq": 8,
+    "started_at": "2026-11-17T20:04:12.198Z",
+    "finished_at": "2026-11-17T20:04:12.272Z"
+   },
+   {
+    "id": "daf07021-2d98-48f0-b762-8927c4cfd9ed",
+    "workflow_id": "3a405523-7b03-4300-805d-ab473537c57f",
+    "version_id": "621e2c8e-233d-4e83-8f55-c91e9f869f0b",
+    "adapter": "@legacy-engine@",
+    "scope_kind": "personal",
+    "scope_id": "owner",
+    "run_as": "owner",
+    "project_id": null,
+    "trigger_ref": {
+     "id": null,
+     "kind": "manual"
+    },
+    "state": "waiting",
+    "input": {},
+    "vars": {
+     "joins": {},
+     "loops": {},
+     "parked": {
+      "bb798f2f-7637-4793-8736-57f77e3a6ee9": {
+       "node": "ask",
+       "visit": 2
+      }
+     },
+     "values": {
+      "k": null
+     },
+     "visits": 2,
+     "frontier": []
+    },
+    "output": null,
+    "failure": null,
+    "idempotency_key": null,
+    "lease_owner": null,
+    "lease_until": null,
+    "last_seq": 5,
+    "started_at": "2026-11-17T20:04:30.611Z",
+    "finished_at": null
+   }
+  ],
+  "run_event": [
+   {
+    "run_id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "seq": 1,
+    "at": "2026-11-17T20:04:12.215Z",
+    "event": {
+     "kind": "run-started"
+    }
+   },
+   {
+    "run_id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "seq": 2,
+    "at": "2026-11-17T20:04:12.229Z",
+    "event": {
+     "kind": "node-started",
+     "nodeId": "start"
+    }
+   },
+   {
+    "run_id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "seq": 3,
+    "at": "2026-11-17T20:04:12.239Z",
+    "event": {
+     "ms": 11,
+     "kind": "node-finished",
+     "nodeId": "start",
+     "costUsd": null
+    }
+   },
+   {
+    "run_id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "seq": 4,
+    "at": "2026-11-17T20:04:12.247Z",
+    "event": {
+     "kind": "node-started",
+     "nodeId": "set"
+    }
+   },
+   {
+    "run_id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "seq": 5,
+    "at": "2026-11-17T20:04:12.255Z",
+    "event": {
+     "ms": 8,
+     "kind": "node-finished",
+     "nodeId": "set",
+     "costUsd": null
+    }
+   },
+   {
+    "run_id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "seq": 6,
+    "at": "2026-11-17T20:04:12.260Z",
+    "event": {
+     "kind": "node-started",
+     "nodeId": "end"
+    }
+   },
+   {
+    "run_id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "seq": 7,
+    "at": "2026-11-17T20:04:12.265Z",
+    "event": {
+     "ms": 5,
+     "kind": "node-finished",
+     "nodeId": "end",
+     "costUsd": null
+    }
+   },
+   {
+    "run_id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "seq": 8,
+    "at": "2026-11-17T20:04:12.272Z",
+    "event": {
+     "kind": "run-finished",
+     "output": {
+      "k": "v"
+     }
+    }
+   },
+   {
+    "run_id": "34eec7f1-ea22-4f44-a572-bfdaf3febd3f",
+    "seq": 1,
+    "at": "2026-11-17T20:04:12.474Z",
+    "event": {
+     "kind": "run-started"
+    }
+   },
+   {
+    "run_id": "34eec7f1-ea22-4f44-a572-bfdaf3febd3f",
+    "seq": 2,
+    "at": "2026-11-17T20:04:12.479Z",
+    "event": {
+     "kind": "node-started",
+     "nodeId": "start"
+    }
+   },
+   {
+    "run_id": "34eec7f1-ea22-4f44-a572-bfdaf3febd3f",
+    "seq": 3,
+    "at": "2026-11-17T20:04:12.483Z",
+    "event": {
+     "ms": 4,
+     "kind": "node-finished",
+     "nodeId": "start",
+     "costUsd": null
+    }
+   },
+   {
+    "run_id": "34eec7f1-ea22-4f44-a572-bfdaf3febd3f",
+    "seq": 4,
+    "at": "2026-11-17T20:04:12.487Z",
+    "event": {
+     "kind": "node-started",
+     "nodeId": "ask"
+    }
+   },
+   {
+    "run_id": "34eec7f1-ea22-4f44-a572-bfdaf3febd3f",
+    "seq": 5,
+    "at": "2026-11-17T20:04:12.491Z",
+    "event": {
+     "kind": "interrupt",
+     "nodeId": "ask",
+     "interrupt": {
+      "id": "fa641ec6-ff18-4cc4-a5e3-a731089a8c19",
+      "allowed": [
+       "approve",
+       "reject"
+      ],
+      "question": "Old approval: go on?",
+      "timeoutMs": null,
+      "timeoutDecision": null
+     }
+    }
+   },
+   {
+    "run_id": "daf07021-2d98-48f0-b762-8927c4cfd9ed",
+    "seq": 1,
+    "at": "2026-11-17T20:04:30.622Z",
+    "event": {
+     "kind": "run-started"
+    }
+   },
+   {
+    "run_id": "daf07021-2d98-48f0-b762-8927c4cfd9ed",
+    "seq": 2,
+    "at": "2026-11-17T20:04:30.633Z",
+    "event": {
+     "kind": "node-started",
+     "nodeId": "start"
+    }
+   },
+   {
+    "run_id": "daf07021-2d98-48f0-b762-8927c4cfd9ed",
+    "seq": 3,
+    "at": "2026-11-17T20:04:30.640Z",
+    "event": {
+     "ms": 8,
+     "kind": "node-finished",
+     "nodeId": "start",
+     "costUsd": null
+    }
+   },
+   {
+    "run_id": "daf07021-2d98-48f0-b762-8927c4cfd9ed",
+    "seq": 4,
+    "at": "2026-11-17T20:04:30.647Z",
+    "event": {
+     "kind": "node-started",
+     "nodeId": "ask"
+    }
+   },
+   {
+    "run_id": "daf07021-2d98-48f0-b762-8927c4cfd9ed",
+    "seq": 5,
+    "at": "2026-11-17T20:04:30.651Z",
+    "event": {
+     "kind": "interrupt",
+     "nodeId": "ask",
+     "interrupt": {
+      "id": "bb798f2f-7637-4793-8736-57f77e3a6ee9",
+      "allowed": [
+       "approve",
+       "reject"
+      ],
+      "question": "Run by the old engine: go on?",
+      "timeoutMs": null,
+      "timeoutDecision": null
+     }
+    }
+   }
+  ],
+  "run_interrupt": [
+   {
+    "id": "fa641ec6-ff18-4cc4-a5e3-a731089a8c19",
+    "run_id": "34eec7f1-ea22-4f44-a572-bfdaf3febd3f",
+    "node_id": "ask",
+    "state": "open",
+    "interrupt": {
+     "id": "fa641ec6-ff18-4cc4-a5e3-a731089a8c19",
+     "allowed": [
+      "approve",
+      "reject"
+     ],
+     "question": "Old approval: go on?",
+     "timeoutMs": null,
+     "timeoutDecision": null
+    },
+    "decision": null,
+    "due_at": null,
+    "created_at": "2026-11-17T20:04:12.491Z",
+    "answered_by": null
+   },
+   {
+    "id": "bb798f2f-7637-4793-8736-57f77e3a6ee9",
+    "run_id": "daf07021-2d98-48f0-b762-8927c4cfd9ed",
+    "node_id": "ask",
+    "state": "open",
+    "interrupt": {
+     "id": "bb798f2f-7637-4793-8736-57f77e3a6ee9",
+     "allowed": [
+      "approve",
+      "reject"
+     ],
+     "question": "Run by the old engine: go on?",
+     "timeoutMs": null,
+     "timeoutDecision": null
+    },
+    "decision": null,
+    "due_at": null,
+    "created_at": "2026-11-17T20:04:30.651Z",
+    "answered_by": null
+   }
+  ],
+  "run_step": [
+   {
+    "run_id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "visit": 1,
+    "attempt": 1,
+    "node_id": "start",
+    "state": "done",
+    "input": null,
+    "output": null,
+    "handle": null,
+    "cost_usd": null,
+    "ms": 11,
+    "error": null,
+    "started_at": "2026-11-17T20:04:12.229Z"
+   },
+   {
+    "run_id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "visit": 2,
+    "attempt": 1,
+    "node_id": "set",
+    "state": "done",
+    "input": null,
+    "output": {
+     "k": "v"
+    },
+    "handle": null,
+    "cost_usd": null,
+    "ms": 8,
+    "error": null,
+    "started_at": "2026-11-17T20:04:12.247Z"
+   },
+   {
+    "run_id": "3fe88826-44e0-449f-9be2-94358c76bedf",
+    "visit": 3,
+    "attempt": 1,
+    "node_id": "end",
+    "state": "done",
+    "input": null,
+    "output": null,
+    "handle": null,
+    "cost_usd": null,
+    "ms": 5,
+    "error": null,
+    "started_at": "2026-11-17T20:04:12.260Z"
+   },
+   {
+    "run_id": "34eec7f1-ea22-4f44-a572-bfdaf3febd3f",
+    "visit": 1,
+    "attempt": 1,
+    "node_id": "start",
+    "state": "done",
+    "input": null,
+    "output": null,
+    "handle": null,
+    "cost_usd": null,
+    "ms": 4,
+    "error": null,
+    "started_at": "2026-11-17T20:04:12.479Z"
+   },
+   {
+    "run_id": "34eec7f1-ea22-4f44-a572-bfdaf3febd3f",
+    "visit": 2,
+    "attempt": 1,
+    "node_id": "ask",
+    "state": "waiting",
+    "input": null,
+    "output": null,
+    "handle": null,
+    "cost_usd": null,
+    "ms": 4,
+    "error": null,
+    "started_at": "2026-11-17T20:04:12.487Z"
+   },
+   {
+    "run_id": "daf07021-2d98-48f0-b762-8927c4cfd9ed",
+    "visit": 1,
+    "attempt": 1,
+    "node_id": "start",
+    "state": "done",
+    "input": null,
+    "output": null,
+    "handle": null,
+    "cost_usd": null,
+    "ms": 8,
+    "error": null,
+    "started_at": "2026-11-17T20:04:30.633Z"
+   },
+   {
+    "run_id": "daf07021-2d98-48f0-b762-8927c4cfd9ed",
+    "visit": 2,
+    "attempt": 1,
+    "node_id": "ask",
+    "state": "waiting",
+    "input": null,
+    "output": null,
+    "handle": null,
+    "cost_usd": null,
+    "ms": 4,
+    "error": null,
+    "started_at": "2026-11-17T20:04:30.647Z"
+   }
+  ]
+ }
+}

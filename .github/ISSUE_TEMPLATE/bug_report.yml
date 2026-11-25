@@ -1,0 +1,45 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Security problems go through private reporting instead: see SECURITY.md. Remove secrets, tokens and private paths from anything you paste."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open ...\n2. Press ...\n3. See ..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ERZA version or commit
+      description: "Settings shows the version; from source, run git rev-parse --short HEAD."
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you run ERZA
+      options: [Windows installer, From source]
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Windows, Node.js and agent runtime versions
+      placeholder: "Windows 11 24H2, Node 22.18, Claude Code 2.x"
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "Output of npm run erza -- doctor"
+      render: text

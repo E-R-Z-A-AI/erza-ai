@@ -1,0 +1,9 @@
+{
+  "note": "Characters ERZA adds at the start of every session. Raise a limit only on purpose and say why in the commit: each character is sent, and paid for in tokens, on every session.",
+  "limits": {
+    "context-general": 1010,
+    "context-software": 600,
+    "mcp-project": 6700,
+    "mcp-personal": 7900
+  }
+}

@@ -1,0 +1,212 @@
+{
+  "id": "linear",
+  "name": "Linear",
+  "category": "developer",
+  "icon": "list-checks",
+  "brand": "linear",
+  "docs": "https://linear.app/developers",
+  "summary": "Create and update issues and search them with a personal API key (GraphQL).",
+  "baseUrl": "https://api.linear.app",
+  "auth": {
+    "kind": "api_key",
+    "in": "header",
+    "name": "Authorization"
+  },
+  "setup": {
+    "console": "https://linear.app/settings/account/security",
+    "steps": [
+      "Under Security and access, create a personal API key (label it ERZA) and paste it below.",
+      "For webhooks: Settings, API, Webhooks, new webhook with the address shown on the connection; copy its signing secret into the signing secret box."
+    ]
+  },
+  "signingSecret": {
+    "label": "Webhook signing secret",
+    "help": "Shown when the webhook is created; Linear signs each delivery with it (Linear-Signature)."
+  },
+  "failure": {
+    "path": "errors",
+    "messagePath": "errors[0].message"
+  },
+  "actions": [
+    {
+      "id": "list-teams",
+      "title": "List teams",
+      "summary": "Lists teams with their ids.",
+      "method": "POST",
+      "path": "/graphql",
+      "graphql": {
+        "query": "query { teams { nodes { id key name } } }"
+      },
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "extract": "data.teams.nodes"
+      }
+    },
+    {
+      "id": "create-issue",
+      "title": "Create an issue",
+      "summary": "Creates an issue in a team.",
+      "method": "POST",
+      "path": "/graphql",
+      "graphql": {
+        "query": "mutation($teamId: String!, $title: String!, $description: String, $priority: Int) { issueCreate(input: { teamId: $teamId, title: $title, description: $description, priority: $priority }) { success issue { id identifier url } } }",
+        "variables": {
+          "teamId": "{team_id}",
+          "title": "{title}",
+          "description": "{description}",
+          "priority": "{priority}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description (Markdown)"
+          },
+          "priority": {
+            "type": "integer",
+            "title": "Priority 0 to 4"
+          }
+        },
+        "required": [
+          "team_id",
+          "title"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "data.issueCreate.issue.id",
+          "identifier": "data.issueCreate.issue.identifier",
+          "url": "data.issueCreate.issue.url"
+        }
+      }
+    },
+    {
+      "id": "update-state",
+      "title": "Move an issue to a state",
+      "summary": "Sets the workflow state of an issue.",
+      "method": "POST",
+      "path": "/graphql",
+      "graphql": {
+        "query": "mutation($id: String!, $stateId: String!) { issueUpdate(id: $id, input: { stateId: $stateId }) { success issue { id identifier state { name } } } }",
+        "variables": {
+          "id": "{issue_id}",
+          "stateId": "{state_id}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "issue_id": {
+            "type": "string",
+            "title": "Issue id or identifier (ENG-12)"
+          },
+          "state_id": {
+            "type": "string",
+            "title": "State id"
+          }
+        },
+        "required": [
+          "issue_id",
+          "state_id"
+        ]
+      },
+      "output": {
+        "extract": {
+          "identifier": "data.issueUpdate.issue.identifier",
+          "state": "data.issueUpdate.issue.state.name"
+        }
+      }
+    },
+    {
+      "id": "search-issues",
+      "title": "Search issues",
+      "summary": "Finds issues whose title contains the text.",
+      "method": "POST",
+      "path": "/graphql",
+      "graphql": {
+        "query": "query($term: String!, $first: Int) { issues(first: $first, filter: { title: { containsIgnoreCase: $term } }) { nodes { id identifier title url state { name } } } }",
+        "variables": {
+          "term": "{term}",
+          "first": "{limit}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string",
+            "title": "Text in the title"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "term"
+        ]
+      },
+      "output": {
+        "extract": "data.issues.nodes"
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook",
+      "id": "issue-event",
+      "title": "Issue created or changed",
+      "summary": "Starts on a Linear Issue event.",
+      "event": {
+        "from": "header",
+        "name": "linear-event",
+        "equals": "Issue"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "linear-signature",
+        "signed": "{body}",
+        "encoding": "hex"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "linear-delivery"
+      }
+    },
+    {
+      "kind": "webhook",
+      "id": "comment-event",
+      "title": "Comment created or changed",
+      "summary": "Starts on a Linear Comment event.",
+      "event": {
+        "from": "header",
+        "name": "linear-event",
+        "equals": "Comment"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "linear-signature",
+        "signed": "{body}",
+        "encoding": "hex"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "linear-delivery"
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "sendgrid",
+  "name": "SendGrid",
+  "category": "email",
+  "icon": "mail",
+  "docs": "https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send",
+  "summary": "Send email through SendGrid (asks you first) with an API key limited to Mail Send.",
+  "baseUrl": "https://api.sendgrid.com",
+  "auth": { "kind": "bearer" },
+  "setup": {
+    "console": "https://app.sendgrid.com/settings/api_keys",
+    "steps": [
+      "In SendGrid open Settings, API Keys, and choose Create API Key with Restricted Access.",
+      "Turn on only Mail Send, create the key and copy it into the box below.",
+      "The From address must be a verified sender or domain in SendGrid."
+    ]
+  },
+  "actions": [
+    {
+      "id": "send-email", "title": "Send an email", "summary": "Sends a plain-text email to one recipient.",
+      "method": "POST", "path": "/v3/mail/send",
+      "body": { "personalizations": [{ "to": [{ "email": "{to}" }] }], "from": { "email": "{from}" }, "subject": "{subject}", "content": [{ "type": "text/plain", "value": "{body}" }] },
+      "input": { "type": "object", "properties": { "to": { "type": "string", "title": "To" }, "from": { "type": "string", "title": "From (verified sender)" }, "subject": { "type": "string", "title": "Subject" }, "body": { "type": "string", "title": "Message" } }, "required": ["to", "from", "subject", "body"] },
+      "risky": "send"
+    }
+  ],
+  "triggers": []
+}

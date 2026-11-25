@@ -1,0 +1,14 @@
+{
+  "source": "docs",
+  "action": "mark-message",
+  "request": {
+    "method": "IMAP",
+    "path": "UID STORE 7 +FLAGS (\\Seen)"
+  },
+  "response": {
+    "status": 0,
+    "body": {
+      "ok": true
+    }
+  }
+}

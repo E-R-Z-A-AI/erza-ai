@@ -1,0 +1,19 @@
+{
+  "projects": [
+    {
+      "id": "105813940b57",
+      "path": "C:/old/acc-seed-72ba4C",
+      "name": "acc-seed-72ba4C",
+      "addedAt": "2026-11-17T20:04:07.494Z",
+      "workspaceId": "ws_c644d1de-d530-473d-87ae-019f7be9a5de",
+      "kind": "software",
+      "description": "",
+      "goals": "",
+      "items": [],
+      "enabledSkills": [],
+      "enabledMcp": [],
+      "aliases": [],
+      "runsAccepted": null
+    }
+  ]
+}

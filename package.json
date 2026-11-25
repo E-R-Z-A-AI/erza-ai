@@ -1,0 +1,85 @@
+{
+  "name": "erza",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Your personal AI agent, on your own machine: one workspace for the coding agents you already use, with your memory, skills and tools, and nothing risky without your OK.",
+  "license": "Apache-2.0",
+  "author": "ERZA contributors",
+  "homepage": "https://github.com/<owner>/erza#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/<owner>/erza.git"
+  },
+  "bugs": {
+    "url": "https://github.com/<owner>/erza/issues"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build --config web/vite.config.ts",
+    "setup": "node scripts/setup.ts",
+    "start": "node server/src/main.ts",
+    "erza": "node cli/main.ts",
+    "typecheck": "tsc -p server/tsconfig.json && tsc -p web/tsconfig.json && tsc -p cli/tsconfig.json && tsc -p mcp-server/tsconfig.json && tsc -p desktop/tsconfig.json",
+    "test": "node scripts/vitest.mjs run",
+    "test:runtime": "node scripts/vitest.mjs run --config vitest.runtime.config.ts",
+    "test:stress": "node scripts/vitest.mjs run --config vitest.stress.config.ts",
+    "test:e2e": "playwright test",
+    "test:databases": "node scripts/test-databases.ts",
+    "kit-release": "node scripts/kit-release.ts",
+    "desktop:build": "vite build --config desktop/vite.config.ts && vite build --config desktop/vite.helper.config.ts",
+    "desktop:start": "npm run desktop:build && electron desktop/dist/main.js",
+    "desktop:package": "node desktop/package/build.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "3.0.83",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.322",
+    "@electric-sql/pglite": "0.5.16",
+    "@hono/node-server": "^2.1.6",
+    "@huggingface/transformers": "4.3.2",
+    "@lancedb/lancedb": "0.41.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@openai/codex-sdk": "^0.167.0",
+    "ai": "7.0.161",
+    "ccusage": "20.0.45",
+    "croner": "10.0.1",
+    "hono": "^4.13.17",
+    "htmlparser2": "12.0.0",
+    "jsonata": "2.2.2",
+    "mysql2": "3.24.6",
+    "playwright-core": "1.65.0",
+    "postgres": "3.4.5",
+    "unpdf": "1.9.1",
+    "yaml": "2.9.1",
+    "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "@microsoft/mxc-sdk": "1.1.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.11.2",
+    "@dagrejs/dagre": "3.1.3",
+    "@pixiv/three-vrm": "^3.5.5",
+    "@playwright/test": "1.65.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@xyflow/react": "12.12.1",
+    "electron": "45.2.3",
+    "electron-builder": "26.18.1",
+    "lucide-react": "^1.70.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.7",
+    "vitest": "^5.1.0"
+  }
+}

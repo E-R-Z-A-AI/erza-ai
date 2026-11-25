@@ -1,0 +1,39 @@
+{
+  "id": "c8735a71-c03c-4f01-87d4-c769b00480f2",
+  "provider": "claude",
+  "projectId": "d72546757121",
+  "projectName": "acc-seed-AXiFse",
+  "root": "C:/old/acc-seed-AXiFse",
+  "title": "hello old",
+  "status": "starting",
+  "createdAt": "2026-11-17T20:05:49.190Z",
+  "updatedAt": "2026-11-17T20:05:49.200Z",
+  "providerSessionId": null,
+  "model": null,
+  "profileId": "claude",
+  "mode": "default",
+  "turn": 1,
+  "droppedEvents": 0,
+  "capabilities": {
+    "context": false,
+    "mcp": [],
+    "mcpSkipped": null,
+    "skills": [],
+    "stage": null,
+    "runtimeMcp": false,
+    "memory": {
+      "identity": false,
+      "entries": 2
+    },
+    "skillsRestricted": false
+  },
+  "events": [
+    {
+      "kind": "status",
+      "status": "starting",
+      "seq": 1,
+      "at": "2026-11-17T20:05:49.200Z",
+      "turn": 1
+    }
+  ]
+}

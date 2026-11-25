@@ -1,0 +1,16 @@
+{
+  "personas": [
+    {
+      "id": "ff8411f0-fee0-4269-ab17-b01d4b91643f",
+      "name": "Writer",
+      "instructions": "Writes plainly.",
+      "instructionsFile": null,
+      "profileId": "claude",
+      "denies": [],
+      "budgetUsdPerMonth": null,
+      "next": null,
+      "createdAt": "2026-11-17T20:05:49.246Z",
+      "updatedAt": "2026-11-17T20:05:49.246Z"
+    }
+  ]
+}

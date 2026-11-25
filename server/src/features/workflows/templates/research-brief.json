@@ -1,0 +1,106 @@
+{
+  "id": "research-brief",
+  "title": "Research brief",
+  "summary": "Searches your knowledge for a topic and writes a one-page brief with the sources it used.",
+  "category": "content-research",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object", "required": ["topic"],
+      "properties": {
+        "topic": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "hits": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      },
+      "brief": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.manual",
+        "config": {}
+      },
+      {
+        "id": "search",
+        "type": "knowledge.search",
+        "config": {
+          "query": {
+            "lang": "cel",
+            "src": "inputs.topic"
+          },
+          "output": "hits",
+          "limit": 8
+        }
+      },
+      {
+        "id": "brief",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Write a one-page brief on the topic in the inputs, using only state.hits. List the sources you used at the end.",
+          "output": "brief"
+        }
+      },
+      {
+        "id": "tell",
+        "type": "notify",
+        "config": {
+          "title": "Your research brief is ready",
+          "message": {
+            "lang": "cel",
+            "src": "state.brief"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "search",
+        "toPort": "in"
+      },
+      {
+        "from": "search",
+        "fromPort": "next",
+        "to": "brief",
+        "toPort": "in"
+      },
+      {
+        "from": "brief",
+        "fromPort": "next",
+        "to": "tell",
+        "toPort": "in"
+      },
+      {
+        "from": "tell",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "source": "docs",
+  "action": "post-to-page",
+  "request": {
+    "method": "POST",
+    "path": "/v21.0/1001/feed"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "1001_2002"
+    }
+  }
+}

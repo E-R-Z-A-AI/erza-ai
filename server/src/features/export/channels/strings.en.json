@@ -1,0 +1,21 @@
+{
+  "lines": {
+    "greeting": "Hello. Ask me anything about our products and services.",
+    "disclosure": "You are talking to an AI assistant. Your messages are kept to answer you and deleted after a while. Send /forget to delete them now, /new to start again, or /human to ask for a person.",
+    "help": "Write your question as text. /new starts a fresh conversation, /human asks for a person, /forget deletes this conversation.",
+    "textOnly": "I can only read text messages. Please write your question.",
+    "tooLong": "That message is too long. Please send a shorter one.",
+    "busy": "Too many messages at once. Please wait a moment and try again.",
+    "dayCap": "The assistant has reached its limit for today. Please try again tomorrow.",
+    "ended": "This conversation has ended. Send a message to start a new one.",
+    "forgotten": "This conversation was deleted."
+  },
+  "handoff": {
+    "asked": "I asked a person from our team to join. Please wait here.",
+    "joined": "A person from our team has joined the conversation.",
+    "left": "The person has left. You are talking to the AI assistant again.",
+    "nobody": "Nobody could join right now. You are talking to the AI assistant again.",
+    "unavailable": "Nobody is available right now. The AI assistant will go on helping you.",
+    "staffPrefix": "Team: "
+  }
+}

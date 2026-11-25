@@ -1,0 +1,19 @@
+{
+  "source": "docs",
+  "action": "new-message",
+  "request": {
+    "method": "IMAP",
+    "path": "UID SEARCH UID 8:*"
+  },
+  "response": {
+    "status": 0,
+    "body": {
+      "messages": [
+        {
+          "uid": 8,
+          "subject": "Hello"
+        }
+      ]
+    }
+  }
+}

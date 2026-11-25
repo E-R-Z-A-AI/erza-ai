@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat</title>
+  <link rel="stylesheet" href="/widget/frame.css">
+</head>
+<body>
+  <div class="panel" role="dialog" aria-labelledby="title">
+    <header class="head">
+      <h1 id="title" class="title"></h1>
+      <button type="button" id="close" class="icon"></button>
+    </header>
+    <p id="disclosure" class="note" hidden></p>
+    <div id="log" class="log" role="log" tabindex="0"></div>
+    <div id="typing" class="typing" role="status" hidden></div>
+    <div id="error" class="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="retry" class="link"></button></div>
+    <p id="ended" class="note" hidden></p>
+    <form id="form" class="form" autocomplete="off">
+      <label for="input" id="input-label" class="sr"></label>
+      <textarea id="input" rows="2" dir="auto"></textarea>
+      <button type="submit" id="send" class="send"></button>
+    </form>
+    <p id="privacy" class="note" hidden><a id="privacy-link" target="_blank" rel="noopener noreferrer"></a></p>
+  </div>
+  <script src="/widget/frame.js"></script>
+</body>
+</html>

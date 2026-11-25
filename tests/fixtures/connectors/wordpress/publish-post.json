@@ -1,0 +1,24 @@
+{
+  "source": "docs",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/wp/v2/posts/6"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": 6,
+      "date": "2026-11-20T10:00:00",
+      "modified": "2026-11-21T09:00:00",
+      "status": "publish",
+      "link": "https://blog.example.com/?p=6",
+      "title": {
+        "rendered": "Hello &amp; welcome"
+      },
+      "content": {
+        "rendered": "<p>First post</p>",
+        "protected": false
+      }
+    }
+  }
+}

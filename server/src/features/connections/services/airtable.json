@@ -1,0 +1,224 @@
+{
+  "id": "airtable",
+  "name": "Airtable",
+  "category": "data",
+  "icon": "table",
+  "brand": "airtable",
+  "docs": "https://airtable.com/developers/web/api/introduction",
+  "summary": "Read, find, add and update records in an Airtable base with a personal access token.",
+  "baseUrl": "https://api.airtable.com/v0",
+  "auth": {
+    "kind": "bearer"
+  },
+  "check": {
+    "path": "/meta/whoami"
+  },
+  "actions": [
+    {
+      "id": "list-records",
+      "title": "List records",
+      "summary": "Reads records from a table.",
+      "method": "GET",
+      "path": "/{base}/{table}",
+      "query": {
+        "maxRecords": "{limit}",
+        "filterByFormula": "{formula}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "title": "Base id"
+          },
+          "table": {
+            "type": "string",
+            "title": "Table name or id"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Filter formula"
+          }
+        },
+        "required": [
+          "base",
+          "table"
+        ]
+      },
+      "output": {
+        "extract": "records"
+      }
+    },
+    {
+      "id": "create-record",
+      "title": "Add a record",
+      "summary": "Adds one record to a table.",
+      "method": "POST",
+      "path": "/{base}/{table}",
+      "body": {
+        "fields": "{fields}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "title": "Base id"
+          },
+          "table": {
+            "type": "string",
+            "title": "Table name or id"
+          },
+          "fields": {
+            "type": "object",
+            "title": "Fields"
+          }
+        },
+        "required": [
+          "base",
+          "table",
+          "fields"
+        ]
+      },
+      "risky": "share",
+      "output": {
+        "extract": {
+          "id": "id",
+          "fields": "fields"
+        }
+      }
+    },
+    {
+      "id": "find-records",
+      "title": "Find records",
+      "summary": "Finds records that match a formula.",
+      "method": "GET",
+      "path": "/{base}/{table}",
+      "query": {
+        "filterByFormula": "{formula}",
+        "maxRecords": "{limit}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "title": "Base id"
+          },
+          "table": {
+            "type": "string",
+            "title": "Table name or id"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula, such as {Status}=\"Open\""
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "base",
+          "table",
+          "formula"
+        ]
+      },
+      "output": {
+        "extract": "records"
+      }
+    },
+    {
+      "id": "update-record",
+      "title": "Update a record",
+      "summary": "Changes the given fields of one record and leaves the others.",
+      "method": "PATCH",
+      "path": "/{base}/{table}/{record_id}",
+      "body": {
+        "fields": "{fields}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "title": "Base id"
+          },
+          "table": {
+            "type": "string",
+            "title": "Table name or id"
+          },
+          "record_id": {
+            "type": "string",
+            "title": "Record id"
+          },
+          "fields": {
+            "type": "object",
+            "title": "Fields"
+          }
+        },
+        "required": [
+          "base",
+          "table",
+          "record_id",
+          "fields"
+        ]
+      },
+      "risky": "share",
+      "output": {
+        "extract": {
+          "id": "id",
+          "fields": "fields"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling",
+      "id": "new-record",
+      "title": "New record in a view",
+      "summary": "Needs the base, table and view filled on the connection. Starts a run per record that appears (the first 100 of the view are checked).",
+      "request": {
+        "path": "/{base}/{table}",
+        "query": {
+          "view": "{view}",
+          "pageSize": 100
+        }
+      },
+      "itemsPath": "records",
+      "idPath": "id"
+    }
+  ],
+  "settings": {
+    "base": {
+      "label": "Base id (only for the new-record trigger)",
+      "pattern": "^app[A-Za-z0-9]{10,20}$",
+      "example": "appXXXXXXXXXXXXXX",
+      "optional": true
+    },
+    "table": {
+      "label": "Table name or id (only for the trigger)",
+      "pattern": "^[^\\r\\n]{1,100}$",
+      "example": "Tasks",
+      "optional": true
+    },
+    "view": {
+      "label": "View name or id (only for the trigger)",
+      "pattern": "^[^\\r\\n]{1,100}$",
+      "example": "Grid view",
+      "optional": true
+    }
+  },
+  "setup": {
+    "console": "https://airtable.com/create/tokens",
+    "steps": [
+      "Create a personal access token with the scopes data.records:read (and data.records:write to add or update) and access to the bases you want.",
+      "Paste it below. The base, table and view boxes are only for the new-record trigger."
+    ]
+  }
+}

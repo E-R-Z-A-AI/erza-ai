@@ -1,0 +1,5 @@
+{
+  "version": "26.13.0",
+  "dist": "https://nodejs.org/dist",
+  "file": "win-x64/node.exe"
+}

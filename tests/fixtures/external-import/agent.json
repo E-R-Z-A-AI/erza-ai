@@ -1,0 +1,26 @@
+{
+  "name": "Support helper",
+  "nodes": [
+    { "name": "Chat", "type": "acme-nodes-chain.chatTrigger", "typeVersion": 1.1, "position": [0, 0], "parameters": {} },
+    { "name": "Helper", "type": "acme-nodes-chain.agent", "typeVersion": 1.7, "position": [200, 0], "parameters": { "options": { "systemMessage": "You answer support questions politely." } } },
+    { "name": "Model", "type": "acme-nodes-chain.lmChatOpenAi", "typeVersion": 1, "position": [200, 200], "credentials": { "openAiApi": { "id": "1", "name": "Model account" } }, "parameters": { "model": { "__rl": true, "value": "some-model-mini", "mode": "list" } } },
+    { "name": "Look up order", "type": "acme-nodes-chain.toolWorkflow", "typeVersion": 2, "position": [300, 200], "parameters": { "workflowId": { "__rl": true, "value": "99", "mode": "id" } } },
+    { "name": "Send mail", "type": "acme-nodes-base.gmailTool", "typeVersion": 2, "position": [400, 200], "credentials": { "gmailOAuth2": { "id": "2", "name": "Mail" } }, "parameters": { "sendTo": "={{ $fromAI('to') }}" } },
+    { "name": "Memory", "type": "acme-nodes-chain.memoryBufferWindow", "typeVersion": 1.3, "position": [500, 200], "parameters": { "contextWindowLength": 8 } },
+    { "name": "Shape", "type": "acme-nodes-chain.outputParserStructured", "typeVersion": 1.2, "position": [600, 200], "parameters": { "jsonSchemaExample": "{ \"answer\": \"text\", \"urgent\": true }" } },
+    { "name": "Summarise", "type": "acme-nodes-chain.agent", "typeVersion": 1.7, "position": [400, 0], "parameters": { "promptType": "define", "text": "=Summarise: {{ $json.output }}" } },
+    { "name": "Small model", "type": "acme-nodes-chain.lmChatOpenAi", "typeVersion": 1, "position": [400, 300], "parameters": { "model": "some-model" } },
+    { "name": "Loose memory", "type": "acme-nodes-chain.memoryBufferWindow", "typeVersion": 1.3, "position": [900, 300], "parameters": {} }
+  ],
+  "connections": {
+    "Chat": { "main": [[{ "node": "Helper", "type": "main", "index": 0 }]] },
+    "Helper": { "main": [[{ "node": "Summarise", "type": "main", "index": 0 }]] },
+    "Model": { "ai_languageModel": [[{ "node": "Helper", "type": "ai_languageModel", "index": 0 }]] },
+    "Look up order": { "ai_tool": [[{ "node": "Helper", "type": "ai_tool", "index": 0 }]] },
+    "Send mail": { "ai_tool": [[{ "node": "Helper", "type": "ai_tool", "index": 0 }]] },
+    "Memory": { "ai_memory": [[{ "node": "Helper", "type": "ai_memory", "index": 0 }]] },
+    "Shape": { "ai_outputParser": [[{ "node": "Helper", "type": "ai_outputParser", "index": 0 }]] },
+    "Small model": { "ai_languageModel": [[{ "node": "Summarise", "type": "ai_languageModel", "index": 0 }]] },
+    "Loose memory": { "ai_memory": [[{ "node": "Mystery parent", "type": "ai_memory", "index": 0 }]] }
+  }
+}

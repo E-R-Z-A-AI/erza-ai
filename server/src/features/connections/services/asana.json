@@ -1,0 +1,169 @@
+{
+  "id": "asana",
+  "name": "Asana",
+  "category": "work",
+  "icon": "check-square",
+  "brand": "asana",
+  "docs": "https://developers.asana.com/reference/rest-api-reference",
+  "summary": "Create and complete tasks, comment, and watch a project for changes with a personal access token.",
+  "baseUrl": "https://app.asana.com/api/1.0",
+  "auth": {
+    "kind": "bearer"
+  },
+  "settings": {
+    "resource": {
+      "label": "Project (or task) id to watch (only for the trigger)",
+      "pattern": "^[0-9]{1,30}$",
+      "example": "1200000000000000",
+      "optional": true
+    }
+  },
+  "setup": {
+    "console": "https://app.asana.com/0/my-apps",
+    "steps": [
+      "Open My apps, Personal access tokens, create one, and paste it below.",
+      "To watch changes, copy the project id from its address into the box above."
+    ]
+  },
+  "check": {
+    "path": "/users/me"
+  },
+  "actions": [
+    {
+      "id": "create-task",
+      "title": "Create a task",
+      "summary": "Creates a task in a project or workspace.",
+      "method": "POST",
+      "path": "/tasks",
+      "body": {
+        "data": {
+          "name": "{name}",
+          "notes": "{notes}",
+          "projects": [
+            "{project}"
+          ],
+          "workspace": "{workspace}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Task name"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project id"
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace id (when no project)"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "gid": "data.gid",
+          "url": "data.permalink_url"
+        }
+      }
+    },
+    {
+      "id": "complete-task",
+      "title": "Complete a task",
+      "summary": "Marks a task as done.",
+      "method": "PUT",
+      "path": "/tasks/{task_gid}",
+      "body": {
+        "data": {
+          "completed": true
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "task_gid": {
+            "type": "string",
+            "title": "Task id"
+          }
+        },
+        "required": [
+          "task_gid"
+        ]
+      },
+      "output": {
+        "extract": {
+          "gid": "data.gid",
+          "completed": "data.completed"
+        }
+      }
+    },
+    {
+      "id": "add-comment",
+      "title": "Comment on a task",
+      "summary": "Adds a comment to a task.",
+      "method": "POST",
+      "path": "/tasks/{task_gid}/stories",
+      "body": {
+        "data": {
+          "text": "{text}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "task_gid": {
+            "type": "string",
+            "title": "Task id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Comment"
+          }
+        },
+        "required": [
+          "task_gid",
+          "text"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "gid": "data.gid"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling",
+      "id": "events",
+      "title": "Something changed in a project",
+      "summary": "Needs the project id filled on the connection. Reads the events stream with a sync token and starts a run per event.",
+      "request": {
+        "path": "/events",
+        "query": {
+          "resource": "{resource}"
+        }
+      },
+      "itemsPath": "data",
+      "idPath": "created_at+resource.gid+action",
+      "tail": 100,
+      "cursor": {
+        "param": "sync",
+        "path": "sync",
+        "from": "body",
+        "seedStatus": 412
+      }
+    }
+  ]
+}

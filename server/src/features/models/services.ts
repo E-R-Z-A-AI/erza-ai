@@ -1,4 +1,4 @@
-import { MODEL_CATEGORIES, type ModelCategory, type ModelHealth, type ModelSettings } from '../../../../contracts/api.ts';
+import { MODEL_CATEGORIES, SUBSCRIPTION_RUNTIMES, type ModelCategory, type ModelHealth, type ModelSettings, type SubscriptionRuntime } from '../../../../contracts/api.ts';
 import type { Audit } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
 import { HttpError } from '../../shared/http.ts';
@@ -6,11 +6,14 @@ import { hostOf, isLocal } from '../../shared/place.ts';
 import type { Store } from '../../shared/store.ts';
 import { ApiProviders, type ProviderReference } from '../api-providers/index.ts';
 import { ADAPTERS, type ServiceOf } from './adapters/index.ts';
+import { CLI_LABEL } from './adapters/cli.ts';
+import { runtimeOf } from './adapters/subscription.ts';
 import { CATEGORIES } from './categories.ts';
 import { createGateway } from './gateway.ts';
 import { Meter } from './meter.ts';
 import { ModelSettingsStore } from './settings.ts';
 import type { ChatService, DecisionService, EmbeddingService, OcrService, Transcriber } from './types.ts';
+import { ChatWarmup } from './warmup.ts';
 
 export interface ModelStatus { settings: ModelSettings; cloud: boolean; host: string | null; consent: string | null; keyPresent: boolean; problem: string | null }
 
@@ -25,13 +28,19 @@ export class ModelServices {
   private readonly cache = new Map<ModelCategory, unknown>();
   private revision = -1;
   private readonly seen = new Map<ModelCategory, string>();
+  readonly warmup: ChatWarmup;
+  // Installed and signed in now; set once the runtimes' account reads exist.
+  subscriptionReady: (runtime: SubscriptionRuntime) => boolean = () => false;
 
   constructor(config: Config, store: Store, audit: Audit, providers: ApiProviders = new ApiProviders(config, store)) {
     this.config = config;
     this.providers = providers;
     this.settings = new ModelSettingsStore(config, store, providers);
     this.meter = new Meter(config, store, audit);
+    this.warmup = new ChatWarmup({ config, settings: () => this.settings.effective('chat'), chat: () => this.chat() });
   }
+
+  subscriptions(): SubscriptionRuntime[] { return SUBSCRIPTION_RUNTIMES.filter((r) => this.subscriptionReady(r)); }
 
   embeddings(): EmbeddingService | null { return this.service('embeddings'); }
   transcriber(): Transcriber | null { return this.service('transcription'); }
@@ -64,7 +73,7 @@ export class ModelServices {
       const use = { kind: 'category' as const, id: category, label: TITLE[category] };
       const s = this.settings.effective(category);
       if (s.providerId) return [{ use, providerId: s.providerId }];
-      if (!s.adapter || !hostOf(s.url)) return [];
+      if (!s.adapter || s.adapter === 'subscription' || !hostOf(s.url)) return [];
       const origin = this.settings.overridden(category).includes('url') ? 'inline' : 'environment';
       return [{ use, providerId: '', implicit: { origin, protocol: s.adapter, baseUrl: s.url, keyEnv: s.keyEnv } }];
     });
@@ -102,11 +111,8 @@ export class ModelServices {
     if (before !== undefined && before !== signature) this.meter.clearHealth(category);
   }
 
-  // Off unless ACC_MODEL_CHAT_PREWARM=1: loads the chat model once so the first routing call is not a cold start.
-  async prewarm(): Promise<void> {
-    if (!this.config.modelChatPrewarm) return;
-    await this.chat()?.warm?.();
-  }
+  // Loads the chat model ahead of the first routing call, starting Ollama first when it is installed here but not running.
+  prewarm(): Promise<void> { return this.warmup.start(); }
 
   private gateway(category: ModelCategory, settings: ModelSettings) {
     const provider = this.settings.provider(category);
@@ -119,7 +125,9 @@ export class ModelServices {
       this.cache.clear();
       this.revision = this.settings.revision;
     }
-    if (!this.cache.has(category)) this.cache.set(category, this.build(category));
+    // A subscription's sign-in is read in the background after start, so one not ready yet is asked again.
+    const stale = this.cache.get(category) === null && this.settings.effective(category).adapter === 'subscription';
+    if (!this.cache.has(category) || stale) this.cache.set(category, this.build(category));
     return this.cache.get(category) as ServiceOf[C] | null;
   }
 
@@ -136,6 +144,11 @@ export class ModelServices {
     if (provider && !s.adapter) return `${provider.label} speaks ${provider.protocol}, which does not serve ${category}.`;
     if (!s.adapter) return 'Not configured: choose a model service for it.';
     if (!ADAPTERS[s.adapter].build[category]) return `${s.adapter} does not serve ${category}.`;
+    if (s.adapter === 'subscription') {
+      const runtime = runtimeOf(s.url);
+      if (!runtime) return 'Choose the Claude or Codex subscription to use.';
+      if (!this.subscriptionReady(runtime)) return `${CLI_LABEL[runtime]} is not installed or not signed in on this computer. Sign in to it in a terminal, then come back.`;
+    }
     if (!s.url || !at.host) return 'Set the base URL.';
     if (ADAPTERS[s.adapter].needsModel && !s.model) return 'Set the model name your model service uses.';
     if (!at.keyPresent) return provider?.key.kind === 'stored' ? `The key stored for ${provider.label} is missing; store it again.` : `The environment variable ${s.keyEnv} is not set.`;

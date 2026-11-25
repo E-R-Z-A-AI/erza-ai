@@ -15,7 +15,7 @@ const BY_TYPE: Record<string, Record<string, string>> = {
   'knowledge.answer': { profileId: 'Model', output: 'Keep the answer as', sources: 'Look in', format: 'Answer' },
   'trigger.workflow_finished': { status: 'Only when it ended as', workflowId: 'When this workflow ends' },
   'flow.ai_router': { cases: 'Cases', profileId: 'Model that chooses' },
-  'flow.map': { workflowId: 'Workflow to run for each item', output: 'Keep the results as', label: 'Name of each item', itemsKey: 'Keep the progress of each item as', card: 'Board card of each item', writes: 'Files each item may change' },
+  'flow.map': { workflowId: 'Workflow to run for each item', output: 'Keep the results as', label: 'Name of each item', itemsKey: 'Keep the progress of each item as', card: 'Board card of each item', writes: 'Files each item may change', refill: 'Take more ready cards as places free' },
   'flow.until': { max: 'Most rounds' },
   'service.action': { connection: 'Account', input: 'What to send' },
   'board.card': { card: 'Card', reason: 'Why it is blocked', comment: 'Comment' },
@@ -62,6 +62,7 @@ const HELP_BY_TYPE: Record<string, string> = {
   'flow.map.itemsKey': 'Optional. A name for the list of items with where each one stands, what it cost and why it failed.',
   'flow.map.card': 'Optional. The card each item works on. The card moves by itself, and one card never runs twice at once.',
   'flow.map.writes': 'Optional. The files each item may change. A change to any other file asks you first.',
+  'flow.map.refill': 'Optional. When an item ends and a place is free, the next ready card of the board joins this run, by the same rules as picking ready cards. Works only on a computer where rolling items are switched on.',
 };
 export const helpFor = (key: string, type?: string): string | undefined => (type ? HELP_BY_TYPE[`${type}.${key}`] : undefined) ?? HELP[key];
 

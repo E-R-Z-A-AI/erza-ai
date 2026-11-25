@@ -1,9 +1,11 @@
 import { WAITED_FOR_ANSWER } from '../../../../../../../contracts/workflows.ts';
-import type { ItemFacts, MapItemStore, MapItemWrite } from '../../../engine/map-store.ts';
-import { itemLabelOf, runItemOf } from '../../../engine/map-items.ts';
+import type { MapItemStore, MapItemWrite } from '../../../engine/map-store.ts';
+import { runItemOf } from '../../../engine/map-items.ts';
 import { dynamicOf, type Expr } from '../../../engine/step-access.ts';
 import { cfg, type NodeContext, type Outcome, type StepExecutor } from '../../../engine/steps.ts';
 import { ENDED, parkFor } from '../../../engine/waits.ts';
+import { itemRowOf, type MapConfig } from './items.ts';
+import { refill } from './refill.ts';
 
 const NO_BUDGET = 'Not started: the run with the runs below it has used its budget.';
 
@@ -30,18 +32,8 @@ function workflowIdOf(ctx: NodeContext, v: string | Expr): string {
   return id;
 }
 
-// The card an item works on and the files it may change, fixed when the list is read.
-function factsOf(ctx: NodeContext, c: { card?: Expr; writes?: Expr }, vars: { item: unknown; index: number }): ItemFacts | null {
-  const card = c.card ? ctx.evaluate(c.card, vars) : null;
-  const writes = c.writes ? ctx.evaluate(c.writes, vars) : null;
-  if (card !== null && card !== undefined && card !== '' && typeof card !== 'string') throw new Error(`${ctx.node.id}: card must be a card id.`);
-  if (writes !== null && writes !== undefined && (!Array.isArray(writes) || writes.some((w) => typeof w !== 'string' || !w))) throw new Error(`${ctx.node.id}: writes must be a list of file paths.`);
-  const facts = { ...(card ? { cardId: card } : {}), ...(writes?.length ? { writes: writes as string[] } : {}) };
-  return Object.keys(facts).length ? facts : null;
-}
-
 async function runMap(ctx: NodeContext): Promise<Outcome> {
-  const c = cfg<{ items: Expr; workflowId: string | Expr; input?: Record<string, Expr>; output: string; errors?: string; concurrency?: number; onItemError?: 'fail-fast' | 'collect-errors'; label?: Expr; itemsKey?: string; card?: Expr; writes?: Expr }>(ctx.node);
+  const c = cfg<MapConfig>(ctx.node);
   const id = ctx.node.id;
   const d = dynamicOf(ctx);
   const runId = ctx.run.id;
@@ -55,11 +47,7 @@ async function runMap(ctx: NodeContext): Promise<Outcome> {
       key: `${runId}:${id}:${ctx.vars.visits}`, workflowId: workflowIdOf(ctx, c.workflowId),
       concurrency: Math.min(c.concurrency ?? d.limits.mapConcurrency, d.limits.mapConcurrencyMax), failFast: (c.onItemError ?? 'fail-fast') === 'fail-fast',
     };
-    await d.items.put(runId, h.key, list.map((item, index) => ({
-      input: c.input ? Object.fromEntries(Object.entries(c.input).map(([k, e]) => [k, ctx.evaluate(e, { item, index })])) : { item, index },
-      label: c.label ? itemLabelOf(ctx.evaluate(c.label, { item, index }), d.limits.itemLabelChars) : null,
-      facts: factsOf(ctx, c, { item, index }),
-    })));
+    await d.items.put(runId, h.key, list.map((item, index) => itemRowOf(ctx, c, d.limits.itemLabelChars, item, index)));
   } else if (h.inputs) {
     await d.items.put(runId, h.key, legacyRows(h as Legacy));
     h = { key: h.key, workflowId: h.workflowId, concurrency: h.concurrency, failFast: h.failFast };
@@ -79,6 +67,7 @@ async function runMap(ctx: NodeContext): Promise<Outcome> {
       throw new Error(`${id}: item ${idx} ${child.status}: ${error}`);
     }
   }
+  if (c.refill && d.limits.mapRolling) await refill(ctx, c, h, d);
   const p = await d.items.progress(runId, h.key);
   const n = p.n;
   const began = p.settled + p.started;
@@ -101,7 +90,7 @@ async function runMap(ctx: NodeContext): Promise<Outcome> {
     throw e;
   }
   const done = (await d.items.progress(runId, h.key)).settled;
-  if (done < n) return { port: null, park: { ...parkFor(`Waiting for ${n - done} of ${n} items of ${id}.`, { kind: 'children' }, null), state: h } };
+  if (done < n || !(await d.items.close(runId, h.key, n))) return { port: null, park: { ...parkFor(`Waiting for ${n - done} of ${n} items of ${id}.`, { kind: 'children' }, null), state: h } };
   const { results, errors } = await d.items.collect(runId, h.key);
   const items = c.itemsKey ? await Promise.all((await d.items.rows(runId, h.key)).map(async (r) => runItemOf(r, r.child ? (await d.child(r.child))?.costUsd ?? null : null))) : [];
   return { port: 'next', writes: { [c.output]: results, ...(c.errors ? { [c.errors]: errors } : {}), ...(c.itemsKey ? { [c.itemsKey]: items.filter(Boolean) } : {}) } };

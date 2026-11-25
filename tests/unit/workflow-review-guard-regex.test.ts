@@ -16,3 +16,13 @@ describe('a guard regex rule', () => {
     expect(runRule({ kind: 'regex', value: '(cat|dog)s?' } as never, 'a bird', limits).passed).toBe(true);
   });
 });
+
+describe('a guard link rule', () => {
+  it('reads x.com as the host and below, *.x.com as only below, like the agent proxy', () => {
+    const urls = (value: object, text: string) => runRule({ kind: 'urls', value } as never, text, limits).passed;
+    expect(urls({ deny: ['*.example.com'] }, 'see https://a.example.com/x')).toBe(false);
+    expect(urls({ deny: ['*.example.com'] }, 'see https://example.com/x')).toBe(true);
+    expect(urls({ deny: ['example.com'] }, 'see https://A.Example.com./x')).toBe(false);
+    expect(urls({ allow: ['*.example.com'] }, 'see https://evilexample.com/x')).toBe(false);
+  });
+});

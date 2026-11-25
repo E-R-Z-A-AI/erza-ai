@@ -33,7 +33,7 @@ export async function launchServer(dataDir: string, env: Record<string, string> 
   const port = await freePort();
   const nowhere = path.join(dataDir, 'absent');
   const full: Record<string, string> = {
-    ...(process.env as Record<string, string>), ...isolatedEnv(dataDir), ACC_PORT: String(port), ACC_NO_OPEN: '1',
+    ...(process.env as Record<string, string>), ...isolatedEnv(dataDir), ACC_PORT: String(port), ACC_NO_OPEN: '1', ACC_ENV_FILE: path.join(nowhere, '.env'),
     ACC_CODEX_PATH: path.join(nowhere, 'codex'), ACC_GEMINI: 'off', ACC_GROK: 'off', ACC_AGY: 'off', ACC_SERVICES: '',
     ACC_MODEL_EMBEDDINGS_ADAPTER: '', ACC_MODEL_TRANSCRIPTION_ADAPTER: '', ACC_MODEL_OCR_ADAPTER: '', ACC_MODEL_CHAT_ADAPTER: '',
     ACC_UPDATE_CHECK_MS: '86400000', ...env,

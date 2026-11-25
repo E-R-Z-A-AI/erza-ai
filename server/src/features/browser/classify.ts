@@ -1,6 +1,6 @@
 import type { BrowserActionClass } from '../../../../contracts/browser.ts';
 
-export const BROWSER_VERBS = ['open', 'navigate', 'snapshot', 'extract', 'screenshot', 'scroll', 'wait', 'tabs', 'click', 'type', 'press', 'select', 'ask-person', 'close'] as const;
+export const BROWSER_VERBS = ['open', 'navigate', 'snapshot', 'extract', 'screenshot', 'scroll', 'wait', 'tabs', 'click', 'type', 'press', 'select', 'ask-person', 'close', 'sign-in', 'upload'] as const;
 export type BrowserVerb = (typeof BROWSER_VERBS)[number];
 const ACTING: readonly BrowserVerb[] = ['click', 'type', 'press', 'select'];
 
@@ -91,7 +91,7 @@ export function classify(i: ClassifyInput): Verdict {
   if (typesHere && (e.type === 'password' || SECRET_FIELDS.includes(e.autocomplete))) {
     return verdict('refused', 'R1', 'the agent never types into a password or one-time code field; call browser_ask_person so the person signs in');
   }
-  if (e.type === 'file') return verdict('refused', 'R6', 'uploading files is not available in the ERZA browser yet');
+  if (e.type === 'file') return verdict('refused', 'R6', 'a file field takes only browser_upload, with a file this browser downloaded, after the person agrees');
   const submits = e.submits || (i.typing?.submit ?? false);
   const label = words(e.label);
   const host = e.frameHost || i.pageHost;

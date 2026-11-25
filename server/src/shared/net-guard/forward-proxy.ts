@@ -40,7 +40,7 @@ export async function startForwardProxy(o: ForwardProxyOptions): Promise<Forward
     let url: URL;
     try { url = new URL(req.url ?? ''); } catch { res.writeHead(400).end('An absolute address is needed.'); return; }
     if (o.canary && url.hostname === o.canary.host) { res.writeHead(200, { 'content-type': 'text/plain' }).end(o.canary.token); return; }
-    if (url.protocol !== 'http:') { res.writeHead(403).end(refused(url.hostname, new Error(`${url.protocol} is not allowed through the browser proxy.`))); return; }
+    if (url.protocol !== 'http:') { res.writeHead(403).end(refused(url.hostname, new Error(`${url.protocol} is not allowed through this proxy.`))); return; }
     let address: string;
     try { ({ address } = await judge(url)); } catch (e) { res.writeHead(403, { 'content-type': 'text/plain' }).end(refused(url.hostname, e)); return; }
     const headers = Object.fromEntries(Object.entries(req.headers).filter(([k]) => !HOP.has(k)));

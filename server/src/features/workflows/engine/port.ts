@@ -1,4 +1,5 @@
 import type { TaskKind } from '../../../../../contracts/api.ts';
+import type { BrowserActStep } from '../../../../../contracts/browser.ts';
 import type { AgentTool, AnswerFormat, Guard, Knowledge } from '../../../../../contracts/workflow-agent.ts';
 import type { ValidationIssue, WorkflowDefinition, WorkflowVersion } from '../../../../../contracts/workflows.ts';
 import type { CodeLimits, CodeRunResult, CodeStepSpec } from '../../executor/index.ts';
@@ -148,8 +149,10 @@ export interface ToolStepRequest extends StepRequest { connectionId: string; too
 export type ToolStepResult = { kind: 'done'; result: unknown } | { kind: 'needs-approval'; question: string; remember?: { hours: number; key: string }; risk?: string };
 export interface ServiceStepRequest extends StepRequest { workflowId: string; connectionId: string; service: string; action: string; input: Record<string, Field>; approved: boolean }
 // scope is for the policy check the engine makes before the browser opens; the runner may ignore it.
-export interface BrowserStepRequest { scope: Scope; projectId: string | null; runId: string; nodeId: string; url: string; waitFor?: string; extract: 'text' | 'links' | 'snapshot'; screenshot: boolean; timeoutMs?: number }
-export interface BrowserStepResult { url: string; title: string; status: number | null; content: string; screenshot?: Buffer }
+// profile, actions, approved: a Browser actions step; approved is the one action the person allowed when it waited.
+export interface BrowserStepRequest { scope: Scope; projectId: string | null; runId: string; nodeId: string; url: string; waitFor?: string; extract: 'text' | 'links' | 'snapshot'; screenshot: boolean; timeoutMs?: number; profile?: string; actions?: BrowserActStep[]; approved?: { index: number; summary: string; profile?: boolean } }
+// needs: an action that waits for the person; the step parks on it.
+export interface BrowserStepResult { url: string; title: string; status: number | null; content: string; screenshot?: Buffer; needs?: { index: number; summary: string; profile?: boolean } }
 export type BrowserRun = (request: BrowserStepRequest, signal: AbortSignal) => Promise<BrowserStepResult>;
 export type StepKind = 'runtime' | 'model' | 'card' | 'code' | 'tool' | 'http' | 'service' | 'notify' | 'agent' | 'workflow' | 'knowledge' | 'file' | 'browser' | 'project';
 // The file store and what reads and writes through it; absent unless ACC_WORKFLOW_FILES is on, and never in the exported runner.

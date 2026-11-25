@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { BackgroundResponse, BackgroundSetting, ConsentDecision, ProjectConsent } from '../../../../contracts/background.ts';
+import type { BackgroundProjectSpend, BackgroundResponse, BackgroundSetting, ConsentDecision, ProjectConsent } from '../../../../contracts/background.ts';
 import type { InboxItem } from '../../../../contracts/inbox.ts';
 import type { SessionRecord } from '../../../../contracts/api.ts';
 import type { WorkflowDefinition } from '../../../../contracts/workflows.ts';
@@ -313,6 +313,15 @@ export class BackgroundService {
       spend: { month: monthStart().slice(0, 7), spentUsd: await this.spentSince(monthStart()), capUsd: setting.monthlyCapUsd, paused: setting.paused },
       runs: runs.map(({ id, ...r }) => ({ runId: id, ...r })),
     };
+  }
+
+  async projectSpend(): Promise<BackgroundProjectSpend> {
+    const since = monthStart();
+    const setting = await this.d.store.setting();
+    const projects = await Promise.all((await this.d.store.consents()).map(async ({ projectId }) => ({
+      projectId, spentUsd: (await this.d.runs.reservedSpend(PERSONAL_SCOPE, since, projectId)) + await this.d.store.chargedSince(since, projectId),
+    })));
+    return { month: since.slice(0, 7), capUsd: setting.monthlyCapUsd, projects };
   }
 
   private requireProfiles(choice: ProjectConsent['model']): void {

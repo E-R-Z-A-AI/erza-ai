@@ -237,6 +237,8 @@ test('Auto plus bypass permissions still asks before sending, and Enter while Au
 test('the microphone records and reports a transcription service that is not set up, with a way to Models', async ({ page }) => {
   const id = await register(page, fixtures().rich);
   await mockSessions(page, id);
+  const status = (transcription: string) => page.route('**/api/voice/status', (route) => route.fulfill({ json: { whisper: { managed: false, model: null, models: [] }, piper: { bin: false, ar: false, en: false }, replyVoice: 'browser', transcription } }));
+  await status('ready');
   let contentType = '';
   await page.route('**/api/voice/transcribe', async (route) => {
     contentType = route.request().headers()['content-type'] ?? '';
@@ -266,6 +268,59 @@ test('the microphone records and reports a transcription service that is not set
   expect(contentType).toMatch(/^audio\//);
   await chat.getByRole('button', { name: 'Open Models' }).click();
   await expect(page.getByRole('heading', { name: 'Models', level: 1 })).toBeVisible();
+});
+
+test('the microphone does not record while speech-to-text is not set up, and says so with a way to Models', async ({ page }) => {
+  const id = await register(page, fixtures().rich);
+  await mockSessions(page, id);
+  let uploads = 0;
+  await page.route('**/api/voice/status', (route) => route.fulfill({ json: { whisper: { managed: false, model: null, models: [] }, piper: { bin: false, ar: false, en: false }, replyVoice: 'browser', transcription: 'not-set-up' } }));
+  await page.route('**/api/voice/transcribe', (route) => { uploads++; return route.fulfill({ status: 503, json: { error: 'x' } }); });
+  await page.goto(`/#/sessions/${id}`);
+  await page.getByRole('main').getByRole('button', { name: 'New chat' }).click();
+  const chat = page.getByRole('region', { name: 'New chat' });
+  const mic = chat.getByRole('button', { name: 'Speak a message' });
+  await expect(mic).toHaveAttribute('title', 'Speech-to-text is not set up yet. Set it up in Models.');
+  await mic.click();
+  await expect(chat.getByRole('form', { name: 'Message' }).getByRole('alert')).toContainText('Speech-to-text is not set up yet. Set it up in Models.');
+  await expect(chat.getByRole('button', { name: /Stop recording/ })).toHaveCount(0);
+  expect(uploads).toBe(0);
+  await chat.getByRole('button', { name: 'Open Models' }).click();
+  await expect(page.getByRole('heading', { name: 'Models', level: 1 })).toBeVisible();
+});
+
+test('the microphone says the service is starting when the managed speech-to-text is unreachable', async ({ page }) => {
+  const id = await register(page, fixtures().rich);
+  await mockSessions(page, id);
+  await page.route('**/api/voice/status', (route) => route.fulfill({ json: { whisper: { managed: true, model: null, models: [] }, piper: { bin: false, ar: false, en: false }, replyVoice: 'browser', transcription: 'unreachable' } }));
+  await page.goto(`/#/sessions/${id}`);
+  await page.getByRole('main').getByRole('button', { name: 'New chat' }).click();
+  const chat = page.getByRole('region', { name: 'New chat' });
+  await chat.getByRole('button', { name: 'Speak a message' }).click();
+  await expect(chat.getByRole('form', { name: 'Message' }).getByRole('alert')).toContainText('Speech-to-text is starting or stopped; try again in a moment.');
+});
+
+test('the microphone offers to set up speech-to-text, asks once, and shows progress', async ({ page }) => {
+  const id = await register(page, fixtures().rich);
+  await mockSessions(page, id);
+  let phase = 'offer';
+  let percent = 0;
+  let posts = 0;
+  const speech = () => ({ phase, percent, bytes: 583_000_000, error: null });
+  await page.route('**/api/voice/status', (route) => route.fulfill({ json: { whisper: { managed: false, model: null, models: [] }, piper: { bin: false, ar: false, en: false }, replyVoice: 'browser', transcription: phase === 'ready' ? 'ready' : phase === 'offer' ? 'not-set-up' : 'preparing', speech: speech() } }));
+  await page.route('**/api/voice/speech/setup', (route) => { posts++; phase = 'downloading'; percent = 45; return route.fulfill({ json: speech() }); });
+  await page.goto(`/#/sessions/${id}`);
+  await page.getByRole('main').getByRole('button', { name: 'New chat' }).click();
+  const chat = page.getByRole('region', { name: 'New chat' });
+  await chat.getByRole('button', { name: 'Speak a message' }).click();
+  const notice = chat.getByRole('form', { name: 'Message' }).getByRole('alert');
+  await expect(notice).toContainText('a one-time download of about 583 MB');
+  expect(posts).toBe(0);
+  await notice.getByRole('button', { name: 'Set up' }).click();
+  await expect(notice).toContainText('Getting speech-to-text ready: 45%');
+  phase = 'ready';
+  await expect(notice).toContainText('Speech-to-text is ready', { timeout: 10_000 });
+  expect(posts).toBe(1);
 });
 
 test('a finished conversation switches to the other runtime and opens the new session', async ({ page }) => {

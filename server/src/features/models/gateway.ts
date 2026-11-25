@@ -5,6 +5,8 @@ import type { Meter } from './meter.ts';
 import { hostOf, isLocal } from '../../shared/place.ts';
 import { redactSecrets } from '../../shared/redact.ts';
 import { hideKey } from '../api-providers/index.ts';
+import { runCli, type CliJob, type CliResult } from './adapters/cli.ts';
+import { authStatus, ModelCallError } from './failure.ts';
 
 export interface ModelFile { path: string; mime: string }
 
@@ -33,6 +35,8 @@ export interface Gateway {
   json<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T>;
   form<T>(path: string, form: FormData, bytes: number, signal?: AbortSignal): Promise<T>;
   reach(path: string, signal?: AbortSignal): Promise<void>;
+  // A signed-in program on this computer, run once with no key, in an empty folder of its own.
+  cli(job: CliJob, signal?: AbortSignal): Promise<CliResult>;
 }
 
 // key: read when a call is made, from the environment or the key vault; it never leaves this function in an error.
@@ -60,14 +64,14 @@ export function createGateway(category: ModelCategory, settings: ModelSettings, 
       ...(key ? { redirect: 'manual' as const } : {}),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     }).catch((error: Error & { cause?: Error }) => {
-      if (timeout.aborted) throw new Error(`${host} did not answer within ${config.modelTimeoutMs} ms.`);
-      if (error.name === 'AbortError') throw error;
-      throw new Error(`${host} could not be reached: ${error.cause?.message ?? error.message}`);
+      if (timeout.aborted) throw new ModelCallError(`${host} did not answer within ${config.modelTimeoutMs} ms.`, 'timeout');
+      if (signal?.aborted || error.name === 'AbortError') throw error;
+      throw new ModelCallError(`${host} could not be reached: ${error.cause?.message ?? error.message}`, 'unreachable');
     });
     if (key && response.status >= 300 && response.status < 400) throw new Error(`${host} redirected the request; ERZA does not follow a redirect while a key is attached.`);
     if (!response.ok) {
       const text = (await response.text().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, config.auditDetailChars);
-      throw new Error(`${host} answered ${response.status}${text ? `: ${text}` : ''}`);
+      throw new ModelCallError(`${host} answered ${response.status}${text ? `: ${text}` : ''}`, authStatus(response.status) ? 'auth' : 'other');
     }
     return parse(response);
   };
@@ -91,5 +95,6 @@ export function createGateway(category: ModelCategory, settings: ModelSettings, 
     },
     form<T>(path: string, form: FormData, bytes: number, signal?: AbortSignal) { return send(path, { method: 'POST', body: form }, bytes, signal, (r) => r.json() as Promise<T>); },
     reach(path, signal) { return send(path, { method: 'GET' }, 0, signal, async (r) => { await r.body?.cancel(); }); },
+    cli(job, signal) { return meter.run({ category, adapter, host, bytes: Buffer.byteLength(job.input), provider: settings.providerId }, () => runCli(job, config, signal)); },
   };
 }

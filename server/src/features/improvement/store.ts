@@ -55,6 +55,11 @@ export class ImprovementStore {
     return rows[0]?.state ?? null;
   }
 
+  async rejectedAgainst(target: ImprovementProposal['target'], before: string, scope: Scope): Promise<boolean> {
+    if (!this.databases.exists()) return false;
+    return (await (await this.db()).query("SELECT 1 FROM improvement_proposal WHERE target_key = $1 AND before = $2 AND state = 'rejected' AND scope_kind = $3 AND scope_id = $4", [targetKey(target), before, scope.kind, scope.id])).length > 0;
+  }
+
   async decide(id: string, from: ImprovementState, to: ImprovementState, scope: Scope): Promise<boolean> {
     return (await (await this.db()).run('UPDATE improvement_proposal SET state = $3, decided_at = $4 WHERE id = $1 AND state = $2 AND scope_kind = $5 AND scope_id = $6', [id, from, to, new Date().toISOString(), scope.kind, scope.id])).changes > 0;
   }

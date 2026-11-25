@@ -82,8 +82,9 @@ Global limits for model calls (names from `config.ts`):
 | `ACC_MODEL_FIELD_CHARS` | Longest text in a setting. |
 | `ACC_MODEL_OCR_PROMPT` | The instruction sent with each OCR request. |
 | `ACC_MODEL_CHAT_TEMPERATURE`, `ACC_MODEL_CHAT_MAX_TOKENS` | Chat sampling and default reply size. |
-| `ACC_MODEL_CHAT_KEEP_ALIVE` | Ollama `keep_alive` (a number is sent as a number). |
-| `ACC_MODEL_CHAT_PREWARM` | When on, `main.ts` loads the chat model once at start (Ollama adapter only). |
+| `ACC_MODEL_CHAT_KEEP_ALIVE` | Ollama `keep_alive` (a number is sent as a number). Default `30m`. |
+| `ACC_MODEL_CHAT_PREWARM` | On by default: `warmup.ts` starts `ollama serve` when Ollama on this computer is installed but not answering, loads the chat model at start and when the Chat setting changes, and a quick-assistant request waits for a load in flight (`ACC_ASSISTANT_WARM_WAIT_MS`). A model loaded longer ago than `ACC_MODEL_CHAT_WARM_FRESH_MS` is loaded again before a request. |
+| `subscription` adapter | The Chat role through a signed-in Claude Code or Codex: url `cli://claude` or `cli://codex`, model optional. Each call starts the program in an empty temp folder with no tools, no MCP, no settings and no key (`adapters/subscription.ts`, `adapters/cli.ts`). Offered on the Models page only when the program is signed in. |
 
 `ModelSettingsStore.save` validates every field (adapter must serve the category, URLs are `http` or `https` without credentials, `keyEnv` must look like a variable name, `sample` must be an absolute path, `diarize` other than `off` only for transcription). A `null` value returns a field to its environment default. An unreadable `models.json` is set aside with `quarantine`, never overwritten. A category's settings saved before the provider registry existed are migrated once into a provider, keeping a copy as `models.before-providers.json`.
 

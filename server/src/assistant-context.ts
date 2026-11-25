@@ -42,6 +42,8 @@ export function assistantDeps({ config, registry, library, schedules, memory, mo
   return {
     config, audit,
     chat: () => models.chat(),
+    chatPlace: () => { const s = models.status('chat'); return { local: s.host !== null && !s.cloud, ollama: s.settings.adapter === 'ollama', server: models.warmup.problem }; },
+    chatWarm: (maxMs) => models.warmup.ready(maxMs),
     decisions: () => models.decisions(),
     catalog: () => {
       const projects = registry.projects().filter((p) => memory.withheld(p.id) !== 'excluded');

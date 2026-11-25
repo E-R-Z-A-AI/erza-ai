@@ -1,19 +1,22 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { ProjectWorkflowsResponse, RunItemsResponse } from '../../../../../contracts/workflows.ts';
+import type { Audit } from '../../../shared/audit.ts';
 import { HttpError } from '../../../shared/http.ts';
 import type { Scope } from '../../access/index.ts';
 import type { WorkflowStore } from '../store.ts';
+import type { itemRetry } from './item-retry.ts';
 import { runItemOf } from './map-items.ts';
 import { openRootRun } from './open-runs.ts';
 import type { RunStore } from './run-store.ts';
 import type { RunService } from './service.ts';
 
-export interface ProjectRouteDeps { scope: Scope; service: Pick<RunService, 'state'>; runs: RunStore; workflows: Pick<WorkflowStore, 'list' | 'version'>; itemsPage: number }
+// here: the request comes from the ERZA page on this computer; retry: absent, items never start again.
+export interface ProjectRouteDeps { scope: Scope; service: Pick<RunService, 'state'>; runs: RunStore; workflows: Pick<WorkflowStore, 'list' | 'version'>; itemsPage: number; itemsMax?: number; here?: (c: Context) => boolean; retry?: ReturnType<typeof itemRetry>; audit?: Audit }
 
 const NODE = /^[\w.-]{1,100}$/;
 
 // The workflows linked to a project, and the items of a map step of a run.
-export function projectWorkflowRoutes({ scope, service, runs, workflows, itemsPage }: ProjectRouteDeps): Hono {
+export function projectWorkflowRoutes({ scope, service, runs, workflows, itemsPage, itemsMax, here, retry, audit }: ProjectRouteDeps): Hono {
   const app = new Hono();
 
   app.get('/api/projects/:id/workflows', async (c) => {
@@ -47,6 +50,21 @@ export function projectWorkflowRoutes({ scope, service, runs, workflows, itemsPa
     };
     const items = (await Promise.all(page.map(async (r) => runItemOf(r, await cost(r.child))))).filter((i) => i !== null);
     return c.json({ items, next: rows.length > itemsPage ? String(page.at(-1)!.idx) : null } satisfies RunItemsResponse);
+  });
+
+  // No body is read: the item starts again with its own input, workflow, card and scope.
+  app.post('/api/workflow-runs/:rid/items/:index/retry', async (c) => {
+    const runId = c.req.param('rid');
+    if (!retry || !here?.(c)) {
+      audit?.({ actor: 'person', area: 'workflows', action: 'item retry refused', detail: `run ${runId}: not from the ERZA page on this computer`, outcome: 'denied' });
+      throw new HttpError('An item starts again only from the ERZA page on this computer.', 403);
+    }
+    const node = c.req.query('node') ?? '';
+    if (!NODE.test(node)) throw new HttpError('node: the id of a map step of this run.');
+    const index = Number(c.req.param('index'));
+    if (!Number.isSafeInteger(index) || index < 0) throw new HttpError('index: the number of an item of this step.');
+    if (itemsMax !== undefined && index >= itemsMax) throw new HttpError('No such item in this step of the run.', 404);
+    return c.json(await retry(runId, node, index, scope));
   });
 
   return app;

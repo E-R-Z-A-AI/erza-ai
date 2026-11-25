@@ -18,7 +18,7 @@ const TYPES = [
   'data.set', 'code.run', 'board.card', 'notify', 'model.call', 'agent.persona', 'agent.loop', 'human.approval', 'tool.mcp', 'service.action', 'http.request',
   'knowledge.search', 'knowledge.answer', 'memory.search', 'memory.write', 'chat.reply', 'chat.reply_wait', 'chat.handoff', 'model.ask_typed',
   'file.extract', 'file.convert', 'file.read', 'file.write', 'data.transform', 'knowledge.ingest',
-  'webhook.respond', 'trigger.form', 'form.page', 'agent.dispatch', 'browser.page',
+  'webhook.respond', 'trigger.form', 'form.page', 'agent.dispatch', 'browser.page', 'browser.act',
   'project.files', 'kit.tasks', 'board.cards', 'board.card.create', 'board.ready', 'git.integrate',
 ];
 const EXPORTABLE = ['trigger.chat', 'chat.reply', 'chat.reply_wait', 'chat.handoff', 'knowledge.answer', 'knowledge.search', 'flow.guard', 'trigger.manual', 'model.call', 'human.approval', 'flow.router', 'flow.join', 'flow.loop', 'flow.end', 'flow.until', 'data.set', 'http.request', 'flow.wait', 'flow.foreach', 'flow.ai_router', 'trigger.webhook', 'flow.wait_event'];
@@ -46,7 +46,7 @@ const rel = (p: string) => path.relative(path.resolve(NODES, '..'), p).split(pat
 const moduleDirs = () => files(NODES).filter((f) => /^[^/]+\/[^/]+\/spec\.ts$/.test(path.relative(NODES, f).split(path.sep).join('/'))).map(path.dirname);
 
 describe('workflow node modules', () => {
-  it('every one of the 54 types is a folder with its four files and appears once in ALL_MODULES', () => {
+  it('every one of the 55 types is a folder with its four files and appears once in ALL_MODULES', () => {
     expect(ALL_MODULES.map((m) => m.spec.type).sort()).toEqual([...TYPES].sort());
     const dirs = moduleDirs();
     expect(dirs).toHaveLength(TYPES.length);

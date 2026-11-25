@@ -1,6 +1,6 @@
 import { CheckCircle2, CircleDashed, FlaskConical, MinusCircle, RotateCcw, Save, Settings2, ShieldCheck, ShieldOff, XCircle } from 'lucide-react';
 import { useState } from 'react';
-import type { ModelAdapter, ModelCategory, ModelCategoryView, ModelDiarize, ModelHealthState, ModelSettings, ModelsResponse, ProviderView } from '../../../../contracts/api.ts';
+import type { ModelAdapter, ModelCategory, ModelCategoryView, ModelDiarize, ModelHealthState, ModelSettings, ModelsResponse, ProviderView, SubscriptionRuntime } from '../../../../contracts/api.ts';
 import { api } from '../../shared/api.ts';
 import { bytes, when } from '../../shared/format.ts';
 import type { StateLook } from '../../shared/status.ts';
@@ -17,7 +17,8 @@ const CATEGORY_TEXT: Record<ModelCategory, { plain: string; title: string; line:
   chat: { plain: 'Quick assistant', title: 'Chat', line: 'Lets the quick assistant decide what you asked for, and answer short questions from your memory and knowledge.', test: () => 'Asks it to reply with one word, to check it answers.' },
   decisions: { plain: 'Typed decisions', title: 'System One (Jev, Laya)', line: 'Answers typed questions about a text, a choice, a yes/no probability or a score, so features can decide in code.', test: () => 'Asks one yes/no question about a fixed sentence, to check it answers.', optional: 'Optional. Nothing in ERZA asks for typed decisions yet; set it up only if you have a TypeSafe key for Jev or run Laya on this computer.' },
 };
-const ADAPTER_LABEL: Record<ModelAdapter, string> = { 'openai-compatible': 'OpenAI-compatible API', ollama: 'Ollama', 'whisper-cpp': 'whisper.cpp server', systemone: 'System One API (Jev, Laya)' };
+const ADAPTER_LABEL: Record<ModelAdapter, string> = { 'openai-compatible': 'OpenAI-compatible API', ollama: 'Ollama', 'whisper-cpp': 'whisper.cpp server', systemone: 'System One API (Jev, Laya)', subscription: 'Subscription' };
+const SUBSCRIPTION = 'subscription:';
 const DIARIZE_LABEL: Record<ModelDiarize, string> = { off: 'Off', 'openai-diarized-json': 'OpenAI diarized_json (a diarizing model is required)', 'whisper-cpp': 'whisper.cpp stereo diarization' };
 const DIARIZE_FOR: Partial<Record<ModelAdapter, ModelDiarize>> = { 'openai-compatible': 'openai-diarized-json', 'whisper-cpp': 'whisper-cpp' };
 const HEALTH: Record<ModelHealthState, StateLook> = {
@@ -67,7 +68,15 @@ export function ModelCard({ view, providers, onChange }: { view: ModelCategoryVi
     : view.cloud && !view.consent ? { label: 'Needs your OK', tone: 'warn', icon: ShieldCheck, hint: 'Nothing is sent until you agree' }
       : !view.ready ? { label: 'Not in use', tone: 'neutral', icon: MinusCircle, hint: view.problem ?? undefined }
         : view.health.state === 'ok' ? { ...HEALTH.ok, label: 'Working' } : HEALTH[view.health.state];
-  const place = !view.host ? 'No address yet' : view.cloud ? `Cloud service at ${view.host}: data leaves your computer` : 'On this computer';
+  const runtime = d.adapter === 'subscription' ? d.url.replace(/^cli:\/\//, '') as SubscriptionRuntime : null;
+  const labelOf = (r: string) => view.subscriptions.find((x) => x.runtime === r)?.label ?? `${r} subscription`;
+  const runtimes = [...new Set([...view.subscriptions.map((x) => x.runtime as string), ...(runtime ? [runtime] : [])])];
+  const pick = (value: string) => {
+    if (value.startsWith(SUBSCRIPTION)) return setDraft({ ...d, adapter: 'subscription', url: `cli://${value.slice(SUBSCRIPTION.length)}`, keyEnv: '', diarize: 'off' });
+    const adapter = (value || null) as ModelAdapter | null;
+    setDraft({ ...d, adapter, url: d.adapter === 'subscription' ? '' : d.url, diarize: adapter && DIARIZE_FOR[adapter] === d.diarize ? d.diarize : 'off' });
+  };
+  const place = view.settings.adapter === 'subscription' && view.host ? `Your ${labelOf(view.host)}, through the program on this computer: data leaves your computer` : !view.host ? 'No address yet' : view.cloud ? `Cloud service at ${view.host}: data leaves your computer` : 'On this computer';
   const tested = view.health.state !== 'not-tested';
 
   return (
@@ -101,15 +110,17 @@ export function ModelCard({ view, providers, onChange }: { view: ModelCategoryVi
             <ProviderSelect providers={providers} value={d.providerId} onChange={(v) => set('providerId', v)} protocols={view.protocols} none="None: type the address here" />
             {d.providerId ? <ModelPicker providerId={d.providerId} value={d.model} onChange={(v) => set('model', v)} /> : <>
             <label className="flex flex-col gap-1 text-label font-medium text-faint">Adapter
-              <select value={d.adapter ?? ''} onChange={(e) => { const adapter = (e.target.value || null) as ModelAdapter | null; setDraft({ ...d, adapter, diarize: adapter && DIARIZE_FOR[adapter] === d.diarize ? d.diarize : 'off' }); }} className={SELECT}>
+              <select value={runtime ? `${SUBSCRIPTION}${runtime}` : d.adapter ?? ''} onChange={(e) => pick(e.target.value)} className={SELECT}>
                 <option value="">None</option>
-                {view.adapters.map((a) => <option key={a} value={a}>{ADAPTER_LABEL[a]}</option>)}
+                {view.adapters.filter((a) => a !== 'subscription').map((a) => <option key={a} value={a}>{ADAPTER_LABEL[a]}</option>)}
+                {runtimes.map((r) => <option key={r} value={`${SUBSCRIPTION}${r}`}>{labelOf(r)}</option>)}
               </select>
+              {runtime && <span className="font-normal text-faint">Uses the program's own sign-in, never a key, and it gets no tools. Each reply starts the program, so it takes a few seconds.</span>}
             </label>
-            <TextField label="Base URL" value={d.url} onChange={(v) => set('url', v)} placeholder={d.adapter === 'openai-compatible' ? 'https://host/v1' : 'http://localhost:port'} />
-            <TextField label="Model" value={d.model} onChange={(v) => set('model', v)} placeholder={d.adapter === 'whisper-cpp' ? 'Optional: the server loads its own' : d.adapter === 'systemone' ? 'jev-latest for Jev; multilingual or english for Laya' : 'Model id from your provider'} />
-            <TextField label="Key environment variable" value={d.keyEnv} onChange={(v) => set('keyEnv', v)} placeholder="Name only, e.g. MY_PROVIDER_KEY" mono
-              hint={d.keyEnv && !view.keyPresent ? 'Not set in the environment ERZA started with.' : 'ERZA reads the key from this variable and never stores it.'} />
+            {!runtime && <TextField label="Base URL" value={d.url} onChange={(v) => set('url', v)} placeholder={d.adapter === 'openai-compatible' ? 'https://host/v1' : 'http://localhost:port'} />}
+            <TextField label="Model" value={d.model} onChange={(v) => set('model', v)} placeholder={runtime ? "Optional: the program's default model" : d.adapter === 'whisper-cpp' ? 'Optional: the server loads its own' : d.adapter === 'systemone' ? 'jev-latest for Jev; multilingual or english for Laya' : 'Model id from your provider'} />
+            {!runtime && <TextField label="Key environment variable" value={d.keyEnv} onChange={(v) => set('keyEnv', v)} placeholder="Name only, e.g. MY_PROVIDER_KEY" mono
+              hint={d.keyEnv && !view.keyPresent ? 'Not set in the environment ERZA started with.' : 'ERZA reads the key from this variable and never stores it.'} />}
             </>}
             {view.category === 'embeddings' && <TextField label="Dimensions" value={d.dimensions} onChange={(v) => set('dimensions', v.replace(/\D/g, ''))} placeholder="Vector size your model produces" mono
               hint="Fewer than the model produces cuts each vector short. Changing it means stored vectors must be rebuilt." />}

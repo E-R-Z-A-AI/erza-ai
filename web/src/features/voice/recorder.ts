@@ -1,12 +1,14 @@
 import { ApiError, upload } from '../../shared/api.ts';
 import { settings } from '../../shared/settings.ts';
+import { transcriptionNotice } from './availability.ts';
 import { holdErza } from './erzaState.ts';
 import { watchLevel } from './level.ts';
 import { silenceDetector } from './silence.ts';
+import { toWav } from './wav.ts';
 import { voiceSettings } from './voiceSettings.ts';
 
 export class VoiceError extends Error {
-  constructor(message: string, readonly models = false) { super(message); }
+  constructor(message: string, readonly models = false, readonly setup = false) { super(message); }
 }
 
 export class NothingHeard extends VoiceError {}
@@ -30,6 +32,8 @@ export interface RecordOptions {
 
 export async function startRecording({ autoStop = false, onPartial }: RecordOptions = {}): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new VoiceError('This browser cannot record audio.');
+  const notice = await transcriptionNotice();
+  if (notice) throw new VoiceError(notice.text, true, notice.setup);
   let stream: MediaStream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) {
     throw new VoiceError((e as Error).name === 'NotAllowedError' ? 'Microphone access was refused. Allow it in the browser to speak a message.' : `The microphone could not be opened: ${(e as Error).message}`);
@@ -71,7 +75,7 @@ export async function startRecording({ autoStop = false, onPartial }: RecordOpti
 }
 
 async function rawTranscribe(audio: Blob): Promise<string> {
-  const r = await upload<{ text?: string }>('/api/voice/transcribe', audio);
+  const r = await upload<{ text?: string }>('/api/voice/transcribe', await toWav(audio));
   return r.text?.trim() ?? '';
 }
 

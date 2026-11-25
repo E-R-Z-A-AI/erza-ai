@@ -8,6 +8,8 @@ export function backgroundRoutes(service: BackgroundService): Hono {
 
   app.get('/api/background', async (c) => c.json(await service.overview()));
 
+  app.get('/api/background/spend', async (c) => c.json(await service.projectSpend()));
+
   app.put('/api/background/setting', async (c) => {
     const parsed = BackgroundSettingSchema.safeParse(await readBody(c));
     if (!parsed.success) throw new HttpError(`The background setting is { choice, monthlyCapUsd, paused }: ${parsed.error.issues[0]?.message ?? 'invalid'}.`);

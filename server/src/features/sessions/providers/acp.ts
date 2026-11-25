@@ -1,5 +1,8 @@
 import type { AgentEnv } from './agent-env.ts';
 import type { ProviderDescriptor, SessionEventBody } from '../../../../../contracts/api.ts';
+import { COMPACT_COMMAND } from '../handoff.ts';
+import { retellTurn } from '../handoff-record.ts';
+import { acpCommandTracker, type AcpCommandLimits } from './acp-commands.ts';
 import { clip, summarize, type EventLimits } from '../events.ts';
 import { record, RpcProcess, text, type Loose } from './stdio-rpc.ts';
 import type { ApprovalDetail, McpLaunch, ProviderAdapter, TurnContext } from './types.ts';
@@ -67,7 +70,7 @@ function merge(state: ToolState | undefined, u: Loose): ToolState {
   return s;
 }
 
-export interface AcpOptions { limits: EventLimits; agentEnv: AgentEnv; startupTimeoutMs: number; stopGraceMs: number; clientName: string }
+export interface AcpOptions { limits: EventLimits; agentEnv: AgentEnv; startupTimeoutMs: number; stopGraceMs: number; clientName: string; commands: AcpCommandLimits }
 
 export async function runAcpTurn(ctx: TurnContext, o: AcpOptions): Promise<void> {
   const command = ctx.launch?.command;
@@ -89,8 +92,11 @@ export async function runAcpTurn(ctx: TurnContext, o: AcpOptions): Promise<void>
     ctx.emit({ kind: 'tool', phase: 'result', toolId: id, name: s.title || s.kind || 'tool', summary: summarize(s.rawInput ?? s.title, o.limits.summaryChars), isError: u.status === 'failed', output: clip(output, o.limits.outputChars), ...paths });
   };
 
+  const commands = acpCommandTracker((names) => ctx.advertiseCommands?.(names), o.commands);
   rpc.onNotification = (method, params) => {
-    if (method !== 'session/update' || replaying || text(params.sessionId) !== sessionId) return;
+    if (method !== 'session/update') return;
+    commands.see(params);
+    if (replaying || text(params.sessionId) !== sessionId) return;
     const u = record(params.update);
     switch (u.sessionUpdate) {
       case 'agent_message_chunk': said += text(record(u.content).text); return;
@@ -172,9 +178,15 @@ export async function runAcpTurn(ctx: TurnContext, o: AcpOptions): Promise<void>
       sessionId = text((await ask('session/new', { cwd: ctx.root, mcpServers }, o.startupTimeoutMs)).sessionId);
     }
     ctx.emit({ kind: 'init', providerSessionId: sessionId, cwd: ctx.root, permissionMode: ctx.mode, ...(passed.length ? { mcpServers: passed.map((s) => ({ name: s.name, status: 'passed to the agent' })) } : {}) });
+    commands.start(sessionId);
     if (ctx.signal.aborted) return;
     const answer = await ask('session/prompt', { sessionId, prompt: [{ type: 'text', text: ctx.prompt }] });
     flush();
+    const told = ctx.prompt === COMPACT_COMMAND && text(answer.stopReason) === 'end_turn' ? ctx.recordText?.() : null;
+    if (told) {
+      await ask('session/prompt', { sessionId, prompt: [{ type: 'text', text: retellTurn(told) }] });
+      said = '';
+    }
     if (plan.length) ctx.emit({ kind: 'text', text: plan.map((e) => `${e.status === 'completed' ? '[x]' : '[ ]'} ${text(e.content)}`).join('\n') });
     const stopReason = text(answer.stopReason);
     if (stopReason === 'cancelled') return;

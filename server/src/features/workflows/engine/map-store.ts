@@ -3,25 +3,47 @@ import { jsonText, type Database } from '../../../shared/infrastructure/database
 export type MapItemState = 'new' | 'started' | 'done' | 'failed' | 'cancelled' | 'skipped' | 'blocked';
 export interface ItemFacts { cardId?: string; writes?: string[] }
 export interface MapItemWrite { input: unknown; state?: MapItemState; child?: string; result?: unknown; error?: string; label?: string | null; facts?: ItemFacts | null }
-export interface MapItemRow { idx: number; state: MapItemState; child: string | null; error: string | null; label: string | null; facts: ItemFacts | null }
+export interface MapItemRow { idx: number; state: MapItemState; child: string | null; error: string | null; label: string | null; facts: ItemFacts | null; attempts: number }
+export const RETRYABLE: readonly MapItemState[] = ['failed', 'blocked', 'cancelled'];
 const SETTLED = "('done', 'failed', 'cancelled', 'skipped', 'blocked')";
 export interface MapProgress { n: number; settled: number; started: number }
 
 const json = <T>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T;
+const rowsOf = (items: MapItemWrite[]) => items.map((i) => ({ input: i.input ?? null, state: i.state ?? 'new', child: i.child ?? null, result: i.result ?? null, error: i.error ?? null, label: i.label ?? null, facts: i.facts ?? null }));
+const INSERT = "INSERT INTO run_map_item (run_id, node_key, idx, input, state, child_run_id, result, error, label, facts) SELECT $1, $2, $4::int + e.ord - 1, e.v->'input', e.v->>'state', e.v->>'child', CASE WHEN e.v->>'state' = 'done' THEN e.v->'result' END, e.v->>'error', e.v->>'label', NULLIF(e.v->'facts', 'null'::jsonb) FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS e(v, ord)";
 
 export class MapItemStore {
   private readonly db: () => Promise<Database>;
   constructor(db: () => Promise<Database>) { this.db = db; }
 
   async put(runId: string, key: string, items: MapItemWrite[]): Promise<void> {
-    const rows = items.map((i) => ({ input: i.input ?? null, state: i.state ?? 'new', child: i.child ?? null, result: i.result ?? null, error: i.error ?? null, label: i.label ?? null, facts: i.facts ?? null }));
     await (await this.db()).transaction(async (tx) => {
       await tx.run('DELETE FROM run_map_item WHERE run_id = $1 AND node_key = $2', [runId, key]);
-      await tx.run(
-        "INSERT INTO run_map_item (run_id, node_key, idx, input, state, child_run_id, result, error, label, facts) SELECT $1, $2, e.ord - 1, e.v->'input', e.v->>'state', e.v->>'child', CASE WHEN e.v->>'state' = 'done' THEN e.v->'result' END, e.v->>'error', e.v->>'label', NULLIF(e.v->'facts', 'null'::jsonb) FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS e(v, ord)",
-        [runId, key, jsonText(rows)],
-      );
+      await tx.run(INSERT, [runId, key, jsonText(rowsOf(items)), 0]);
     });
+  }
+
+  // New items after the last; a second append of the same indexes, after a restart, adds nothing.
+  async append(runId: string, key: string, from: number, items: MapItemWrite[]): Promise<void> {
+    await (await this.db()).run(`${INSERT} ON CONFLICT (run_id, node_key, idx) DO NOTHING`, [runId, key, jsonText(rowsOf(items)), from]);
+  }
+
+  // Takes a failed, blocked or cancelled item back to started, with no run yet; refused once the map has closed.
+  async claim(runId: string, key: string, idx: number, from: MapItemState): Promise<boolean> {
+    return (await (await this.db()).run("UPDATE run_map_item SET state = 'started', child_run_id = NULL WHERE run_id = $1 AND node_key = $2 AND idx = $3 AND state = $4 AND NOT closed", [runId, key, idx, from])).changes === 1;
+  }
+
+  // Closes the map only while every item is settled, in one statement, so a claim lands either before it (and the map waits) or after it (and is refused).
+  async close(runId: string, key: string, n: number): Promise<boolean> {
+    return (await (await this.db()).run(`UPDATE run_map_item SET closed = true WHERE run_id = $1 AND node_key = $2 AND NOT EXISTS (SELECT 1 FROM run_map_item o WHERE o.run_id = $1 AND o.node_key = $2 AND o.state NOT IN ${SETTLED})`, [runId, key])).changes === n;
+  }
+
+  async unclaim(runId: string, key: string, idx: number, back: MapItemRow): Promise<void> {
+    await (await this.db()).run("UPDATE run_map_item SET state = $4, child_run_id = $5 WHERE run_id = $1 AND node_key = $2 AND idx = $3 AND state = 'started' AND child_run_id IS NULL", [runId, key, idx, back.state, back.child]);
+  }
+
+  async restarted(runId: string, key: string, idx: number, child: string): Promise<void> {
+    await (await this.db()).run("UPDATE run_map_item SET child_run_id = $4, attempts = attempts + 1, error = NULL, result = NULL WHERE run_id = $1 AND node_key = $2 AND idx = $3 AND state = 'started' AND child_run_id IS NULL", [runId, key, idx, child]);
   }
 
   async inputs(runId: string, key: string, from: number, count: number): Promise<unknown[]> {
@@ -30,7 +52,7 @@ export class MapItemStore {
   }
 
   async started(runId: string, key: string): Promise<{ idx: number; child: string }[]> {
-    const rows = await (await this.db()).query<{ idx: number; child_run_id: string }>("SELECT idx, child_run_id FROM run_map_item WHERE run_id = $1 AND node_key = $2 AND state = 'started' ORDER BY idx", [runId, key]);
+    const rows = await (await this.db()).query<{ idx: number; child_run_id: string }>("SELECT idx, child_run_id FROM run_map_item WHERE run_id = $1 AND node_key = $2 AND state = 'started' AND child_run_id IS NOT NULL ORDER BY idx", [runId, key]);
     return rows.map((r) => ({ idx: Number(r.idx), child: r.child_run_id }));
   }
 
@@ -50,8 +72,8 @@ export class MapItemStore {
 
   // The item rows of a map step after an index, for the run's items list.
   async rows(runId: string, key: string, after = -1, limit = 1_000_000): Promise<MapItemRow[]> {
-    const rows = await (await this.db()).query<{ idx: number; state: MapItemState; child_run_id: string | null; error: string | null; label: string | null; facts: unknown }>('SELECT idx, state, child_run_id, error, label, facts FROM run_map_item WHERE run_id = $1 AND node_key = $2 AND idx > $3 ORDER BY idx LIMIT $4', [runId, key, after, limit]);
-    return rows.map((r) => ({ idx: Number(r.idx), state: r.state, child: r.child_run_id, error: r.error, label: r.label, facts: json<ItemFacts | null>(r.facts ?? null) }));
+    const rows = await (await this.db()).query<{ idx: number; state: MapItemState; child_run_id: string | null; error: string | null; label: string | null; facts: unknown; attempts: number }>('SELECT idx, state, child_run_id, error, label, facts, attempts FROM run_map_item WHERE run_id = $1 AND node_key = $2 AND idx > $3 ORDER BY idx LIMIT $4', [runId, key, after, limit]);
+    return rows.map((r) => ({ idx: Number(r.idx), state: r.state, child: r.child_run_id, error: r.error, label: r.label, facts: json<ItemFacts | null>(r.facts ?? null), attempts: Number(r.attempts ?? 1) }));
   }
 
   // The key of the last visit of a map step in this run, or null when it never ran.

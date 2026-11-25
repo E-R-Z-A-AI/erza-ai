@@ -1,5 +1,5 @@
 import type { AssistantAnswer, AssistantRoute, AssistantTurn } from '../../../../contracts/api.ts';
-import type { ChatService } from '../models/index.ts';
+import type { ChatService, ModelFailure, ServerProblem } from '../models/index.ts';
 import { fenceUntrusted, withUntrustedNotice } from '../../shared/untrusted.ts';
 import type { Target } from './catalog.ts';
 
@@ -40,16 +40,30 @@ export function clarify(text: string, guess: { route: AssistantRoute; target: Ta
   };
 }
 
-// The model itself failed, so asking the person to rephrase would blame them for it.
-export function modelDown(text: string, model: string, timedOut = false): AssistantAnswer {
-  if (timedOut) {
-    return ARABIC.test(text)
-      ? { text: `لم يرد نموذج المحادثة (${model}) في الوقت المحدد، لذلك لا أستطيع الإجابة الآن. أعد السؤال بعد قليل.`, sources: [] }
-      : { text: `The Chat model (${model}) did not answer in time, so I can't reply right now. Ask again in a moment.`, sources: [] };
+// local: the model runs on this computer; server: why its Ollama is not answering, after ERZA tried to start it.
+export interface ChatPlace { local: boolean; ollama: boolean; server: ServerProblem }
+const CLOUD: ChatPlace = { local: false, ollama: false, server: null };
+
+// The model itself failed, so asking the person to rephrase would blame them for it; only a refused key or sign-in names the key.
+export function modelDown(text: string, model: string, failure: ModelFailure = 'other', place: ChatPlace = CLOUD): AssistantAnswer {
+  const [en, ar] = downWords(model, failure, place);
+  return { text: ARABIC.test(text) ? ar : en, sources: [] };
+}
+
+function downWords(model: string, failure: ModelFailure, place: ChatPlace): [string, string] {
+  if (failure === 'timeout') {
+    return place.local
+      ? [`The Chat model (${model}) did not answer in time. It runs on this computer and may still be loading; ask again in a moment.`, `لم يرد نموذج المحادثة (${model}) في الوقت المحدد. إنه يعمل على هذا الحاسوب وربما لا يزال قيد التحميل؛ أعد السؤال بعد قليل.`]
+      : [`The Chat model (${model}) did not answer in time, so I can't reply right now. Ask again in a moment.`, `لم يرد نموذج المحادثة (${model}) في الوقت المحدد، لذلك لا أستطيع الإجابة الآن. أعد السؤال بعد قليل.`];
   }
-  return ARABIC.test(text)
-    ? { text: `لم يرد نموذج المحادثة (${model})، لذلك لا أستطيع الإجابة الآن. افحص مفتاحه في صفحة Models ثم أعد السؤال.`, sources: [] }
-    : { text: `The Chat model (${model}) did not answer, so I can't reply right now. Check its key on the Models page, then ask again.`, sources: [] };
+  if (failure === 'unreachable' && place.local) {
+    if (place.ollama && place.server === 'not-installed') return [`Ollama is not running and is not installed on this computer, so the Chat model (${model}) cannot answer. Install Ollama, or choose another Chat model on the Models page.`, `برنامج Ollama لا يعمل وغير مثبت على هذا الحاسوب، لذلك لا يستطيع نموذج المحادثة (${model}) الإجابة. ثبّت Ollama أو اختر نموذج محادثة آخر في صفحة Models.`];
+    if (place.ollama) return [`Ollama is not running on this computer and could not be started, so the Chat model (${model}) cannot answer. Start the Ollama app, then ask again.`, `برنامج Ollama لا يعمل على هذا الحاسوب وتعذّر تشغيله، لذلك لا يستطيع نموذج المحادثة (${model}) الإجابة. شغّل تطبيق Ollama ثم أعد السؤال.`];
+    return [`The model server for the Chat model (${model}) is not running on this computer. Start it, then ask again.`, `خادم نموذج المحادثة (${model}) لا يعمل على هذا الحاسوب. شغّله ثم أعد السؤال.`];
+  }
+  if (failure === 'unreachable') return [`The Chat model (${model}) could not be reached. Check the internet connection, then ask again.`, `تعذّر الوصول إلى نموذج المحادثة (${model}). تحقّق من الاتصال بالإنترنت ثم أعد السؤال.`];
+  if (failure === 'auth') return [`The Chat model (${model}) refused the request: its key or sign-in was not accepted. Check it on the Models page, then ask again.`, `رفض نموذج المحادثة (${model}) الطلب لأن مفتاحه أو تسجيل الدخول غير مقبول. افحصه في صفحة Models ثم أعد السؤال.`];
+  return [`The Chat model (${model}) did not answer, so I can't reply right now. Ask again in a moment; if it keeps failing, test it on the Models page.`, `لم يرد نموذج المحادثة (${model})، لذلك لا أستطيع الإجابة الآن. أعد السؤال بعد قليل، وإن تكرر ذلك فاختبره في صفحة Models.`];
 }
 
 // The browser's copy of the conversation is not trusted: only well-formed turns, the latest few, each cut to the request limit.

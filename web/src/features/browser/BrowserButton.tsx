@@ -5,6 +5,7 @@ import { useLiveRefresh } from '../../shared/live.ts';
 import { useResource } from '../../shared/useResource.ts';
 import { Button, HelpLink, HelpTopic } from '../../shared/ui.tsx';
 import { listPath } from './api.ts';
+import { BrowserSaved } from './BrowserSaved.tsx';
 import { LivePanel } from './LivePanel.tsx';
 import { SessionList } from './SessionList.tsx';
 
@@ -52,6 +53,7 @@ function BrowserSheet({ data, projectId, sessionId, first, onChanged, onClose }:
         </div>
         <SessionList data={data} projectId={projectId} sessionId={sessionId} selected={picked?.id ?? null} onSelect={setPicked} onChanged={onChanged} />
         {picked && <LivePanel key={picked.id} initial={picked} onLeave={() => ref.current?.close()} />}
+        <BrowserSaved projectId={projectId} />
       </div>
     </dialog>
   );

@@ -179,5 +179,5 @@ export interface ActionsResponse { actions: ActionDescriptorDto[]; exposeEnabled
 export interface ProjectWorkflow { id: string; name: string; chatStart: boolean; openRunId: string | null }
 export interface ProjectWorkflowsResponse { workflows: ProjectWorkflow[] }
 export type RunItemStatus = 'done' | 'failed' | 'cancelled' | 'blocked' | 'skipped' | 'running';
-export interface RunItem { index: number; label: string | null; status: RunItemStatus; runId: string | null; costUsd: number | null; error: string | null; cardId: string | null }
+export interface RunItem { index: number; label: string | null; status: RunItemStatus; runId: string | null; costUsd: number | null; error: string | null; cardId: string | null; attempts?: number }
 export interface RunItemsResponse { items: RunItem[]; next: string | null }

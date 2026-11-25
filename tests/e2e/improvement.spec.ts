@@ -65,6 +65,13 @@ test.beforeAll(async () => {
   }, null, PERSONAL_SCOPE);
   await proposal('tidy-notes', skillText('tidy-notes', BEFORE), skillText('tidy-notes', AFTER), 1000);
   await proposal('tidy-stale', skillText('tidy-stale', 'An older text.'), skillText('tidy-stale', AFTER), 2000);
+  const workflow = (sequence: string, after: string) => store.add({
+    id: randomUUID(), target: { kind: 'workflow-new', sequence }, before: '', after, reason: `You used ${sequence} in this order in 3 chats.`,
+    evidence: [{ sessionId: 's1', note: `Used ${sequence}` }], createdAt: new Date(at - 3000).toISOString(), state: 'open',
+  }, null, PERSONAL_SCOPE);
+  await workflow('Grep > Read > Edit', '');
+  await workflow('Read > Edit > Bash', `${JSON.stringify({ nodes: [{ id: 'work', type: 'agent.persona', config: { personaId: 'writer' } }] }, null, 2)}
+`);
   await databases.close();
   main = await serve(dataDir, base + 21);
 });
@@ -130,4 +137,24 @@ test('Inbox: a behaviour change opens as before and after, approve applies it, a
   await page.keyboard.press('Enter');
   await expect.poll(() => fs.readFileSync(skillFile('tidy-notes'), 'utf8')).toBe(skillText('tidy-notes', AFTER));
   await expect(page.getByRole('listitem').filter({ hasText: /tidy-notes/ })).toHaveCount(0);
+});
+
+test('Inbox: a workflow proposal shows its definition as lines, and one that only reports what was seen has nothing to approve', async ({ page }) => {
+  await pairPage(page, url);
+  await page.goto(`${url}/#/inbox`);
+  const panel = page.getByRole('listitem', { name: 'Proposed change' });
+  const line = (text: string) => page.getByRole('listitem').filter({ hasText: text }).first();
+
+  await line('Draft the workflow "Repeated steps: Read > Edit > Bash"?').getByRole('button', { name: 'Review' }).click();
+  await expect(panel.getByRole('region', { name: 'After' }).getByText('"type": "agent.persona",')).toBeVisible();
+  await expect(panel.getByRole('region', { name: 'After' }).locator('[data-changed]').first()).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+  await shot(page, 'improvement-workflow-desktop');
+
+  await page.goto(`${url}/#/inbox`);
+  await line('Seen: Repeated steps: Grep > Read > Edit').getByRole('button', { name: 'Review' }).click();
+  await expect(panel.getByText('Nothing to apply')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Reject', exact: true }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Grep > Read > Edit' })).toHaveCount(0);
 });

@@ -5,6 +5,7 @@ import { toastError } from '../../shared/toast.tsx';
 import { Bidi, Notice } from '../../shared/ui.tsx';
 import { ActionLog } from './ActionLog.tsx';
 import { browserApi } from './api.ts';
+import { Downloads } from './Downloads.tsx';
 import { ControlBar, type ControlAction } from './ControlBar.tsx';
 import { PendingCard } from './PendingCard.tsx';
 import { ReturnDialog } from './ReturnDialog.tsx';
@@ -80,6 +81,8 @@ export function LivePanel({ initial, onLeave }: { initial: BrowserSessionView; o
           {r.listable && <> If you trust it, add it with its port under <a className="underline" href={`#/project-settings/${encodeURIComponent(s.projectId)}`}>this project's settings</a>, in Workflow steps on your network, then open it again.</>}
         </Notice>
       ))}
+      {s.profile && <p className="text-meta text-muted">Using the saved profile <Bidi>{s.profile.name}</Bidi>. Its sign-ins are saved when this browser closes.</p>}
+      {s.signingIn && <Notice tone="neutral" title="ERZA is typing a saved sign-in.">The picture pauses until it is done.</Notice>}
       <PendingCard session={s} onLeave={onLeave} />
       {closed
         ? <Notice tone="neutral" title={CLOSE_TEXT[closed]} />
@@ -88,6 +91,7 @@ export function LivePanel({ initial, onLeave }: { initial: BrowserSessionView; o
             <Screen canvas={canvas} driving={driving} page={page} hasFrame={frame !== null} send={send}
               label={driving ? 'The page you are using' : `The page the agent is on: ${s.tabs.find((t) => t.active)?.title ?? ''}`} />
           </>}
+      <Downloads files={s.files ?? []} />
       <SignedIn here={signedHere} earlier={signedEarlier} />
       <ActionLog id={s.id} />
       {returning && <ReturnDialog domains={returning} earlier={signedEarlier} busy={busy === 'return'} onCancel={() => setReturning(null)} onReturn={(allow) => void control('return', allow, returning.filter((d) => !allow.includes(d)))} />}

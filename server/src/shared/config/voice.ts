@@ -15,6 +15,7 @@ export interface VoiceConfig {
   voicePartialMs: number;
   voiceBargeIn: boolean;
   voiceIdleRounds: number;
+  voiceProbeMs: number;
   voiceStopPhrases: string[];
 }
 
@@ -48,6 +49,7 @@ export function voiceConfig(env: NodeJS.ProcessEnv): VoiceConfig {
     voicePartialMs: int(env, 'ACC_VOICE_PARTIAL_MS', 0, 0),
     voiceBargeIn: flag(env, 'ACC_VOICE_BARGE_IN', false),
     voiceIdleRounds: int(env, 'ACC_VOICE_IDLE_ROUNDS', 2),
+    voiceProbeMs: int(env, 'ACC_VOICE_PROBE_MS', 1_500),
     voiceStopPhrases: list(env.ACC_VOICE_STOP_PHRASES ?? STOP).map((p) => p.toLowerCase()),
   };
 }

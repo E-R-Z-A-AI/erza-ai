@@ -4,8 +4,11 @@ import type { RunCeiling } from './schedules.ts';
 // A category is what a model service does; a new one is one entry here plus a row in the server's category table.
 export const MODEL_CATEGORIES = ['embeddings', 'transcription', 'ocr', 'chat', 'decisions'] as const;
 export type ModelCategory = (typeof MODEL_CATEGORIES)[number];
-export const MODEL_ADAPTERS = ['openai-compatible', 'ollama', 'whisper-cpp', 'systemone'] as const;
+export const MODEL_ADAPTERS = ['openai-compatible', 'ollama', 'whisper-cpp', 'systemone', 'subscription'] as const;
 export type ModelAdapter = (typeof MODEL_ADAPTERS)[number];
+// A signed-in program on this computer answering as a text completion; its url is cli://<runtime>.
+export const SUBSCRIPTION_RUNTIMES = ['claude', 'codex'] as const;
+export type SubscriptionRuntime = (typeof SUBSCRIPTION_RUNTIMES)[number];
 export const MODEL_DIARIZE = ['off', 'openai-diarized-json', 'whisper-cpp'] as const;
 export type ModelDiarize = (typeof MODEL_DIARIZE)[number];
 // providerId: a registry provider that supplies adapter, url and key; empty means those fields are set here or in the environment.
@@ -21,6 +24,8 @@ export interface ModelCategoryView {
   ready: boolean; problem: string | null; health: ModelHealth; usage: ModelUsage;
   // Models the providers list that cannot do this job (an embedding model offered for chat), left out of the switch list.
   avoid: string[];
+  // The signed-in programs this category can use as its model, installed here now.
+  subscriptions: { runtime: SubscriptionRuntime; label: string }[];
 }
 export const PROVIDER_PROTOCOLS = ['openai-compatible', 'ollama', 'whisper-cpp', 'anthropic-compatible', 'systemone'] as const;
 export type ProviderProtocol = (typeof PROVIDER_PROTOCOLS)[number];

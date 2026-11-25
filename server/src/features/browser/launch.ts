@@ -4,8 +4,11 @@ import path from 'node:path';
 import type { BrowserContext, LaunchOptions, BrowserContextOptions } from 'playwright-core';
 import type { Config } from '../../shared/config.ts';
 
-type Settings = Pick<Config, 'browserChannel' | 'browserBinariesDir' | 'browserViewport' | 'browserLaunchTimeoutMs' | 'browserNavTimeoutMs' | 'browserActionTimeoutMs'>;
+type Settings = Pick<Config, 'browserChannel' | 'browserBinariesDir' | 'browserViewport' | 'browserLaunchTimeoutMs' | 'browserNavTimeoutMs' | 'browserActionTimeoutMs' | 'browserEdgePaths'>;
 export interface ProxyLogin { server: string; username: string; password: string }
+type Channel = Exclude<Settings['browserChannel'], 'auto'>;
+// downloadsDir: inside the session's own folder; left out, every download is cancelled.
+export interface LaunchExtra { channel?: Channel; downloadsDir?: string }
 
 // Fixed here: no setting, tool input or page passes a flag, a profile path or a port to the browser.
 export const FIXED_ARGS: readonly string[] = [
@@ -22,12 +25,12 @@ export const PREFERENCES = {
   download: { prompt_for_download: false },
 };
 
-export function launchOptions(s: Settings, proxy: ProxyLogin): LaunchOptions & BrowserContextOptions {
+export function launchOptions(s: Settings, proxy: ProxyLogin, extra: LaunchExtra = {}): LaunchOptions & BrowserContextOptions {
   return {
-    channel: s.browserChannel, headless: true, chromiumSandbox: true, args: [...FIXED_ARGS],
+    channel: extra.channel ?? (s.browserChannel === 'auto' ? 'chromium' : s.browserChannel), headless: true, chromiumSandbox: true, args: [...FIXED_ARGS],
     // <-loopback>: without it Chromium sends localhost, 127/8, 169.254/16 and fe80::/10 past the proxy.
     proxy: { server: proxy.server, username: proxy.username, password: proxy.password, bypass: '<-loopback>' },
-    viewport: s.browserViewport, acceptDownloads: false, serviceWorkers: 'block', permissions: [], timeout: s.browserLaunchTimeoutMs,
+    viewport: s.browserViewport, acceptDownloads: !!extra.downloadsDir, ...(extra.downloadsDir ? { downloadsPath: extra.downloadsDir } : {}), serviceWorkers: 'block', permissions: [], timeout: s.browserLaunchTimeoutMs,
   };
 }
 
@@ -40,9 +43,22 @@ const load = (s: Settings) => {
 
 export interface BrowserProblem { text: string; detail: string }
 
-// Why no browser can start, or null: only the bundled build is checked here; an installed channel says so when it starts.
+// A path naming an unset %NAME% is left out.
+const expand = (p: string): string | null => { let unset = false; const out = p.replace(/%([^%]+)%/g, (_, name: string) => { const v = process.env[name]; if (v === undefined) unset = true; return v ?? ''; }); return unset ? null : out; };
+export const edgeFound = (s: Settings): boolean => s.browserEdgePaths.map(expand).some((p) => p !== null && fs.existsSync(p));
+const bundledFound = async (s: Settings): Promise<boolean> => { try { return fs.existsSync((await load(s)).chromium.executablePath()); } catch { return false; } };
+
+// auto: the downloaded Chrome for Testing in a checkout, the Edge that comes with Windows in the installed app.
+export async function resolvedChannel(s: Settings): Promise<Channel> {
+  if (s.browserChannel !== 'auto') return s.browserChannel;
+  return !(await bundledFound(s)) && process.platform === 'win32' && edgeFound(s) ? 'msedge' : 'chromium';
+}
+
+// Why no browser can start, or null: the bundled build and Edge are looked for; an installed Chrome says so when it starts.
 export async function browserProblem(s: Settings): Promise<BrowserProblem | null> {
-  if (s.browserChannel !== 'chromium') return null;
+  const channel = await resolvedChannel(s);
+  if (channel === 'msedge') return process.platform !== 'win32' || edgeFound(s) ? null : { text: 'Microsoft Edge was not found on this computer, so the agent browser cannot start.', detail: 'Install Microsoft Edge, or download the agent browser with npx playwright-core install chromium and set ACC_BROWSER_CHANNEL=chromium.' };
+  if (channel !== 'chromium') return null;
   try {
     const exe = (await load(s)).chromium.executablePath();
     return fs.existsSync(exe) ? null : {
@@ -52,10 +68,10 @@ export async function browserProblem(s: Settings): Promise<BrowserProblem | null
   } catch (e) { return { text: 'The browser the agent uses could not be found on this computer.', detail: (e as Error).message }; }
 }
 
-export async function launch(s: Settings, dir: string, proxy: ProxyLogin): Promise<BrowserContext> {
+export async function launch(s: Settings, dir: string, proxy: ProxyLogin, extra: LaunchExtra = {}): Promise<BrowserContext> {
   fs.mkdirSync(path.join(dir, 'Default'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'Default', 'Preferences'), JSON.stringify(PREFERENCES));
-  const context = await (await load(s)).chromium.launchPersistentContext(dir, launchOptions(s, proxy));
+  const context = await (await load(s)).chromium.launchPersistentContext(dir, launchOptions(s, proxy, extra));
   context.setDefaultTimeout(s.browserActionTimeoutMs);
   context.setDefaultNavigationTimeout(s.browserNavTimeoutMs);
   return context;

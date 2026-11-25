@@ -10,7 +10,8 @@ const URL_IN_TEXT = /https?:\/\/[^\s<>"')\]]+/gi;
 const NESTED_QUANTIFIER = /\([^)]*[+*|][^)]*\)[+*{]/;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const has = (text: string, word: string) => text.toLowerCase().includes(word.toLowerCase());
-const hostMatches = (host: string, rule: string) => { const r = rule.toLowerCase(); return host === r || host.endsWith(`.${r}`); };
+// The bundled runner cannot import net-guard, so this keeps its rule reading: x.com and below, *.x.com only below.
+const ruleMatches = (host: string, rule: string) => { const h = host.toLowerCase().replace(/\.+$/, ''); const r = rule.trim().toLowerCase().replace(/\.+$/, ''); return r.startsWith('*.') ? h.endsWith(r.slice(1)) : h === r || h.endsWith(`.${r}`); };
 export const ok = (detail = ''): RuleOutcome => ({ passed: true, detail });
 export const fail = (detail: string, mask?: RuleOutcome['mask']): RuleOutcome => ({ passed: false, detail, ...(mask ? { mask } : {}) });
 
@@ -25,7 +26,7 @@ function regexRule(pattern: string, text: string, limits: RuleLimits): RuleOutco
 function urlRule(value: { allow?: string[]; deny?: string[] }, text: string): RuleOutcome {
   const bad = (text.match(URL_IN_TEXT) ?? []).filter((u) => {
     const host = hostOf(u);
-    return !host || value.deny?.some((d) => hostMatches(host, d)) || (value.allow && !value.allow.some((a) => hostMatches(host, a)));
+    return !host || value.deny?.some((d) => ruleMatches(host, d)) || (value.allow && !value.allow.some((a) => ruleMatches(host, a)));
   });
   return bad.length ? fail(`The text links to ${[...new Set(bad.map((u) => hostOf(u) ?? u))].join(', ')}, which is not allowed.`, (t) => t.replace(URL_IN_TEXT, (u) => (bad.includes(u) ? '[link removed]' : u))) : ok();
 }

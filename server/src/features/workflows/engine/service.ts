@@ -183,6 +183,9 @@ export class RunService {
   }
 
   // A parent parked on this run goes on now, not at the next sweep.
+  // Wakes a parked run to look at its waits again.
+  async nudge(runId: RunId): Promise<void> { await this.wake(runId); }
+
   async childEnded(childId: RunId): Promise<void> {
     const parent = (await this.d.runs.get(childId))?.parentRunId;
     for (const waiter of new Set([...(await this.d.runs.waitersOf(childId)), ...(parent ? [parent] : [])])) await this.wake(waiter);

@@ -50,4 +50,6 @@ UPDATE run SET attended = true WHERE parent_run_id IS NULL AND trigger_ref->>'ki
 CREATE UNIQUE INDEX run_open_card ON run ((item->>'cardId')) WHERE item->>'cardId' IS NOT NULL AND state NOT IN ('finished', 'failed', 'cancelled');` },
   { id: '013-run-single', up: `ALTER TABLE run ADD COLUMN single_key TEXT;
 CREATE UNIQUE INDEX run_open_single ON run (single_key) WHERE single_key IS NOT NULL AND state NOT IN ('finished', 'failed', 'cancelled');` },
+  { id: '014-map-item-attempts', up: `ALTER TABLE run_map_item ADD COLUMN attempts INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE run_map_item ADD COLUMN closed BOOLEAN NOT NULL DEFAULT false;` },
 ];

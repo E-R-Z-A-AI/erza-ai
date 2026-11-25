@@ -103,7 +103,8 @@ export class CardStarts {
   }
 
   // met: a blocker not yet done counts as met when it says so (a workflow's dependsOn integrated); absent, only done counts.
-  async ready(projectId: string, preview = false, met?: (blockerId: string) => Promise<boolean>): Promise<ReadyPlan> {
+  // inRun: cards a workflow run already holds are never picked again; those still running keep their files and place.
+  async ready(projectId: string, preview = false, met?: (blockerId: string) => Promise<boolean>, inRun?: { ids: ReadonlySet<string>; running: ReadonlySet<string> }): Promise<ReadyPlan> {
     const { cards } = this.d.board;
     const { boardStartAllMax: max, boardPage } = this.d.config;
     const query = (status: BoardCard['status'][], blocked?: boolean) => cards.list(PERSONAL_SCOPE, projectId, { status, sort: 'position', limit: boardPage, ...(blocked === undefined ? {} : { blocked }) });
@@ -113,6 +114,10 @@ export class CardStarts {
     const planned = { count: 0, usd: 0 };
     for (const c of (await query(['todo', 'backlog'], met ? undefined : false)).cards) {
       if (c.kind === 'epic') continue;
+      if (inRun?.ids.has(c.id)) {
+        if (inRun.running.has(c.id)) { claimed.push({ c, writes: writesOf(c) }); planned.count++; planned.usd += c.budgetUsd ?? 0; }
+        continue;
+      }
       if (met && c.blocked) {
         const waiting: string[] = [];
         for (const b of (await cards.detailRows(PERSONAL_SCOPE, projectId, c.blockedBy)).filter((r) => r.status !== 'done')) if (!(await met(b.id))) waiting.push(this.label(projectId, b.number));

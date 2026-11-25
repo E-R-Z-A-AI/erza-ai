@@ -150,6 +150,8 @@ export interface SessionRecord {
   context?: ContextShare;
   // Set when this many turns in a row came back with no context reading; ERZA then cannot tell how full the context is.
   contextBlind?: boolean;
+  // Slash commands an ACP agent listed for this session on its last turn; Compact is offered when it lists `compact`.
+  agentCommands?: string[];
   // Set when ERZA's refusal breaker stopped a turn; such a run is never continued automatically.
   breaker?: boolean;
   auto?: AutoStamp;
@@ -206,11 +208,16 @@ export interface VoiceSettings {
   speaks: { ar: boolean; en: boolean };
 }
 // GET /api/voice/status: what is installed for the Voice section of Settings. File names only, never folders.
+// none: nothing to offer. offer: ERZA can download it on a yes. bytes is the whole download.
+export interface SpeechState { phase: 'none' | 'offer' | 'downloading' | 'starting' | 'ready' | 'failed'; percent: number; bytes: number; error: string | null }
 export interface VoiceStatus {
   whisper: { managed: boolean; model: string | null; models: string[] };
   piper: { bin: boolean; ar: boolean; en: boolean };
   replyVoice: 'piper' | 'browser';
+  transcription: 'ready' | 'not-set-up' | 'unreachable' | 'preparing';
+  speech: SpeechState;
 }
+// POST /api/voice/speech/setup: from the ERZA page on this computer only; downloads and starts speech-to-text, answers a SpeechState.
 // confirmDangerous: required (409 otherwise) when the mode, or the session's stored mode on continue, is dangerous.
 export interface SessionStartRequest { projectId: string; provider: string; prompt: string; mode?: string; skills?: string[]; mcp?: string[]; stage?: SessionStage | null; isolate?: boolean; confirmDangerous?: boolean }
 export interface SessionContinueRequest { prompt: string; confirmDangerous?: boolean }

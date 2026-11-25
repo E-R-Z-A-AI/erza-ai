@@ -25,9 +25,16 @@ describe('launching the agent browser (AC-2, AC-11)', () => {
     expect(PREFERENCES.webrtc.ip_handling_policy).toBe('disable_non_proxied_udp');
   });
 
-  it('only sessions.ts launches, into a folder it builds from the live folder and a random id', () => {
+  it('a download is kept only inside the session folder it is given', () => {
+    const kept = launchOptions(loadConfig({}), proxy, { downloadsDir: 'D:/data/browser/live/x/downloads' });
+    expect(kept).toMatchObject({ acceptDownloads: true, downloadsPath: 'D:/data/browser/live/x/downloads', chromiumSandbox: true });
+    expect(kept.args).toEqual([...FIXED_ARGS]);
+  });
+
+  it('only boot.ts launches, into the folder sessions.ts builds from the live folder and a random id', () => {
     const callers = fs.readdirSync(FEATURE).filter((f) => f.endsWith('.ts') && f !== 'launch.ts' && /\blaunch\(/.test(fs.readFileSync(path.join(FEATURE, f), 'utf8')));
-    expect(callers).toEqual(['sessions.ts']);
+    expect(callers).toEqual(['boot.ts']);
+    expect(fs.readFileSync(path.join(FEATURE, 'boot.ts'), 'utf8')).toMatch(/launch\(c, b\.dir, b\.proxy, /);
     const src = fs.readFileSync(path.join(FEATURE, 'sessions.ts'), 'utf8');
     expect(src).toContain('dir: path.join(c.browserLiveDir, id)');
     expect(src).toMatch(/const id = randomUUID\(\);/);

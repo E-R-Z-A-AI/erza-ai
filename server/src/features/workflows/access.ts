@@ -37,6 +37,7 @@ export const workflowsAccess: AccessTable = {
   'GET /api/workflow-runs/:rid/trace': { action: 'workflows.read' },
   'GET /api/workflow-runs/:rid/trace/steps': { action: 'workflows.read' },
   'GET /api/workflow-runs/:rid/items': { action: 'workflows.read' },
+  'POST /api/workflow-runs/:rid/items/:index/retry': { action: 'workflows.run' },
   'GET /api/workflow-approvals': { action: 'workflows.read' },
   'POST /api/workflow-runs/:rid/interrupts/:iid': { action: 'workflows.run' },
   'POST /api/workflow-runs/:rid/cancel': { action: 'workflows.run' },

@@ -1,5 +1,7 @@
 import type { AgentEnv } from './agent-env.ts';
 import type { ProviderDescriptor, SessionEventBody } from '../../../../../contracts/api.ts';
+import { COMPACT_COMMAND } from '../handoff.ts';
+import { retellTurn } from '../handoff-record.ts';
 import { clip, summarize, type EventLimits } from '../events.ts';
 import { agyModeUnsafe, readAgySettings } from './agy-settings.ts';
 import { cliCommand } from '../../../shared/cli-binary.ts';
@@ -18,12 +20,13 @@ export const AGY_DESCRIPTOR: ProviderDescriptor = {
     { value: 'plan', label: 'Plan mode', note: 'Antigravity drafts a plan. Antigravity only plans here: ERZA cannot check its file edits.', unchecked: 'Plan mode: Antigravity may still run commands; ERZA cannot check them.' },
   ],
   defaultMode: 'plan',
-  capabilities: { approvals: false, resume: true, cancel: true, hookEvents: false, mcp: false, skillAllowlist: false, mcpOnlyProject: false },
+  capabilities: { approvals: false, resume: true, cancel: true, hookEvents: false, mcp: false, skillAllowlist: false, mcpOnlyProject: false, compact: true },
   notes: [
     "Runs Google's Antigravity CLI (agy), the successor to Gemini CLI, headless with a JSON event stream, in the project root with your own sign-in.",
     'agy takes its permission rules from your own ~/.gemini/antigravity-cli/settings.json and a per-run --settings, but its stream does not say which rules it applied and it has no hook ERZA can rely on. So ERZA cannot confirm a rule held or apply its own floor to it: in plan mode it may still run commands.',
     'It fails closed instead: it starts agy only in plan mode, never with --dangerously-skip-permissions or auto, reads your settings first and refuses the run when they approve tools or commands without asking, and stops the run if agy reports such a mode.',
     'Without a way to ask, a command or web request that needs approval is soft-denied by agy; this was taken from its documentation and has not been run here. Protected places and ERZA\'s data folder are not guarded beyond that.',
+    "Compact runs agy's own /compact command, checked once against agy 1.5.16: it wrote a checkpoint step.",
     "ERZA's MCP connections are not passed on. Cost is not reported; token counts are kept. Models are the ones listed by `agy models`, added with ACC_AGY_MODELS.",
   ],
   notice: null,
@@ -108,8 +111,22 @@ async function runAgyTurn(ctx: TurnContext, o: AgyOptions): Promise<void> {
   const seen: { mode: string | null } = { mode: null };
   const stop = new AbortController();
   const signal = AbortSignal.any([ctx.signal, stop.signal]);
-  const parse = agyParser(o.limits, (mode) => { seen.mode = mode; stop.abort(); });
-  await runCliProcess({ signal, emit: ctx.emit }, { ...cliCommand(exe, args), cwd: ctx.root, env: { ...o.agentEnv('agy'), ...ctx.env }, stdin: `${JSON.stringify({ event: 'user', message: { content: ctx.prompt } })}\n` }, parse, 'Antigravity CLI', o.limits.outputChars);
+  const compacting = ctx.prompt === COMPACT_COMMAND;
+  if (compacting && !ctx.resume) throw new Error('There is no Antigravity conversation to compact yet.');
+  const told = compacting ? ctx.recordText?.() : null;
+  const read = agyParser(o.limits, (mode) => { seen.mode = mode; stop.abort(); });
+  let answered = false;
+  let labelled = false;
+  // The second turn only tells the record: its steps still reach the guards, but its reply and result are not shown.
+  const parse: typeof read = told ? (line) => {
+    const events = read(line);
+    if (!answered) { answered = events.some((ev) => ev.kind === 'result'); return events; }
+    const kept = events.filter((ev) => ev.kind !== 'text' && ev.kind !== 'result');
+    if (labelled || !kept.length) return kept;
+    labelled = true;
+    return [{ kind: 'log', text: 'The steps after this come from the turn that told the agent the handoff record again.' }, ...kept];
+  } : read;
+  await runCliProcess({ signal, emit: ctx.emit }, { ...cliCommand(exe, args), cwd: ctx.root, env: { ...o.agentEnv('agy'), ...ctx.env }, stdin: [ctx.prompt, ...(told ? [retellTurn(told)] : [])].map((content) => `${JSON.stringify({ event: 'user', message: { content } })}\n`).join('') }, parse, 'Antigravity CLI', o.limits.outputChars);
   if (seen.mode !== null) {
     ctx.emit({ kind: 'error', message: `Antigravity CLI reported the permission mode "${seen.mode}", which approves tools by itself, so ERZA stopped it.` });
     ctx.emit({ kind: 'result', ok: false, subtype: 'refused', text: 'Stopped: the run was not in a mode that asks.' });

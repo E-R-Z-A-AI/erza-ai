@@ -1,3 +1,5 @@
+import type { FileRef } from './files.ts';
+
 export const BROWSER_CONTROLLERS = ['agent', 'person', 'paused'] as const;
 export type BrowserController = (typeof BROWSER_CONTROLLERS)[number];
 
@@ -37,6 +39,10 @@ export interface BrowserSessionView {
   refusals: BrowserRefusal[];
   // Whether this viewer may take control: the person at this computer.
   mayControl: boolean;
+  // Files this browser downloaded into ERZA's file store; never opened or run.
+  files?: FileRef[];
+  // True while ERZA types a saved sign-in: the live picture pauses until it is done.
+  signingIn?: boolean;
   createdAt: string;
   lastActiveAt: string;
   expiresAt: string;
@@ -46,7 +52,8 @@ export interface BrowserSessionView {
 // enabled false: the feature is off; problem: why no session can start, in plain words, or null; problemDetail: the technical fix.
 export interface BrowserSessionsResponse { sessions: BrowserSessionView[]; max: number; enabled: boolean; problem: string | null; problemDetail?: string | null }
 
-export interface BrowserStartRequest { projectId: string; url?: string }
+// profileId: open with a saved profile of the project (its sign-ins); one browser at a time may use a profile.
+export interface BrowserStartRequest { projectId: string; url?: string; profileId?: string }
 
 export const BROWSER_CONTROL_ACTIONS = ['take', 'return', 'pause', 'resume'] as const;
 // Return only. allowDomains: authority domains the agent may act on for this session without asking; askDomains: sites the person left on "Ask each time".
@@ -72,3 +79,31 @@ export type BrowserStreamEvent =
 
 export interface BrowserActionRow { seq: number; at: string; actor: 'agent' | 'person' | 'app'; kind: string; class: BrowserActionClass; host: string | null; outcome: string }
 export interface BrowserActionsResponse { rows: BrowserActionRow[]; next: number | null }
+
+// A saved profile: the cookies and site storage of a browser, sealed on this computer, never readable by an agent.
+// authorityDomains: sites it is signed in on, so the agent asks before acting there. inUse: an open browser holds it.
+export interface BrowserProfileView { id: string; projectId: string; name: string; authorityDomains: string[]; bytes: number; inUse: boolean; createdAt: string; lastUsedAt: string; expiresAt: string }
+export interface BrowserProfilesResponse { profiles: BrowserProfileView[]; max: number }
+export interface BrowserProfileCreateRequest { name: string }
+
+// A sign-in kept in the vault for one exact https origin. The user name and password are never sent back.
+export interface BrowserSignInView { id: string; projectId: string; label: string; origin: string; createdAt: string; lastUsedAt: string | null }
+// enabled: ACC_BROWSER_VAULT_SIGNIN; vault: whether this computer can seal secrets at all.
+export interface BrowserSignInsResponse { signIns: BrowserSignInView[]; max: number; enabled: boolean; vault: boolean }
+export interface BrowserSignInCreateRequest { label: string; origin: string; username: string; password: string }
+
+// A project's rule for one site and its subdomains. allow: the agent acts where the person is signed in without asking
+// (payments, personal data, posting and passwords still follow their own rules); never: the browser never opens it.
+export const BROWSER_SITE_DECISIONS = ['allow', 'never'] as const;
+export type BrowserSiteDecision = (typeof BROWSER_SITE_DECISIONS)[number];
+export interface BrowserSiteRule { domain: string; decision: BrowserSiteDecision; by: string; at: string; risk?: 'loosens' }
+export interface BrowserSitesResponse { sites: BrowserSiteRule[]; max: number }
+export interface BrowserSiteRequest { decision: BrowserSiteDecision }
+
+// One action of a Browser actions workflow step. An element is found by its role and name, its label, or its exact text.
+export interface BrowserActTarget { role?: string; name?: string; label?: string; text?: string }
+export type BrowserActStep =
+  | { do: 'click'; target: BrowserActTarget }
+  | { do: 'type'; target: BrowserActTarget; text: string; submit?: boolean }
+  | { do: 'select'; target: BrowserActTarget; values: string[] }
+  | { do: 'press'; key: string };

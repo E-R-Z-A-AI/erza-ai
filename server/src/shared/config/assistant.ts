@@ -6,6 +6,8 @@ export interface AssistantConfig {
   assistantThreshold: number;
   assistantTimeoutMs: number;
   assistantAnswerTimeoutMs: number;
+  assistantSubscriptionTimeoutMs: number;
+  assistantWarmWaitMs: number;
   assistantRouteMaxTokens: number;
   assistantAnswerMaxTokens: number;
   assistantTextChars: number;
@@ -77,6 +79,8 @@ export function assistantConfig(env: NodeJS.ProcessEnv, { dataDir }: ConfigConte
     assistantThreshold: fraction(env, 'ACC_ASSISTANT_THRESHOLD', 0.7),
     assistantTimeoutMs: int(env, 'ACC_ASSISTANT_TIMEOUT_MS', 30_000),
     assistantAnswerTimeoutMs: int(env, 'ACC_ASSISTANT_ANSWER_TIMEOUT_MS', 90_000),
+    assistantSubscriptionTimeoutMs: int(env, 'ACC_ASSISTANT_SUBSCRIPTION_TIMEOUT_MS', 60_000),
+    assistantWarmWaitMs: int(env, 'ACC_ASSISTANT_WARM_WAIT_MS', 90_000, 0),
     assistantRouteMaxTokens: int(env, 'ACC_ASSISTANT_ROUTE_MAX_TOKENS', 200),
     assistantAnswerMaxTokens: int(env, 'ACC_ASSISTANT_ANSWER_MAX_TOKENS', 600),
     assistantTextChars: int(env, 'ACC_ASSISTANT_TEXT_CHARS', 2_000),

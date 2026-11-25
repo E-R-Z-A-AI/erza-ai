@@ -3,8 +3,11 @@ import { choice, flag, int, list, note, type ConfigContext } from './parse.ts';
 
 // Each live browser's own folder, its cookies included: protected from agents' reads and writes.
 export const browserLiveDirOf = (dataDir: string): string => path.join(dataDir, 'browser', 'live');
+// The sealed saved profiles; protected the same way, though each file is encrypted.
+export const browserProfilesDirOf = (dataDir: string): string => path.join(dataDir, 'browser', 'profiles');
 
-export const BROWSER_CHANNELS = ['chromium', 'msedge', 'chrome'] as const;
+// auto: Chrome for Testing when it is downloaded, otherwise the Edge that comes with Windows (the installed app).
+export const BROWSER_CHANNELS = ['auto', 'chromium', 'msedge', 'chrome'] as const;
 export type BrowserChannel = (typeof BROWSER_CHANNELS)[number];
 
 export interface BrowserConfig {
@@ -36,7 +39,28 @@ export interface BrowserConfig {
   browserActionsPage: number;
   browserSsoHosts: string[];
   browserTrackerCookies: string[];
+  browserEdgePaths: string[];
+  browserProfilesDir: string;
+  browserProfilesMax: number;
+  browserProfileMaxBytes: number;
+  browserProfileIdleDays: number;
+  browserNameChars: number;
+  browserVaultSignIn: boolean;
+  browserSignInsMax: number;
+  browserSecretMaxChars: number;
+  browserDownloads: boolean;
+  browserDownloadMaxBytes: number;
+  browserDownloadsPerSession: number;
+  browserActMaxActions: number;
+  browserSitesMax: number;
+  browserRemoteWatch: boolean;
+  browserDownloadPollMs: number;
+  browserSecretMaskMin: number;
+  browserProfileKeysFile: string;
+  browserSignInKeysFile: string;
 }
+
+const EDGE_PATHS = String.raw`%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe,%ProgramFiles%\Microsoft\Edge\Application\msedge.exe,%LOCALAPPDATA%\Microsoft\Edge\Application\msedge.exe`;
 
 function viewport(env: NodeJS.ProcessEnv): { width: number; height: number } {
   note('ACC_BROWSER_VIEWPORT', 'text', '1280x800');
@@ -52,7 +76,10 @@ export function browserConfig(env: NodeJS.ProcessEnv, ctx: ConfigContext): Brows
   note('ACC_BROWSER_PAY_WORDS', 'text', null);
   note('ACC_BROWSER_SSO_HOSTS', 'text', null);
   note('ACC_BROWSER_TRACKER_COOKIES', 'text', null);
-  const channel = choice(env, 'ACC_BROWSER_CHANNEL', BROWSER_CHANNELS, 'chromium');
+  note('ACC_BROWSER_EDGE_PATHS', 'text', EDGE_PATHS);
+  note('ACC_BROWSER_PROFILE_KEYS_FILE', 'text', 'browser-profile-keys.json');
+  note('ACC_BROWSER_SIGNIN_KEYS_FILE', 'text', 'browser-signin-keys.json');
+  const channel = choice(env, 'ACC_BROWSER_CHANNEL', BROWSER_CHANNELS, 'auto');
   // Read on every platform so the settings list names it.
   const ssoHosts = list(env.ACC_BROWSER_SSO_HOSTS ?? 'login.microsoftonline.com,login.microsoft.com,login.live.com,login.windows.net,account.microsoft.com').map((h) => h.toLowerCase());
   return {
@@ -85,5 +112,24 @@ export function browserConfig(env: NodeJS.ProcessEnv, ctx: ConfigContext): Brows
     browserTrackerCookies: list(env.ACC_BROWSER_TRACKER_COOKIES ?? '_ga,_ga_*,_gid,_gat*,_gcl_*,_fbp,_fbc,_hj*,_clck,_clsk,_uetsid,_uetvid,consent*,*consent,cookieconsent*,CookieConsent*,OptanonConsent,OptanonAlertBoxClosed,euconsent*,cookie_banner*,cookie-banner*,cookies_accepted*'),
     // An installed Edge or Chrome on Windows may sign these in with the Windows account by itself: they count as signed in from the start.
     browserSsoHosts: process.platform === 'win32' && channel !== 'chromium' ? ssoHosts : [],
+    browserEdgePaths: list(env.ACC_BROWSER_EDGE_PATHS || EDGE_PATHS),
+    browserProfilesDir: browserProfilesDirOf(ctx.dataDir),
+    browserProfilesMax: int(env, 'ACC_BROWSER_PROFILES_MAX', 10),
+    browserProfileMaxBytes: int(env, 'ACC_BROWSER_PROFILE_MAX_BYTES', 5_000_000, 1_000),
+    browserProfileIdleDays: int(env, 'ACC_BROWSER_PROFILE_IDLE_DAYS', 30),
+    browserNameChars: int(env, 'ACC_BROWSER_NAME_CHARS', 60),
+    browserVaultSignIn: flag(env, 'ACC_BROWSER_VAULT_SIGNIN', false),
+    browserSignInsMax: int(env, 'ACC_BROWSER_SIGNINS_MAX', 50),
+    browserSecretMaxChars: int(env, 'ACC_BROWSER_SECRET_MAX_CHARS', 512),
+    browserDownloads: flag(env, 'ACC_BROWSER_DOWNLOADS', true),
+    browserDownloadMaxBytes: int(env, 'ACC_BROWSER_DOWNLOAD_MAX_BYTES', 25_000_000, 1_000),
+    browserDownloadsPerSession: int(env, 'ACC_BROWSER_DOWNLOADS_PER_SESSION', 20),
+    browserActMaxActions: int(env, 'ACC_BROWSER_ACT_MAX_ACTIONS', 20),
+    browserSitesMax: int(env, 'ACC_BROWSER_SITES_MAX', 200),
+    browserDownloadPollMs: int(env, 'ACC_BROWSER_DOWNLOAD_POLL_MS', 200, 20),
+    browserRemoteWatch: flag(env, 'ACC_BROWSER_REMOTE_WATCH', false),
+    browserSecretMaskMin: int(env, 'ACC_BROWSER_SECRET_MASK_MIN', 4),
+    browserProfileKeysFile: env.ACC_BROWSER_PROFILE_KEYS_FILE?.trim() || 'browser-profile-keys.json',
+    browserSignInKeysFile: env.ACC_BROWSER_SIGNIN_KEYS_FILE?.trim() || 'browser-signin-keys.json',
   };
 }

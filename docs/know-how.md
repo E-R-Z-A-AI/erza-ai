@@ -23,7 +23,7 @@ For OCR, pull a vision model; for the quick assistant, a chat model. Any model O
 4. Under **Use it for**, pick **Search by meaning** and press **Use it**. On the card, open **Settings**, choose the model, set **Dimensions** (1024 for `qwen3-embedding:0.6b`, or less), **Save**, and press **Test it**.
 5. Do the same for **Text from scans** (a vision model) and **Quick assistant** (a chat model) if you want them.
 
-The first call to a large model can be slow while Ollama loads it. To keep the chat model loaded, set `ACC_MODEL_CHAT_KEEP_ALIVE=30m` (or `-1`), and `ACC_MODEL_CHAT_PREWARM=1` to load it when ERZA starts.
+The first call to a large model can be slow while Ollama loads it. ERZA starts Ollama if it is installed but not running, loads the chat model when it starts and when you change it, and keeps it loaded for `ACC_MODEL_CHAT_KEEP_ALIVE` (30 minutes; `-1` keeps it loaded). `ACC_MODEL_CHAT_PREWARM=0` turns this off.
 
 ### whisper.cpp: recordings to text
 

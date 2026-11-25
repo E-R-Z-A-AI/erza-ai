@@ -92,7 +92,7 @@ async function modelChecks(env: CheckEnv): Promise<CheckResult[]> {
       return r ? check(id, label, 'pass', `${m.url} answers`) : check(id, label, 'fail', `${m.url} does not answer`, 'Start that service, or add it to the services npm start runs (ACC_SERVICES)');
     }
     const r = await env.get(`${m.url.replace(/\/+$/, '')}/api/tags`);
-    if (!r) return check(id, label, 'fail', `Ollama does not answer at ${m.url}`, 'Start the Ollama app; ERZA does not start it');
+    if (!r) return check(id, label, 'fail', `Ollama does not answer at ${m.url}`, 'Start the Ollama app; ERZA starts it by itself only for a Chat model on Ollama');
     let names: string[] = [];
     try { names = ((JSON.parse(r.body) as { models?: { name: string }[] }).models ?? []).map((x) => x.name); } catch { /* answered, but not with a model list */ }
     if (!m.model) return check(id, label, 'warn', 'no model chosen', 'Choose one under Models in the app');

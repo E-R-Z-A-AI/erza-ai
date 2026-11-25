@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import path from 'node:path';
 import { LINK_LOCAL_RANGES, type NetworkEntry } from '../../shared/net-guard/index.ts';
 import type { McpLaunch } from '../sessions/index.ts';
@@ -55,7 +56,8 @@ export function portsOutside(open: number[]): Port[] {
 }
 
 // open: the project's private addresses, carved out of the private deny; reserved ports stay shut on them.
-export function mxcNetwork(privateNetwork: boolean, open: NetworkEntry[] = [], reserved: number[] = []) {
+// proxyOnly: nothing else leaves the container directly; this computer stays reachable, ERZA's proxy included.
+export function mxcNetwork(privateNetwork: boolean, open: NetworkEntry[] = [], reserved: number[] = [], proxyOnly = false) {
   const byCidr = new Map<string, NetworkEntry[]>();
   for (const e of open) byCidr.set(e.cidr, [...(byCidr.get(e.cidr) ?? []), e]);
   const deny: NetRule[] = [{ to: LINK_LOCAL_RANGES.map((cidr) => ({ cidr })) }];
@@ -64,8 +66,9 @@ export function mxcNetwork(privateNetwork: boolean, open: NetworkEntry[] = [], r
     for (const [cidr, es] of byCidr) if (es.every((e) => e.port !== undefined)) deny.push({ to: [{ cidr }], ports: portsOutside(es.map((e) => e.port!)) });
   }
   if (byCidr.size && reserved.length) deny.push({ to: [...byCidr.keys()].map((cidr) => ({ cidr })), ports: reserved.map((port) => ({ port })) });
+  const allow: NetRule[] = privateNetwork ? [{ to: PRIVATE_RANGES.map((cidr) => ({ cidr })) }] : [...byCidr].map(([cidr, es]) => ({ to: [{ cidr }], ...(es.every((e) => e.port !== undefined) ? { ports: es.map((e) => ({ port: e.port! })) } : {}) }));
   return {
-    egress: { default: 'allow' as const, deny },
+    egress: proxyOnly ? { default: 'deny' as const, ...(allow.length ? { allow } : {}), deny } : { default: 'allow' as const, deny },
     ingress: { default: 'deny' as const, hostLoopback: 'allow' as const },
   };
 }
@@ -73,7 +76,8 @@ export function mxcNetwork(privateNetwork: boolean, open: NetworkEntry[] = [], r
 type Access = 'read' | 'write' | 'deny';
 
 // A Codex permission profile: the whole disk readable except what sandboxDenyPaths lists, the project as the mode allows.
-export function codexProfile(input: { mode: string; deny: string[]; network: boolean; write?: string[] }): Record<string, unknown> {
+// domains: the project's network policy, written as Codex's own allow and deny rules (x.com covers its subdomains in ERZA's rules).
+export function codexProfile(input: { mode: string; deny: string[]; network: boolean; write?: string[]; domains?: { allow: string[] | null; deny: string[] } }): Record<string, unknown> {
   const writes = input.mode !== 'read-only';
   const filesystem: Record<string, Access | Record<string, Access>> = {
     ':root': 'read',
@@ -81,5 +85,7 @@ export function codexProfile(input: { mode: string; deny: string[]; network: boo
     ...(writes ? { ':tmpdir': 'write' as const, ...Object.fromEntries(unique(input.write ?? []).map((p) => [slash(p), 'write' as const])) } : {}),
     ...Object.fromEntries(unique(input.deny).map((p) => [slash(p), 'deny' as const])),
   };
-  return { default_permissions: 'erza', permissions: { erza: { filesystem, ...(input.network ? { network: { enabled: true } } : {}) } } };
+  const rule = (h: string) => (h.startsWith('*.') || isIP(h) ? [h] : [h, `*.${h}`]);
+  const domains = input.domains ? Object.fromEntries([...(input.domains.allow ?? []).flatMap(rule).map((h) => [h, 'allow']), ...input.domains.deny.flatMap(rule).map((h) => [h, 'deny'])]) : null;
+  return { default_permissions: 'erza', permissions: { erza: { filesystem, ...(input.network ? { network: { enabled: true, ...(domains ? { domains, allow_upstream_proxy: true } : {}) } } : {}) } } };
 }

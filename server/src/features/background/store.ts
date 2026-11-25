@@ -80,9 +80,12 @@ export class BackgroundStore {
     await (await this.db()).run('INSERT INTO background_charge (id, project_id, kind, usd, at) VALUES ($1, $2, $3, $4, $5)', [randomUUID(), projectId, kind, usd, new Date().toISOString()]);
   }
 
-  async chargedSince(since: string): Promise<number> {
+  async chargedSince(since: string, projectId?: string): Promise<number> {
     if (!this.databases.exists()) return 0;
-    return Number((await (await this.db()).query<{ usd: number | null }>('SELECT sum(usd) AS usd FROM background_charge WHERE at >= $1', [since]))[0]?.usd ?? 0);
+    const rows = projectId
+      ? await (await this.db()).query<{ usd: number | null }>('SELECT sum(usd) AS usd FROM background_charge WHERE at >= $1 AND project_id = $2', [since, projectId])
+      : await (await this.db()).query<{ usd: number | null }>('SELECT sum(usd) AS usd FROM background_charge WHERE at >= $1', [since]);
+    return Number(rows[0]?.usd ?? 0);
   }
 
   async digestAt(projectId: string): Promise<string | null> {

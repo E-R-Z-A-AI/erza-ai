@@ -77,3 +77,10 @@ export function isLoopback(ip: string): boolean {
   const inner = embeddedV4(bytes);
   return inner ? isLoopback(inner) : bytes.slice(0, 15).every((x) => x === 0) && bytes[15] === 1;
 }
+
+// The IPv4 address an IPv6 form carries (mapped, translated, compatible, NAT64, 6to4), or null.
+export function embeddedIPv4(ip: string): string | null {
+  if (isIP(ip) !== 6) return null;
+  const bytes = v6Bytes(ip);
+  return bytes ? embeddedV4(bytes) : null;
+}

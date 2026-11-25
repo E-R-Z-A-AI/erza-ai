@@ -365,4 +365,21 @@ describe('background processing (spec 08)', () => {
     await w.emit({ name: 'session-settled', projectId: w.id, sessionId: 'a', status: 'completed', unattended: true } as never);
     expect(w.models).toEqual([]);
   });
+
+  it('shows each project its own spend this month: runs, unpriced runs at the reserve, and charges', async () => {
+    const w = await build();
+    await w.use('cheap', 5);
+    await w.background.answer(w.id, 'allow', { kind: 'ask' });
+    await w.background.answer('other', 'code-only', { kind: 'ask' });
+    await w.emit({ name: 'project-added', projectId: w.id, kind: 'folder' } as never);
+    expect(await w.background.chargeChat(w.id, 'memory proposal')).toBeNull();
+    expect(await w.background.chargeChat('other', 'memory proposal')).toBeNull();
+    expect(await w.background.chargeChat('other', 'memory proposal')).toBeNull();
+    const spend = await w.background.projectSpend();
+    const by = Object.fromEntries(spend.projects.map((p) => [p.projectId, p.spentUsd]));
+    expect(by[w.id]).toBeCloseTo(0.04);
+    expect(by.other).toBeCloseTo(0.04);
+    expect(spend).toMatchObject({ capUsd: 5, month: new Date().toISOString().slice(0, 7) });
+    expect(by[w.id] + by.other).toBeCloseTo((await w.background.overview()).spend.spentUsd);
+  });
 });

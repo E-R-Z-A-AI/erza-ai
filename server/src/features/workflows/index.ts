@@ -61,3 +61,4 @@ export { PublishGate } from './tests/gate.ts';
 export { WorkflowTestStore } from './tests/store.ts';
 export { workflowTestRoutes } from './tests/routes.ts';
 export type { SessionStepTeam } from './engine/session-step.ts';
+export { ALL_MODULES } from './nodes/index.ts';

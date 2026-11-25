@@ -54,7 +54,9 @@ export function ProposalReview({ id, onDone }: { id: string; onDone: () => void 
               </div>
               {refused && <div role="alert"><Notice tone="warn" title="Nothing was applied">{refused}</Notice></div>}
               <div className="flex flex-wrap gap-2">
-                {data?.approveHere
+                {proposal.after === proposal.before
+                  ? <span className="self-center text-meta text-muted">Nothing to apply</span>
+                  : data?.approveHere
                   ? <Button tone="safe" icon={Check} busy={busy === 'approve'} disabled={busy !== null} onClick={() => void decide('approve')}>Approve</Button>
                   : <span className="self-center text-meta text-muted">Approve on your computer</span>}
                 <Button tone="quiet" icon={X} busy={busy === 'reject'} disabled={busy !== null} onClick={() => void decide('reject')}>Reject</Button>

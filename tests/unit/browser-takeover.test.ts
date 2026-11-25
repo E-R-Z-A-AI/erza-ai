@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BrowserActions } from '../../server/src/features/browser/actions.ts';
 import { Controller } from '../../server/src/features/browser/controller.ts';
 import { BrowserSessions, type LiveBrowser } from '../../server/src/features/browser/sessions.ts';
+import { BrowserStepRuns } from '../../server/src/features/browser/step-runs.ts';
 import { loadConfig } from '../../server/src/shared/config.ts';
 
 const config = loadConfig({});
@@ -58,10 +59,11 @@ describe('a workflow page step the proxy refuses (live test W2)', () => {
   it('fails with the refusal instead of finishing with the refusal page as its content', async () => {
     const closed: string[] = [];
     const page = { url: () => 'http://127.0.0.1:4517/api/projects', title: async () => '', goto: async () => ({ status: () => 403 }) };
-    const b = { id: 'b9', refused: new Map([['127.0.0.1', { why: "127.0.0.1:4517 is ERZA's own port on a private address, which a call never reaches.", listable: false }]]), authority: new Set(), tabs: new Map([['t1', { id: 't1', page, fills: new Map(), armedUntil: 0 }]]), active: 't1' };
+    const b = { id: 'b9', allowed: new Set(), refused: new Map([['127.0.0.1', { why: "127.0.0.1:4517 is ERZA's own port on a private address, which a call never reaches.", listable: false }]]), authority: new Set(), tabs: new Map([['t1', { id: 't1', page, fills: new Map(), armedUntil: 0 }]]), active: 't1' };
     const sessions = { start: async () => b, close: async (id: string) => { closed.push(id); } } as never;
     const actions = new BrowserActions({ config, sessions, log, audit: () => {} });
-    await expect(actions.readPage({ projectId: 'p1', runId: 'r1', url: 'http://127.0.0.1:4517/api/projects', extract: 'text', screenshot: false }, new AbortController().signal)).rejects.toThrow(/Refused: .*ERZA's own port/);
+    const steps = new BrowserStepRuns({ config, sessions, actions, profiles: null });
+    await expect(steps.run({ projectId: 'p1', runId: 'r1', url: 'http://127.0.0.1:4517/api/projects', extract: 'text', screenshot: false }, new AbortController().signal)).rejects.toThrow(/Refused: .*ERZA's own port/);
     expect(closed).toContain('b9');
   });
 });

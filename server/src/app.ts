@@ -60,7 +60,7 @@ import { kitSource, readTaskDetails, TaskInstructions, taskRoutes } from './feat
 import { streamRoutes, streamsAfterSession } from './features/streams/index.ts';
 import { planProblem, planRoutes, PlanRuns } from './features/plans/index.ts';
 import { ADVISOR_DENIES, TEAM_REFUSAL, teamRoutes, TeamRuns, withTeam, type TeamDeps, type TeamProfile } from './features/team/index.ts';
-import { voiceOptions, voiceRoutes } from './features/voice/index.ts';
+import { SpeechSetup, speechModels, voiceOptions, voiceRoutes } from './features/voice/index.ts';
 import { createFileServices, fileRoutes, type FileServices } from './features/files/index.ts';
 import { workspaceRoutes, Workspaces } from './features/workspace/index.ts';
 import type { AssistantRouteResponse, PersonaDeniable, SessionRecord, SkillOrigin } from '../../contracts/api.ts';
@@ -86,7 +86,7 @@ import { GraphReader, graphMapRoutes, graphSource, graphToolRoutes, GraphService
 import { Board, boardRoutes, proposalInboxItems, SmartWatch, type SmartDeps, type SmartRole, CardStarts, legacyItemRoutes, workExchangePort } from './features/board/index.ts';
 import { agileRoutes, cardChecker, createAgile, createRituals, chartRoutes, ChartsService, estimateRoutes, exchangeRoutes, GateService, guardStopsOf, iterationRoutes, ritualRoutes, SpecFiles, type Agile, type EstimateModel, type Rituals } from './features/agile/index.ts';
 import { SampleWorkspace, sampleRoutes } from './features/sample/index.ts';
-import { ImprovementService, ImprovementStore, improvementRoutes } from './features/improvement/index.ts';
+import { improvementDataOf, ImprovementService, ImprovementStore, improvementRoutes } from './features/improvement/index.ts';
 import { TrialMarks, trialRoutes } from './features/trial/index.ts';
 import { ExportService, Importer, exportRoutes, workflowExportOf } from './features/export/index.ts';
 import { externalImportOf, externalImportRoutes, type ExternalImports } from './features/external-import/index.ts';
@@ -97,6 +97,7 @@ import { scopeHolds, sessionUse } from './features/sessions/index.ts';
 
 export interface AppDeps {
   config: Config;
+  speech: SpeechSetup;
   teamDoneWhen?: TeamDeps['doneWhen'];
   token: string;
   openBrowser?: (url: string) => void;
@@ -261,7 +262,7 @@ export function createServices(config: Config, store: Store, providers: Provider
   sessions.usePolicy(async (r) => {
     const p = await policies.effective({ scope: PERSONAL_SCOPE, projectId: r.projectId, personaId: r.persona?.id });
     // The tiers recorded on the session stay denied even when its persona is later edited or removed.
-    return { deniedTiers: [...new Set([...p.deniedTiers, ...(r.persona?.denies ?? [])])], dataGuard: p.dataGuard, approvalRequired: p.approvalRequired };
+    return { deniedTiers: [...new Set([...p.deniedTiers, ...(r.persona?.denies ?? [])])], dataGuard: p.dataGuard, approvalRequired: p.approvalRequired, egressHosts: p.egressHosts };
   });
   // A turn's start is synchronous, so each project's cap is resolved ahead and kept; a stored policy change resolves it again.
   const stored = new Map<string, { cap: number | null; own: boolean; models: string[] | null }>();
@@ -289,6 +290,7 @@ export function createServices(config: Config, store: Store, providers: Provider
   watchReportRefresh({ debounceMs: config.reportRefreshDebounceMs, on: (l) => events.on(l), project: (id) => registry.get(id), read: (id, root) => { operations.start(id, root, 'report'); } });
   const memory = new MemoryStore(config, () => events.emit({ name: 'memory-changed' }));
   const models = new ModelServices(config, store, audit.record, apiProviders);
+  const speech = new SpeechSetup({ config, audit: audit.record, models: speechModels(config, models) });
   const proposals = new ProposalQueue(config);
   folderWatch.configure({ enabled: config.artifactWatch, max: config.artifactWatchMax, skip: config.artifactSkipDirs });
   const artifacts = new ArtifactIndex(config);
@@ -313,6 +315,7 @@ export function createServices(config: Config, store: Store, providers: Provider
   taskLog.limitWith((text) => classifyFailure(text)?.kind === 'limit');
   sessions.onTurnSettled((record) => taskLog.record(record));
   const accounts = new AccountCache(() => providers.filter((a) => !a.profileOnly), config.autoAccountCacheMs);
+  models.subscriptionReady = (runtime) => accounts.get(runtime)?.signedIn === true;
   const routingPolicy = new RoutingPolicyStore(config);
   const routerDeps: RouterDeps = {
     config, policy: routingPolicy,
@@ -389,7 +392,7 @@ export function createServices(config: Config, store: Store, providers: Provider
       doneWhenProfile: config.workflowDoneWhenProfile || undefined,
     },
   });
-  const workflows = new WorkflowStore({ manifests, databases, lang: workflowCel(config), nameChars: config.workflowNameChars, errorsShown: config.workflowPublishErrorsShown, published: (workflowId, versionId) => events.emit({ name: 'workflow-published', workflowId, versionId }), refs: { profile: (id) => agents.resolve(id) !== null, model: (id) => modelProblem(agents, id), document: documentExists, service: (c) => serviceConnections.calls.problem(c.connection, c.service, c.action), decisions: () => models.decisions() !== null, triggers: triggerGate(config, registry), formMaxFields: config.formMaxFields, approvalWaitMaxMs: config.workflowApprovalWaitMaxMs, roundsMax: config.workflowTeamRoundsMax, mapConcurrency: { default: config.workflowMapConcurrency, max: config.workflowMapConcurrencyMax }, advisor: (id) => { const p = personas.get(id); const d = p ? sessions.descriptorFor(p.profileId) : null; if (!p || !d) return `There is no persona "${id}" on an agent ERZA knows, so it cannot be asked.`; const why = personaRefusal(d, [...new Set([...p.denies, ...ADVISOR_DENIES])]); return why && `${p.name} cannot be asked: an asked persona only reads, and ${why}`; }, persona: (id) => { const p = personas.get(id); return p ? { name: p.name, denies: p.denies } : null; }, member: (id, denies) => { const p = personas.get(id); const d = p ? sessions.descriptorFor(p.profileId) : null; return d ? personaRefusal(d, denies) : 'its agent is not known.'; }, readPaths: (paths, projectId) => { const r = checkReadPaths(config, paths, projectId ? codeReadAllowed(config, registry.get(projectId)?.path ?? null) : null); return 'refusal' in r ? r.refusal : null; } } });
+  const workflows = new WorkflowStore({ manifests, databases, lang: workflowCel(config), nameChars: config.workflowNameChars, errorsShown: config.workflowPublishErrorsShown, published: (workflowId, versionId) => events.emit({ name: 'workflow-published', workflowId, versionId }), refs: { profile: (id) => agents.resolve(id) !== null, model: (id) => modelProblem(agents, id), document: documentExists, service: (c) => serviceConnections.calls.problem(c.connection, c.service, c.action), decisions: () => models.decisions() !== null, triggers: triggerGate(config, registry), formMaxFields: config.formMaxFields, approvalWaitMaxMs: config.workflowApprovalWaitMaxMs, mapRolling: config.workflowMapRolling, roundsMax: config.workflowTeamRoundsMax, mapConcurrency: { default: config.workflowMapConcurrency, max: config.workflowMapConcurrencyMax }, advisor: (id) => { const p = personas.get(id); const d = p ? sessions.descriptorFor(p.profileId) : null; if (!p || !d) return `There is no persona "${id}" on an agent ERZA knows, so it cannot be asked.`; const why = personaRefusal(d, [...new Set([...p.denies, ...ADVISOR_DENIES])]); return why && `${p.name} cannot be asked: an asked persona only reads, and ${why}`; }, persona: (id) => { const p = personas.get(id); return p ? { name: p.name, denies: p.denies } : null; }, member: (id, denies) => { const p = personas.get(id); const d = p ? sessions.descriptorFor(p.profileId) : null; return d ? personaRefusal(d, denies) : 'its agent is not known.'; }, readPaths: (paths, projectId) => { const r = checkReadPaths(config, paths, projectId ? codeReadAllowed(config, registry.get(projectId)?.path ?? null) : null); return 'refusal' in r ? r.refusal : null; } } });
   const connections = new McpConnections(config, store, projects, () => resolveExecutable(config.codexPath, 'codex'), erzaToolsSpec(config, (id) => isPersonal(registry.get(id))), mcpSignIn, new SecretVault(new KeyVault(config, store, undefined, undefined, 'mcp-secret-keys.json')), outbound);
   const workflowSecrets = new SecretVault(new KeyVault(config, store, undefined, undefined, 'workflow-secret-keys.json'));
   const screenMcp = (call: { projectId: string | null; server: string; tool: string; arguments: unknown }) => {
@@ -409,6 +412,8 @@ export function createServices(config: Config, store: Store, providers: Provider
       return { refusal: tier ? `This project's policy denies the ${tier} tier, and the browser reaches over the network.` : null, refuse: (u) => egressRefusal(u.href, p, 'the agent browser never opens it') };
     },
     ask: (owner, summary, signal, grant, preview) => (owner.kind === 'session' ? sessions.askForSession(owner.id, BROWSER_ASK_TOOL, summary, signal, grant, preview) : { approvalId: null, decision: Promise.resolve({ allow: false, reason: 'Nobody is there to ask for this browser.' }) }),
+    vaults: { profiles: new KeyVault(config, store, undefined, undefined, config.browserProfileKeysFile), signIns: new KeyVault(config, store, undefined, undefined, config.browserSignInKeysFile) },
+    files: () => (files ? { store: files.store, scope: PERSONAL_SCOPE } : null),
   });
   // A session that stopped, failed or ran unattended has no further use for its browser.
   events.on((e) => { if (e.name === 'session-settled' && (e.unattended || e.status === 'cancelled' || e.status === 'failed' || e.status === 'limited')) void browser.sessions.ownerEnded({ kind: 'session', id: e.sessionId }); });
@@ -436,7 +441,7 @@ export function createServices(config: Config, store: Store, providers: Provider
       listFiles: (root: string, q: { folder: string; pattern?: string; exclude?: string[]; changedSince?: string }) => listProjectFiles(root, q, { filesMax: config.workflowProjectFilesMax, hashBytes: config.workflowProjectFileHashBytes, ignore: config.workflowFileIgnore, sensitive: isSensitiveOnDisk, git: { command: config.git, timeoutMs: config.probeTimeoutMs, outputLimitChars: config.outputLimitChars } }),
       kit: projectKit, board: workExchangePort(board, config), label: (id: string, n: number) => `${workPrefix(registry.require(id).name)}-${n}`,
       work: {
-        ready: async (id: string, met?: (blockerId: string) => Promise<boolean>) => (await starts().ready(id, true, met)).start,
+        ready: async (id: string, met?: (blockerId: string) => Promise<boolean>, inRun?: { ids: ReadonlySet<string>; running: ReadonlySet<string> }) => (await starts().ready(id, true, met, inRun)).start,
         admit: async (projectId: string, cardId: string) => {
           const card = await board.cards.get(PERSONAL_SCOPE, projectId, cardId);
           if (card && !['backlog', 'todo', 'blocked'].includes(card.status)) throw new HttpError('That card is already being worked on or finished.', 409);
@@ -511,8 +516,16 @@ export function createServices(config: Config, store: Store, providers: Provider
     on: (l) => events.on(l), emit: (e) => events.emit(e), warn: (m) => console.warn(m),
   });
   const trialMarks = new TrialMarks(store, config.trialNoteChars);
+  const improvementData = improvementDataOf({
+    config, workflows, background, scope: PERSONAL_SCOPE, runs: () => workflowRuns.runs.database(), sessions: () => sessions.records(), audit: audit.record,
+    accounts: () => serviceConnections.store.list().flatMap((c) => {
+      const def = serviceConnections.catalog.get(c.service);
+      return def ? [{ connectionId: c.id, name: c.name, service: c.service, actions: def.actions.map((a) => ({ id: a.id, title: a.title, risky: Boolean(a.risky), unavailable: serviceConnections.calls.problem(c.id, c.service, a.id) !== null })) }] : [];
+    }),
+    improvement: () => improvement, on: (l) => events.on(l), warn: (m) => console.warn(m),
+  });
   const improvement = new ImprovementService({
-    config, store: new ImprovementStore(databases), background, session: (id) => sessions.get(id), mark: (id) => trialMarks.of(id),
+    config, store: new ImprovementStore(databases), background, session: (id) => sessions.get(id), mark: (id) => trialMarks.of(id), data: improvementData,
     targets: {
       read: (t) => {
         if (t.kind === 'skill') return skillText(library, t.skillId);
@@ -604,7 +617,7 @@ export function createServices(config: Config, store: Store, providers: Provider
     documents,
     config, workspaces, registry, audit, sources, library, packs, agents, personas, personaDirectory, personaTests: new PersonaTestStore(store), pins: new SkillPins(store), skillSets: new SavedSkillSets(store), merges: new MergeDrafts(store, config.skillMergeDraftMs), dismissed: new SkillGrowDismissed(store, config),
     operations,
-    sessions, launchReview, sessionSearch, memory, proposals, proposer, importer, models, apiProviders, intent: new SkillIntent(library, models, (root) => artifacts.files(root).files),
+    sessions, launchReview, sessionSearch, memory, proposals, proposer, importer, models, apiProviders, speech, intent: new SkillIntent(library, models, (root) => artifacts.files(root).files),
     mcpSignIn,
     connections,
     mcpBridge: new McpBridge(config, connections, outbound),
@@ -924,6 +937,7 @@ export function createApp(deps: AppDeps): Hono {
   if (config.executorUnattended) app.route('/', executorRoutes(new Executor({ config, audit, session: (id) => { const record = sessions.get(id); const guard = sessions.dataGuard(id); const written = sessions.writtenPaths(id); return record && guard && written ? { record, guard, written } : undefined; }, sandbox: (id) => deps.isolation.active().find((w) => w.sessionId === id)?.path ?? null, git: (id) => deps.isolation.worktreeGit(id), sandboxProblem: deps.sandboxProblem, unattendedAllow: (id) => registry.get(id)?.unattendedAllow ?? [] })));
   app.route('/', deps.browser.routes());
   app.route('/', deps.browser.toolRoutes());
+  app.route('/', deps.browser.savedRoutes());
   app.route('/', agentToolRoutes({ config, registry, artifacts, memory, models: deps.models, retrieval, map, search, sessionActivity: (projectId) => sessions.activity(projectId), sessionRoot: (id) => sessions.get(id)?.root }));
   if (config.mcpProxy) sessions.useMcpProxy((servers, session) => proxySpecs(config, servers, session));
   app.route('/', mcpProxyRoutes({ config, audit, facts: (id) => sessions.proxyFacts(id), danger: (root, text, written) => screenRequest('command', text, undefined, root, config, { strict: true, ...(written ? { gate: { written } } : {}) }), isProtected: (root, target) => isProtected(target, root, config.protectedPaths) }));
@@ -1060,7 +1074,7 @@ export function createApp(deps: AppDeps): Hono {
     reject: async (id) => { await inProcess(`/api/assistant/proposals/${encodeURIComponent(id)}/reject`, {}); },
   });
   deps.approvalChannels.attach({ on: () => config.ownerChatOn, handler: ownerChat.handle, proposals: ownerChat.proposals });
-  app.route('/', voiceRoutes({ config, transcriber: () => deps.models.transcriber(), audit }));
+  app.route('/', voiceRoutes({ config, transcriber: () => deps.models.transcriber(), transcriptionUrl: () => deps.models.status('transcription').settings.url, speech: deps.speech, audit }));
   const fileStore = deps.files?.store;
   if (fileStore) {
     app.route('/', fileRoutes({ store: fileStore, maxBytes: config.filesMaxBytes, scope: PERSONAL_SCOPE }));
@@ -1175,7 +1189,7 @@ export function createApp(deps: AppDeps): Hono {
     trace: (rid) => runTrace(traceDeps, rid),
     sessionCost: (id) => traceDeps.session(id)?.costUsd ?? null,
   }));
-  app.route('/', projectWorkflowRoutes({ scope: PERSONAL_SCOPE, service: deps.workflowRuns.service, runs: deps.workflowRuns.runs, workflows: deps.workflows, itemsPage: config.workflowItemsPage }));
+  app.route('/', projectWorkflowRoutes({ scope: PERSONAL_SCOPE, service: deps.workflowRuns.service, runs: deps.workflowRuns.runs, workflows: deps.workflows, itemsPage: config.workflowItemsPage, itemsMax: config.workflowMapMax, here: (c) => byPersonHere(c, config), retry: deps.workflowRuns.retryItem, audit }));
   app.route('/', lifecycleRoutes({
     config, audit, shutdown: deps.shutdown, version: deps.version, structuredDump: () => deps.databases.dump(),
     updater: deps.version && deps.shutdown ? new Updater({ config, root: REPO_ROOT, audit, status: (fresh) => deps.version!.status(fresh), shutdown: deps.shutdown, busy: () => busyMessage(active()), structured: () => deps.databases.dump(), helper: deps.shellRestart && (() => deps.shellRestart!()), shell: deps.version.release ?? undefined }) : undefined,

@@ -68,6 +68,7 @@ const supervisor = new Supervisor(config.services, {
 // Whatever ends the process, what the supervisor started ends with it.
 process.on('exit', () => supervisor.stop());
 void supervisor.start();
+void services.speech.resume();
 
 services.heads.start();
 services.graph.start();

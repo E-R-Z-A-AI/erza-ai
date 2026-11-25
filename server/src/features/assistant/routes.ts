@@ -6,8 +6,8 @@ import type { Audit } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
 import { HttpError, readBody, sentFrom } from '../../shared/http.ts';
 import { byPersonHere } from '../../shared/security.ts';
-import type { ChatService, DecisionService } from '../models/index.ts';
-import { answer, chooseProject, clarify, turnsFrom, type Grounding, modelDown, PORTFOLIO } from './answer.ts';
+import { failureOf, type ChatService, type DecisionService } from '../models/index.ts';
+import { answer, chooseProject, clarify, turnsFrom, type ChatPlace, type Grounding, modelDown, PORTFOLIO } from './answer.ts';
 import { Catalog, type CatalogInput, type Target } from './catalog.ts';
 import { route as routeRequest } from './router.ts';
 import { resolveProject, type ResolveProject, type Resolution } from './resolve.ts';
@@ -17,6 +17,10 @@ import { riskFlags } from '../routing/index.ts';
 export interface AssistantDeps {
   config: Config;
   chat: () => ChatService | null;
+  // Where the Chat model runs, for the words used when it fails.
+  chatPlace?: () => ChatPlace;
+  // Resolves once a load of the Chat model in flight is done, or after maxMs.
+  chatWarm?: (maxMs: number) => Promise<void>;
   decisions?: () => DecisionService | null;
   catalog: (projectId: string | null) => CatalogInput;
   // A null project is a question about all of them: the grounding then comes from a search across every project.
@@ -62,7 +66,9 @@ function outcomeOf(p: StoredProposal, sessionId: string | null): AssistantOutcom
   return p.kind === 'project' ? { kind: 'open', view: 'overview', projectId: p.target, focus: null } : { kind: 'open', view: p.target as ViewId, projectId: p.projectId, focus: null };
 }
 
-export function assistantRoutes({ config, chat, decisions = () => null, catalog, grounding, resolvable, hitProjects, startSession, startedByHand = () => false, audit = () => {}, personal, workflow, personalSpace = () => null }: AssistantDeps): Hono {
+const CLOUD: ChatPlace = { local: false, ollama: false, server: null };
+
+export function assistantRoutes({ config, chat, chatPlace = () => CLOUD, chatWarm = async () => {}, decisions = () => null, catalog, grounding, resolvable, hitProjects, startSession, startedByHand = () => false, audit = () => {}, personal, workflow, personalSpace = () => null }: AssistantDeps): Hono {
   const app = new Hono();
   const proposals = new Proposals(config.assistantProposalTtlMs, config.assistantProposalLimit);
   // The utterance itself is never logged, only a hash that tells repeats apart.
@@ -103,8 +109,12 @@ export function assistantRoutes({ config, chat, decisions = () => null, catalog,
     const earlier = turnsFrom(b.history, config.assistantHistoryTurns, config.assistantTextChars);
     const own = personal ? await personal(text) : null;
     if (own) return c.json({ decision: { route: 'answer', confidence: 1, reason: `ERZA answered from its own records (${own.route}).` }, answer: { text: own.text, sources: [], personal: own } } satisfies AssistantRouteResponse);
+    if (!chat()) throw new HttpError('The quick assistant needs a Chat model. Set one up on the Models screen.', 409);
+    await chatWarm(config.assistantWarmWaitMs);
     const service = chat();
     if (!service) throw new HttpError('The quick assistant needs a Chat model. Set one up on the Models screen.', 409);
+    // A subscription starts its program for every reply, so it is given longer to decide.
+    const routeTimeoutMs = service.id.startsWith('subscription:') ? config.assistantSubscriptionTimeoutMs : config.assistantTimeoutMs;
     const input = catalog(projectId);
     if (projectId && !input.projects.some((p) => p.id === projectId)) throw new HttpError('Choose a registered project.', 404);
     const targets = new Catalog(input, config.assistantTargetLimit);
@@ -115,13 +125,13 @@ export function assistantRoutes({ config, chat, decisions = () => null, catalog,
       if (current) return current;
       try { const p = personalSpace(); return p ? { kind: 'project', id: p.id, name: p.name } : null; } catch { return null; }
     };
-    const decided = await routeRequest({ chat: service, decisions: decisions() }, text, targets, current, { threshold: config.assistantThreshold, timeoutMs: config.assistantTimeoutMs, maxTokens: config.assistantRouteMaxTokens, typed }, home);
+    const decided = await routeRequest({ chat: service, decisions: decisions() }, text, targets, current, { threshold: config.assistantThreshold, timeoutMs: routeTimeoutMs, maxTokens: config.assistantRouteMaxTokens, typed }, home);
     const { decision, target, fallback } = decided;
     const hash = hashOf(text);
     const shadow = config.assistantShadow;
     audit({
       actor: 'person', area: 'assistant', action: 'request routed', ...(projectId ? { projectId } : {}),
-      detail: `${hash} · ${decision.decidedBy === 'decisions' ? 'decisions model' : service.id}${decision.typedSkipped ? ` (typed ${decision.typedSkipped})` : ''} · ${decided.guess?.route ?? decision.route}${target ? ` → ${target.kind}` : ''} at ${decision.confidence.toFixed(2)}${fallback ? `, ${fallback}` : ''} · ${decided.ms} ms`,
+      detail: `${hash} · ${decision.decidedBy === 'decisions' ? 'decisions model' : service.id}${decision.typedSkipped ? ` (typed ${decision.typedSkipped})` : ''} · ${decided.guess?.route ?? decision.route}${target ? ` → ${target.kind}` : ''} at ${decision.confidence.toFixed(2)}${fallback ? `, ${fallback}${decided.failure ? ` (${decided.failure})` : ''}` : ''} · ${decided.ms} ms`,
       outcome: shadow ? 'shadow' : decision.route,
     });
 
@@ -142,10 +152,10 @@ export function assistantRoutes({ config, chat, decisions = () => null, catalog,
         // A project the person named or has open is always named; one only inferred, when the answer drew on what ERZA holds about it.
         const named = found.kind === 'named' || found.kind === 'current' || given.sources.some((s) => s !== PORTFOLIO);
         return project && named ? { answer: { ...given, text: `${project.name}: ${given.text}` }, project } : { answer: given };
-      } catch (error) { throw new HttpError(`The Chat model did not answer: ${(error as Error).message}`, 502); }
+      } catch (error) { return { answer: modelDown(text, service.id, failureOf(error), chatPlace()) }; }
     };
     if (shadow) return c.json({ decision, ...(await answerNow()), shadow: true } satisfies AssistantRouteResponse);
-    if (fallback === 'unavailable') return c.json({ decision, answer: modelDown(text, service.id, decided.timedOut) } satisfies AssistantRouteResponse);
+    if (fallback === 'unavailable') return c.json({ decision, answer: modelDown(text, service.id, decided.failure, chatPlace()) } satisfies AssistantRouteResponse);
     if (fallback) return c.json({ decision, answer: clarify(text, decided.guess) } satisfies AssistantRouteResponse);
     if (decision.route === 'answer' || !target) return c.json({ decision, ...(await answerNow()) } satisfies AssistantRouteResponse);
 

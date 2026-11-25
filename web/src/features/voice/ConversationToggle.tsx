@@ -1,10 +1,12 @@
 import { AudioLines, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { focusNext } from '../../shared/draft.ts';
 import { cx } from '../../shared/ui.tsx';
 import { watchForBargeIn } from './bargeIn.ts';
 import { converse } from './conversation.ts';
 import { useErzaState } from './erzaState.ts';
-import { NothingHeard, startRecording, transcribe } from './recorder.ts';
+import { NothingHeard, startRecording, transcribe, VoiceError } from './recorder.ts';
+import { SpeechSetupAction } from './SpeechSetupAction.tsx';
 import { stopSpeaking, whenSpoken } from './speech.ts';
 import { isStopPhrase } from './stopPhrase.ts';
 import { voiceSettings } from './voiceSettings.ts';
@@ -13,10 +15,12 @@ const STATUS = { idle: 'Starting…', listening: 'Listening…', thinking: 'Thin
 
 // Hands-free: listen, ask, read the answer, listen again. `ask` runs what was said exactly as a spoken question would,
 // so confirming by voice still goes only through the assistant's own voice-safe rules.
-export function ConversationToggle({ ask, compact = false }: { ask: (said: string) => Promise<void>; compact?: boolean }) {
+export function ConversationToggle({ ask, onGo, compact = false }: { ask: (said: string) => Promise<void>; onGo?: (view: string) => void; compact?: boolean }) {
   const [on, setOn] = useState(false);
   const [partial, setPartial] = useState('');
   const [note, setNote] = useState('');
+  const [models, setModels] = useState(false);
+  const [setup, setSetup] = useState(false);
   const control = useRef<AbortController | null>(null);
   const erza = useErzaState();
   const asker = useRef(ask);
@@ -34,7 +38,7 @@ export function ConversationToggle({ ask, compact = false }: { ask: (said: strin
   const begin = async () => {
     const abort = new AbortController();
     control.current = abort;
-    setOn(true); setNote(''); setPartial('');
+    setOn(true); setNote(''); setModels(false); setSetup(false); setPartial('');
     const cfg = await voiceSettings();
     try {
       const result = await converse({
@@ -57,7 +61,7 @@ export function ConversationToggle({ ask, compact = false }: { ask: (said: strin
       }, abort.signal);
       if (result === 'stopped') setNote('Conversation ended.');
       else if (result === 'quiet') setNote('Nobody spoke, so the conversation ended.');
-    } catch (e) { setNote((e as Error).message); } finally { setOn(false); setPartial(''); }
+    } catch (e) { setNote((e as Error).message); setModels(e instanceof VoiceError && e.models); setSetup(e instanceof VoiceError && e.setup); } finally { setOn(false); setPartial(''); }
   };
 
   return (
@@ -68,7 +72,7 @@ export function ConversationToggle({ ask, compact = false }: { ask: (said: strin
         {!compact && (on ? 'End conversation' : 'Talk hands-free')}
       </button>
       {on && <span role="status" className={cx('text-note text-live', compact && 'absolute inset-x-3 bottom-full mb-2 rounded-box bg-bubble-hi px-3 py-2')}>{STATUS[erza]}{partial ? `: ${partial}` : ''} · say stop or press Esc to end</span>}
-      {!on && note && <span role="status" className={cx('text-meta text-faint', compact && 'absolute inset-x-3 bottom-full mb-2 rounded-box bg-bubble-hi px-3 py-2')}>{note}</span>}
+      {!on && note && <span role="status" className={cx('text-meta text-faint', compact && 'absolute inset-x-3 bottom-full mb-2 rounded-box bg-bubble-hi px-3 py-2')}>{note}{setup && <SpeechSetupAction />}{models && onGo && <> <button type="button" className="font-medium text-live hover:underline" onClick={() => { focusNext('models', 'services'); onGo('models'); }}>Open Models</button></>}</span>}
     </div>
   );
 }

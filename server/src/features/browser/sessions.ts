@@ -1,21 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import type { BrowserContext, Page, Route } from 'playwright-core';
+import type { Route } from 'playwright-core';
 import { ERZA_BROWSER_ASK } from '../../../../contracts/agent-tools.ts';
-import type { BrowserCloseReason, BrowserPending, BrowserSessionView, BrowserStatus, BrowserStreamEvent } from '../../../../contracts/browser.ts';
+import type { BrowserCloseReason, BrowserSessionView } from '../../../../contracts/browser.ts';
 import type { Audit } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
 import { HttpError } from '../../shared/http.ts';
-import { NetGuard, startForwardProxy, type ForwardProxy } from '../../shared/net-guard/index.ts';
 import { killTree } from '../../shared/process.ts';
 import type { BrowserLog } from './action-log.ts';
-import { crossSiteWrite, under } from './classify.ts';
+import { bootBrowser, type BootHost } from './boot.ts';
+import { crossSiteWrite } from './classify.ts';
 import { Controller } from './controller.ts';
+import type { BrowserFiles } from './downloads.ts';
+import { authCookies, authStorage } from './handoff.ts';
 import { hostOf } from './inspect.ts';
-import { browserProblem, type BrowserProblem, isExtension, launch, leftoverBrowser, newBrowserPid, overridden } from './launch.ts';
-import { adopt, goTo, listTabs, type Tab, type TabHost } from './tabs.ts';
+import { browserProblem, type BrowserProblem, leftoverBrowser } from './launch.ts';
+import type { BrowserProfiles, OpenedProfile } from './profiles.ts';
+import type { SiteRules } from './site-rules.ts';
+import { allowedNow, type LiveBrowser } from './live.ts';
+import { goTo, listTabs, type Tab } from './tabs.ts';
 
 export interface BrowserOwner { kind: 'session' | 'run' | 'person'; id: string }
 export interface AskResult { approvalId: string | null; decision: Promise<{ allow: boolean; reason: string; scope?: 'once' | 'session' }> }
@@ -31,40 +35,14 @@ export interface BrowserDeps {
   policy: (projectId: string) => Promise<{ refusal: string | null; refuse: (url: URL) => string | null }>;
   // Puts a question to the person who owns the browser; a browser with nobody to ask is refused.
   ask: (owner: BrowserOwner, summary: string, signal: AbortSignal, grant?: { covers: string; keys: string[] }, preview?: string) => AskResult;
+  profiles?: BrowserProfiles;
+  // The project's site rules when a browser starts; the Permissions screen keeps open browsers in step.
+  sites?: (projectId: string) => Promise<SiteRules>;
+  // The file store, when it is on: downloads are kept there.
+  files?: (projectId: string) => BrowserFiles | null;
 }
 
-export interface LiveBrowser extends TabHost {
-  id: string;
-  projectId: string;
-  owner: BrowserOwner;
-  createdAt: string;
-  expiresAt: string;
-  lastActive: number;
-  status: BrowserStatus;
-  closeReason?: BrowserCloseReason;
-  context: BrowserContext | null;
-  proxy: ForwardProxy | null;
-  pid: number | null;
-  dir: string;
-  control: Controller;
-  authority: Set<string>;
-  // Hosts the proxy would not let the browser reach, with why.
-  refused: Map<string, { why: string; listable: boolean }>;
-  allowed: Set<string>;
-  pending: (BrowserPending & { abort: AbortController }) | null;
-  watchers: Set<(e: BrowserStreamEvent) => void>;
-  // Set while the person drives: cookies and localStorage by domain when they took over, sites where they typed a password, events sent.
-  handoff: { cookies: Map<string, string>; storage: Map<string, string>; secretHosts: Set<string>; events: number; hosts: Set<string> } | null;
-  // Set when a page load during the agent's action passed through a site where the person is signed in (a sign-in redirect).
-  viaAuthority: boolean;
-  // Cookies when sign-in was last compared; moved on only by a comparison.
-  cookieBase: Map<string, string> | null;
-  // The epoch the agent last acted in; a newer one means it gets the hand-back note first.
-  agentEpoch: number;
-  // The person gave the browser back since the agent last acted (a pause and resume alone is not a hand-back).
-  handedBack: boolean;
-  cast: { follow(): Promise<void>; stop(): Promise<void> } | null;
-}
+export { allowedNow, type LiveBrowser } from './live.ts';
 
 // A watcher away from this computer (a paired phone) sees where a tab is, not the tokens or search words in its address.
 const withoutQuery = (raw: string): string => { try { const u = new URL(raw); u.search = ''; u.hash = ''; return u.href; } catch { return ''; } };
@@ -97,17 +75,24 @@ export class BrowserSessions {
     const { width, height } = this.d.config.browserViewport;
     return {
       id: b.id, projectId: b.projectId, owner: { ...b.owner }, status: b.status, controller: b.control.controller, epoch: b.control.epoch,
-      tabs: (await listTabs(b)).map((t) => (mayControl ? t : { ...t, url: withoutQuery(t.url) })), viewport: { width, height }, profile: null, authorityDomains: [...b.authority],
+      tabs: (await listTabs(b)).map((t) => (mayControl ? t : { ...t, url: withoutQuery(t.url) })), viewport: { width, height }, profile: b.profile ? { ...b.profile } : null, authorityDomains: [...b.authority],
       pending: b.pending ? { approvalId: b.pending.approvalId, summary: b.pending.summary, host: b.pending.host } : null,
       refusals: [...b.refused].slice(-this.d.config.browserRefusalsShown).map(([host, r]) => ({ host, ...r })),
-      mayControl, createdAt: b.createdAt, lastActiveAt: new Date(b.lastActive).toISOString(), expiresAt: b.expiresAt,
+      mayControl, files: [...(b.files?.values() ?? [])], signingIn: b.filling === true, createdAt: b.createdAt, lastActiveAt: new Date(b.lastActive).toISOString(), expiresAt: b.expiresAt,
       ...(b.closeReason ? { closeReason: b.closeReason } : {}),
     };
   }
 
   touch(b: LiveBrowser): void { b.lastActive = Date.now(); }
 
-  async start(projectId: string, owner: BrowserOwner, url?: string): Promise<LiveBrowser> {
+  // Asks the owner before a browser exists, such as opening a saved profile; nobody to ask is a no.
+  async askBefore(owner: BrowserOwner, projectId: string, summary: string): Promise<boolean> {
+    const allow = await this.d.ask(owner, summary, new AbortController().signal).decision.then((d) => d.allow, () => false);
+    this.d.audit({ actor: 'app', area: 'browser', action: 'browser sensitive action', projectId, ...(owner.kind === 'session' ? { sessionId: owner.id } : {}), detail: summary.slice(0, 200), outcome: allow ? 'allowed' : 'denied' });
+    return allow;
+  }
+
+  async start(projectId: string, owner: BrowserOwner, url?: string, profileId?: string): Promise<LiveBrowser> {
     const c = this.d.config;
     if (!c.browserEnabled) throw new HttpError('The agent browser is switched off (ACC_BROWSER_ENABLED).', 403);
     const policy = await this.d.policy(projectId).catch((e: Error) => ({ refusal: `The project's policy could not be read (${e.message}), so no browser starts.`, refuse: () => 'no policy' }));
@@ -116,24 +101,35 @@ export class BrowserSessions {
     if (this.list().length >= c.browserMaxTotalSessions) throw new HttpError(`${c.browserMaxTotalSessions} browser sessions are open across all projects, the most this computer runs at once (ACC_BROWSER_MAX_TOTAL_SESSIONS). Close one first.`, 409);
     const problem = await browserProblem(c);
     if (problem) throw new HttpError(`${problem.text} ${problem.detail}`, 503);
+    if (profileId && !this.d.profiles) throw new HttpError('Saved browser profiles are not available here.', 409);
+    const sites = await (this.d.sites?.(projectId) ?? Promise.resolve({ allow: [], never: [] }));
     const id = randomUUID();
     const now = Date.now();
     const b: LiveBrowser = {
       id, projectId, owner, createdAt: new Date(now).toISOString(), expiresAt: new Date(now + c.browserMaxLifetimeMs).toISOString(), lastActive: now,
       status: 'starting', context: null, proxy: null, pid: null, dir: path.join(c.browserLiveDir, id), control: new Controller(owner.kind === 'person' ? 'person' : 'agent'),
       tabs: new Map(), active: '', nextTab: 0, notes: [], authority: new Set(c.browserSsoHosts), refused: new Map(), allowed: new Set(), viaAuthority: false, cookieBase: null, pending: null, watchers: new Set(), handoff: null, agentEpoch: 0, handedBack: false, cast: null,
+      profile: null, sites, files: new Map(), pendingDownloads: 0, filling: false,
     };
+    let opened: OpenedProfile | null = null;
+    if (profileId) {
+      opened = await this.d.profiles!.take(profileId, projectId, id);
+      b.profile = { id: opened.id, name: opened.name };
+    }
     this.live.set(id, b);
     await this.d.log.opened({ id, projectId, ownerKind: owner.kind, ownerId: owner.id, createdAt: b.createdAt, expiresAt: b.expiresAt });
     try {
-      const run = this.launching.then(() => this.boot(b, policy.refuse));
+      const run = this.launching.then(() => bootBrowser(this.bootHost(), b, policy.refuse, opened?.state ?? null));
       this.launching = run.catch(() => {});
       await run;
     } catch (e) {
       await this.close(id, 'launch-failed');
       throw new HttpError(`The browser could not start, so nothing was opened: ${(e as Error).message}`, 503);
     }
-    this.d.audit({ actor: owner.kind === 'person' ? 'person' : owner.kind === 'session' ? 'agent' : 'app', area: 'browser', action: 'browser opened', projectId, ...(owner.kind === 'session' ? { sessionId: owner.id } : {}), detail: `${id} for ${owner.kind}`, outcome: 'opened' });
+    // A saved profile is signed in where it was before: the agent asks before acting there.
+    for (const d of opened?.authority ?? []) b.authority.add(d);
+    if (b.authority.size) await this.d.log.update(id, { authority: [...b.authority] }).catch(() => {});
+    this.d.audit({ actor: owner.kind === 'person' ? 'person' : owner.kind === 'session' ? 'agent' : 'app', area: 'browser', action: 'browser opened', projectId, ...(owner.kind === 'session' ? { sessionId: owner.id } : {}), detail: `${id} for ${owner.kind}${b.profile ? ` with profile ${b.profile.name}` : ''}`, outcome: 'opened' });
     this.changed(b);
     if (url) await goTo(this.tabOrThrow(b), url, c.browserNavTimeoutMs).catch(() => {});
     this.startSweeper();
@@ -146,47 +142,14 @@ export class BrowserSessions {
     return t;
   }
 
-  private async boot(b: LiveBrowser, refuse: (url: URL) => string | null): Promise<void> {
-    const c = this.d.config;
-    const own = Object.values(os.networkInterfaces()).flatMap((list) => (list ?? []).map((i) => i.address));
-    const guard = new NetGuard({ privateHosts: [...this.d.privateHosts(b.projectId)], dnsTimeoutMs: c.egressDnsTimeoutMs, refusedPorts: [c.port, c.runnerAdminPort, c.devPort, c.codeSandboxProxyPort], ownAddresses: own, loopbackNeedsPort: true });
-    const erzaHosts = new Set([...c.remoteHosts, ...c.publicHosts].map((h) => h.toLowerCase().replace(/:\d+$/, '')));
-    const canary = { host: `${randomUUID()}.erza-canary.invalid`, token: randomUUID() };
-    b.proxy = await startForwardProxy({
-      guard, canary,
-      refuse: (url) => (erzaHosts.has(url.hostname.toLowerCase()) ? `${url.hostname} is ERZA's own address, which the browser never opens.` : refuse(url)),
-      onRefused: (host, why, listable) => {
-        b.notes.push(`The browser was not let through to ${host}: ${why}`);
-        b.refused.set(host.toLowerCase(), { why, listable });
-        void this.d.log.append(b.id, { actor: 'app', kind: 'connect', class: 'refused', host, outcome: 'refused by the proxy' });
-        this.d.audit({ actor: 'app', area: 'browser', action: 'browser connection refused', projectId: b.projectId, detail: `${b.id} · ${host}`, outcome: 'refused' });
-      },
-    });
-    const known = new Set(this.list().map((x) => x.pid).filter((p): p is number => p !== null));
-    const context = await launch(c, b.dir, b.proxy);
-    b.context = context;
-    b.pid = await newBrowserPid(known, c.browserLaunchTimeoutMs).catch(() => null);
-    const bypass = await overridden(context, canary, c.browserNavTimeoutMs);
-    if (bypass) throw new Error(bypass);
-    const on = { changed: () => this.changed(b), maxTabs: c.browserMaxTabs, navTimeoutMs: c.browserNavTimeoutMs };
-    // Every hop of a redirect is its own request here, so a sign-in round trip through a signed-in site is seen.
-    context.on('request', (req) => { if (req.isNavigationRequest() && [...b.authority].some((d) => under(hostOf(req.url()), d))) b.viaAuthority = true; });
-    // An extension that shows up later (a policy can force one in) would see every page outside ERZA's checks: the session ends.
-    const extensionSeen = (url: string) => {
-      if (!isExtension(url) || b.status === 'closed') return;
-      this.d.audit({ actor: 'app', area: 'browser', action: 'browser closed', projectId: b.projectId, detail: `${b.id}: an extension started in the browser`, outcome: 'closed' });
-      void this.close(b.id, 'crashed');
+  private bootHost(): BootHost {
+    return {
+      d: this.d,
+      pids: () => this.list().map((x) => x.pid).filter((p): p is number => p !== null),
+      close: (id, reason) => this.close(id, reason),
+      changed: (b) => this.changed(b),
+      screen: (b, route) => this.screenNavigation(b, route),
     };
-    context.on('serviceworker', (w) => extensionSeen(w.url()));
-    context.on('backgroundpage', (p) => extensionSeen(p.url()));
-    const watchPage = (p: Page) => { extensionSeen(p.url()); p.on('framenavigated', (f) => extensionSeen(f.url())); };
-    context.on('page', (p) => { watchPage(p); adopt(b, p, on); });
-    for (const p of context.pages()) { watchPage(p); adopt(b, p, on); }
-    if (!b.tabs.size) adopt(b, await context.newPage(), on);
-    context.on('close', () => { if (b.status !== 'closed') void this.close(b.id, 'crashed'); });
-    await context.route('**/*', (route) => this.screenNavigation(b, route));
-    b.status = 'open';
-    await this.d.log.update(b.id, { status: 'open', pid: b.pid });
   }
 
   // N1: while the agent drives, a page that sends a form by itself (no act it made, no approval) is held and asked about.
@@ -199,7 +162,7 @@ export class BrowserSessions {
     const host = hostOf(req.url());
     const write = req.method() !== 'GET';
     const formSend = write && req.isNavigationRequest() && !!page && frame === page.mainFrame() && b.control.controller === 'agent' && (!tab || tab.armedUntil < Date.now());
-    const into = write && b.control.controller !== 'person' ? crossSiteWrite(host, frame ? hostOf(frame.url()) : '', [...b.authority], [...b.allowed]) : null;
+    const into = write && b.control.controller !== 'person' ? crossSiteWrite(host, frame ? hostOf(frame.url()) : '', [...b.authority], allowedNow(b)) : null;
     if (!formSend && !into) { await route.continue().catch(() => {}); return; }
     const summary = into
       ? `A page of ${hostOf(frame?.url() ?? '') || 'another site'} in the ERZA browser is sending data to ${host}, where you are signed in.`
@@ -244,15 +207,29 @@ export class BrowserSessions {
     for (const w of b.watchers) w({ type: 'closed', reason });
     b.watchers.clear();
     await b.cast?.stop().catch(() => {});
+    if (b.profile) await this.keepProfile(b, reason);
     const ended = await Promise.race([(b.context?.close() ?? Promise.resolve()).then(() => true, () => false), new Promise<boolean>((r) => setTimeout(() => r(false), this.d.config.browserLaunchTimeoutMs).unref())]);
     if (!ended && b.pid !== null) killTree(b.pid);
     await b.proxy?.close().catch(() => {});
+    if (b.profile) this.d.profiles?.release(b.profile.id, b.id);
     const cleaned = this.removeFolder(b.dir);
     this.live.delete(id);
     if (!cleaned) await this.d.log.append(id, { actor: 'app', kind: 'cleanup', class: 'read', host: null, outcome: 'cleanup pending: the folder was busy and is deleted on the next sweep' }).catch(() => {});
     await this.d.log.closed(id, reason).catch(() => {});
     this.d.audit({ actor: reason === 'person' ? 'person' : reason === 'agent' ? 'agent' : 'app', area: 'browser', action: 'browser closed', projectId: b.projectId, detail: `${id}: ${reason}${cleaned ? '' : ' · cleanup pending'}`, outcome: 'closed' });
     this.d.changed(b.projectId, id);
+  }
+
+  // What the browser holds when it closes is sealed back into its profile; a browser that never started or crashed changes nothing.
+  private async keepProfile(b: LiveBrowser, reason: BrowserCloseReason): Promise<void> {
+    if (!b.profile || !b.context || reason === 'launch-failed' || reason === 'crashed') return;
+    try {
+      const state = await b.context.storageState();
+      const signedIn = [...new Set([...(await authCookies(b, this.d.config.browserTrackerCookies)).keys(), ...(await authStorage(b)).keys()])];
+      await this.d.profiles?.keep(b.profile.id, b.id, state, signedIn);
+    } catch (e) {
+      this.d.audit({ actor: 'app', area: 'browser', action: 'browser profile not saved', projectId: b.projectId, detail: `${b.profile.id}: ${(e as Error).message.slice(0, 200)}`, outcome: 'refused' });
+    }
   }
 
   // A folder still held open (EBUSY on Windows) is kept for the next sweep; it never stops a close.
@@ -280,6 +257,7 @@ export class BrowserSessions {
       else if (!b.watchers.size && now - b.lastActive >= c.browserIdleMs) await this.close(b.id, 'idle');
     }
     await this.d.log.sweep(c.browserLogRetentionDays).catch(() => {});
+    await this.d.profiles?.sweep().catch(() => {});
   }
 
   private startSweeper(): void {
@@ -299,7 +277,8 @@ export class BrowserSessions {
     // One folder at a time: a folder a scanner holds (EPERM) is retried by the sweep, and the rest still go.
     const dirs = fs.existsSync(c.browserLiveDir) ? fs.readdirSync(c.browserLiveDir).map((n) => path.join(c.browserLiveDir, n)) : [];
     for (const dir of dirs) this.removeFolder(dir);
-    if (this.leftovers.size) this.startSweeper();
+    await this.d.profiles?.sweep().catch(() => {});
+    this.startSweeper();
     return rows.length;
   }
 

@@ -13,7 +13,7 @@ import { codexProfile, mxcFilesystem, mxcNetwork, otherProjectPaths, sandboxDeny
 import { nugetHoldsSecrets } from './nuget.ts';
 import { registeredPythons, STORE_APPS, toolchainReadPaths } from './toolchains.ts';
 
-type Settings = Pick<Config, 'homeSecretPaths' | 'agentSandbox' | 'agentSandboxScope' | 'agentSandboxUnattendedOptOut' | 'agentSandboxUnattendedRequiredFrom' | 'agentSandboxPwshDir' | 'agentSandboxReadPaths' | 'agentSandboxWritePaths' | 'agentSandboxDenyPaths' | 'agentSandboxDenyTools' | 'agentSandboxPrivateNetwork' | 'agentSandboxProbeMs' | 'agentSandboxClaudeDir' | 'agentSandboxDockerPaths' | 'agentSandboxToolchains' | 'agentSandboxRegistryMs' | 'agentSandboxRegistryKeepMs' | 'agentSandboxNugetDir' | 'codexWorkspaceNetwork' | 'executorReadOnlyModes' | 'fileLimitChars' | 'port' | 'runnerAdminPort' | 'browserLiveDir'>;
+type Settings = Pick<Config, 'homeSecretPaths' | 'agentSandbox' | 'agentSandboxScope' | 'agentSandboxUnattendedOptOut' | 'agentSandboxUnattendedRequiredFrom' | 'agentSandboxPwshDir' | 'agentSandboxReadPaths' | 'agentSandboxWritePaths' | 'agentSandboxDenyPaths' | 'agentSandboxDenyTools' | 'agentSandboxPrivateNetwork' | 'agentSandboxProbeMs' | 'agentSandboxClaudeDir' | 'agentSandboxDockerPaths' | 'agentSandboxToolchains' | 'agentSandboxRegistryMs' | 'agentSandboxRegistryKeepMs' | 'agentSandboxNugetDir' | 'codexWorkspaceNetwork' | 'executorReadOnlyModes' | 'fileLimitChars' | 'port' | 'runnerAdminPort' | 'browserLiveDir' | 'browserProfilesDir'>;
 export interface ProjectReach { id: string; path: string; isolation?: ProjectIsolation }
 export interface SandboxDeps { dataDir: string; appRoot: string; load: () => Promise<MxcModule | null>; codex: () => Promise<RuntimeSandbox>; platform?: NodeJS.Platform; now?: () => number; exists?: (file: string) => boolean; projects?: () => ProjectReach[]; pythons?: () => Promise<string[]> }
 
@@ -48,7 +48,7 @@ export class AgentSandbox {
   }
 
   // others: the other registered projects, denied again in case one sits inside a folder this project opened.
-  private requestParts(input: { root: string; files: string[]; mcpServers: McpLaunch[]; isolation?: ProjectIsolation; others?: string[]; toolchains?: string[] }) {
+  private requestParts(input: { root: string; files: string[]; mcpServers: McpLaunch[]; isolation?: ProjectIsolation; others?: string[]; toolchains?: string[]; proxyOnly?: boolean }) {
     const iso = input.isolation;
     const write = [...this.cfg.agentSandboxWritePaths, ...(iso?.writePaths ?? [])];
     const files = mxcFilesystem({
@@ -61,10 +61,16 @@ export class AgentSandbox {
     if (iso?.docker) filesystem.readwritePaths = [...filesystem.readwritePaths, ...this.cfg.agentSandboxDockerPaths];
     return {
       filesystem,
-      network: mxcNetwork(this.cfg.agentSandboxPrivateNetwork, this.opened(iso), [this.cfg.port, this.cfg.runnerAdminPort]),
+      network: mxcNetwork(this.cfg.agentSandboxPrivateNetwork, this.opened(iso), [this.cfg.port, this.cfg.runnerAdminPort], input.proxyOnly),
       ui: { disable: false, clipboard: 'none', allowInputInjection: false },
       containment: { type: 'processcontainer', config: { filesystem: { enumeratePaths } } },
     };
+  }
+
+  // Reachable from the container without the proxy: this computer (ERZA's own port too, for its MCP bridge) and the private addresses opened.
+  private direct(iso: ProjectIsolation | undefined): string[] {
+    if (this.cfg.agentSandboxPrivateNetwork) return ['this computer, ERZA included', 'the local network'];
+    return ['this computer, ERZA included', ...this.opened(iso).map((e) => (e.port ? `${e.cidr}:${e.port}` : e.cidr))];
   }
 
   private opened(iso: ProjectIsolation | undefined): NetworkEntry[] {
@@ -84,7 +90,7 @@ export class AgentSandbox {
   // A container refuses to start over a denied path that is missing (0x80070003), and a missing sign-in has nothing to read.
   private denyPaths(runtimeOwn: string[] = [], container = false): string[] {
     const exists = this.deps.exists ?? fs.existsSync;
-    const deny = sandboxDenyPaths({ dataDir: this.deps.dataDir, appRoot: this.deps.appRoot, secrets: this.cfg.homeSecretPaths.filter((p) => exists(p)), extra: [...this.cfg.agentSandboxDenyPaths, this.cfg.browserLiveDir], runtimeOwn });
+    const deny = sandboxDenyPaths({ dataDir: this.deps.dataDir, appRoot: this.deps.appRoot, secrets: this.cfg.homeSecretPaths.filter((p) => exists(p)), extra: [...this.cfg.agentSandboxDenyPaths, this.cfg.browserLiveDir, this.cfg.browserProfilesDir], runtimeOwn });
     return container ? deny.filter((p) => p === this.deps.dataDir || exists(p)) : deny;
   }
 
@@ -137,7 +143,7 @@ export class AgentSandbox {
     return { isolate: true, hooks: blockedHooks(this.cfg.agentSandboxClaudeDir, input.root, this.cfg.fileLimitChars, this.deps.exists ?? fs.existsSync) };
   }
 
-  prepare: SandboxPrep = async (runtime, { root, projectId, mode, mcpServers, risky = false, unattended = false, strict = false, withoutIsolation = false }) => {
+  prepare: SandboxPrep = async (runtime, { root, projectId, mode, mcpServers, risky = false, unattended = false, strict = false, withoutIsolation = false, egress }) => {
     if (runtime !== 'claude' && runtime !== 'codex') return null;
     const name = NAMES[runtime];
     if (!this.covers(mode, risky, unattended)) return { stamp: { mode: this.cfg.agentSandbox, active: false, backend: null, quiet: true, note: 'Not sandboxed: the agent sandbox covers risky and unattended sessions only (ACC_AGENT_SANDBOX_SCOPE).' } };
@@ -158,7 +164,7 @@ export class AgentSandbox {
     }
     if (!verdict.use) return { stamp: verdict.stamp };
     const isolation = this.isolationOf(projectId);
-    if (runtime === 'codex') return { stamp: verdict.stamp, codex: { config: codexProfile({ mode: mode.needsSandbox ? 'workspace-write' : mode.value, deny: [...this.denyPaths(), ...this.otherProjects(root, projectId)], network: isolation?.codexNetwork ?? this.cfg.codexWorkspaceNetwork, write: [...(isolation?.writePaths ?? []), ...(isolation?.docker ? this.cfg.agentSandboxDockerPaths : [])] }) } };
+    if (runtime === 'codex') return { stamp: verdict.stamp, codex: { config: codexProfile({ mode: mode.needsSandbox ? 'workspace-write' : mode.value, deny: [...this.denyPaths(), ...this.otherProjects(root, projectId)], network: isolation?.codexNetwork ?? this.cfg.codexWorkspaceNetwork, write: [...(isolation?.writePaths ?? []), ...(isolation?.docker ? this.cfg.agentSandboxDockerPaths : [])], ...(egress ? { domains: egress } : {}) }) } };
     const mxc = await this.deps.load();
     if (!mxc) return { stamp: { ...verdict.stamp, active: false, backend: null, note: 'Not sandboxed: the container package went missing.' } };
     const exists = this.deps.exists ?? fs.existsSync;
@@ -166,10 +172,10 @@ export class AgentSandbox {
     const noBash = this.cfg.agentSandboxDenyTools.includes('Bash');
     const instructions = `This session runs inside an OS sandbox: you can write only in this project and cannot read ERZA's data folder. ${noBash ? 'The Bash tool is unavailable; use the PowerShell tool for commands' + (pwsh ? ' (PowerShell 7).' : ' (Windows PowerShell 5.1 syntax).') : ''}`.trim();
     const pythons = await this.pythons();
-    return { stamp: verdict.stamp, claude: { instructions, disallowedTools: this.cfg.agentSandboxDenyTools, spawn: (options, hooks) => this.start(mxc, options, { root, mcpServers, files: hooks.files, pwsh, isolation, others: this.otherProjects(root, projectId), pythons }, hooks) } } satisfies TurnSandbox;
+    return { stamp: verdict.stamp, claude: { instructions, disallowedTools: this.cfg.agentSandboxDenyTools, spawn: (options, hooks) => this.start(mxc, options, { root, mcpServers, files: hooks.files, pwsh, isolation, others: this.otherProjects(root, projectId), pythons, proxyOnly: !!egress }, hooks) }, ...(egress ? { direct: this.direct(isolation) } : {}) } satisfies TurnSandbox;
   };
 
-  private start(mxc: MxcModule, options: SpawnOptions, input: { root: string; mcpServers: McpLaunch[]; files: string[]; pwsh: string | null; isolation?: ProjectIsolation; others: string[]; pythons: string[] }, hooks: { onStderr: (text: string) => void; onPid: (pid: number) => void }): SpawnedProcess {
+  private start(mxc: MxcModule, options: SpawnOptions, input: { root: string; mcpServers: McpLaunch[]; files: string[]; pwsh: string | null; isolation?: ProjectIsolation; others: string[]; pythons: string[]; proxyOnly: boolean }, hooks: { onStderr: (text: string) => void; onPid: (pid: number) => void }): SpawnedProcess {
     const environment = Object.fromEntries(Object.entries(options.env).filter((e): e is [string, string] => e[1] !== undefined));
     const search = Object.keys(environment).find((k) => k.toLowerCase() === 'path');
     if (search) environment[search] = [...(input.pwsh ? [input.pwsh] : []), ...environment[search].split(path.delimiter).filter((p) => !STORE_APPS.test(p))].join(path.delimiter);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { AgentProfilesResponse } from '../../../../contracts/agents.ts';
-import type { BackgroundModelChoice, BackgroundResponse, BackgroundSetting, ConsentDecision } from '../../../../contracts/background.ts';
+import type { BackgroundModelChoice, BackgroundProjectSpend, BackgroundResponse, BackgroundSetting, ConsentDecision } from '../../../../contracts/background.ts';
 import type { ProjectsResponse } from '../../../../contracts/projects.ts';
 import { api } from '../../shared/api.ts';
 import { useLiveRefresh } from '../../shared/live.ts';
@@ -16,12 +16,13 @@ const EVENTS = ['background-spend-changed', 'workflow-run-finished', 'inbox-chan
 
 export function BackgroundSection() {
   const overview = useResource<BackgroundResponse>('/api/background');
+  const spend = useResource<BackgroundProjectSpend>('/api/background/spend');
   const profiles = useResource<AgentProfilesResponse>('/api/agents/profiles');
   const projects = useResource<ProjectsResponse>('/api/projects');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { reload } = overview;
-  useLiveRefresh(EVENTS, () => { void reload(); });
+  useLiveRefresh(EVENTS, () => { void reload(); void spend.reload(); });
 
   const change = async (key: string, call: () => Promise<unknown>, done: string) => {
     setBusy(key); setError(null);
@@ -47,7 +48,7 @@ export function BackgroundSection() {
           </>
         )}
       </Bay>
-      {d && <BackgroundProjects data={d} projects={list} profiles={all} answer={(id, dec, m) => void answer(id, dec, m)} busy={busy} />}
+      {d && <BackgroundProjects data={d} projects={list} profiles={all} spend={spend.data ?? undefined} answer={(id, dec, m) => void answer(id, dec, m)} busy={busy} />}
       {d && <BackgroundRuns runs={d.runs} name={nameOf} />}
       {projects.error && !projects.data && <Notice tone="warn" title="Projects could not be read" onRetry={() => void projects.reload()} />}
     </>

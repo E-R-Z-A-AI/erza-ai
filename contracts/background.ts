@@ -24,3 +24,4 @@ export interface ProjectConsent { projectId: string; decidedAt: string; decision
 export interface BackgroundSpend { month: string; spentUsd: number; capUsd: number | null; paused: boolean }
 export interface BackgroundRunView { runId: string; projectId: string | null; trigger: string | null; status: string; spentUsd: number; priced: boolean; failure: string | null; startedAt: string; finishedAt: string | null }
 export interface BackgroundResponse { setting: BackgroundSetting; spend: BackgroundSpend; reserveUsd: number; consents: ProjectConsent[]; runs: BackgroundRunView[] }
+export interface BackgroundProjectSpend { month: string; capUsd: number | null; projects: { projectId: string; spentUsd: number }[] }

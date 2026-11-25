@@ -9,6 +9,9 @@ import type { Config } from '../../shared/config.ts';
 import { HttpError } from '../../shared/http.ts';
 import type { Transcriber } from '../models/index.ts';
 import { cleanTranscript } from './cleanup.ts';
+import { byPersonHere } from '../../shared/security.ts';
+import { transcriptionState } from './availability.ts';
+import type { SpeechSetup } from './speech/setup.ts';
 import { voiceStatus } from './status.ts';
 import { piperSpeaker, type Speaker } from './tts.ts';
 
@@ -20,10 +23,10 @@ export function echoesPrompt(text: string, prompt: string): boolean {
   return said.split(' ').length >= 2 && norm(prompt).includes(said);
 }
 
-export interface VoiceRouteDeps { config: Config; transcriber: () => Transcriber | null; audit: Audit; speaker?: Speaker }
+export interface VoiceRouteDeps { config: Config; transcriber: () => Transcriber | null; audit: Audit; speaker?: Speaker; transcriptionUrl?: () => string | null; speech?: SpeechSetup }
 
 // The recording lives only as long as the call; the audit keeps its size and length, never what was said.
-export function voiceRoutes({ config, transcriber, audit, speaker = piperSpeaker(config) }: VoiceRouteDeps): Hono {
+export function voiceRoutes({ config, transcriber, audit, speaker = piperSpeaker(config), transcriptionUrl = () => null, speech }: VoiceRouteDeps): Hono {
   const app = new Hono();
   const limit = bodyLimit({ maxSize: config.voiceMaxBytes, onError: (c) => c.json({ error: `A recording may be at most ${config.voiceMaxBytes} bytes.` }, 413) });
 
@@ -60,7 +63,19 @@ export function voiceRoutes({ config, transcriber, audit, speaker = piperSpeaker
     speaks: { ar: speaker.has('ar'), en: speaker.has('en') },
   } satisfies VoiceSettings));
 
-  app.get('/api/voice/status', (c) => c.json(voiceStatus(config) satisfies VoiceStatus));
+  app.get('/api/voice/status', async (c) => {
+    const state = speech?.status();
+    const preparing = state?.phase === 'downloading' || state?.phase === 'starting';
+    const transcription = preparing ? 'preparing' : await transcriptionState(config, transcriber(), transcriptionUrl());
+    return c.json(voiceStatus(config, transcription, state) satisfies VoiceStatus);
+  });
+
+  app.post('/api/voice/speech/setup', async (c) => {
+    if (!speech) throw new HttpError('Speech-to-text setup is not available here.', 404);
+    if (!byPersonHere(c, config)) throw new HttpError('Speech-to-text is set up only on this computer, from the ERZA page.', 403);
+    void speech.begin();
+    return c.json(speech.status());
+  });
 
   app.post('/api/voice/speak', async (c) => {
     const body = await c.req.json().catch(() => null) as { text?: unknown; lang?: unknown } | null;

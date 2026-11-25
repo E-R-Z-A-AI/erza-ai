@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 
@@ -5,6 +6,7 @@ const port = Number(process.env.ACC_E2E_PORT ?? 4527);
 // One data folder per run; workers inherit the variable, so they agree on it.
 process.env.ACC_E2E_RUN ??= String(Date.now());
 const scratch = path.join(import.meta.dirname, '.acc-test');
+fs.mkdirSync(scratch, { recursive: true });
 export const dataDir = path.join(scratch, `e2e-data-${process.env.ACC_E2E_RUN}`);
 // Written by the global setup: two skills and one MCP server, so the library screens show the same on every machine.
 export const PAIRED = path.join(scratch, `e2e-paired-${process.env.ACC_E2E_RUN}.json`);
@@ -41,6 +43,8 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       ACC_PORT: String(port),
+      // The developer's own .env never reaches the e2e server, so a run gives the same result in any checkout.
+      ACC_ENV_FILE: path.join(dataDir, 'absent', '.env'),
       ACC_PROJECT_BUDGET_USD_PER_MONTH: '20',
       ACC_NO_OPEN: '1',
       ACC_UI_LANGUAGE: 'en',

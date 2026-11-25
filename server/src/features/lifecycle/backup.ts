@@ -19,7 +19,7 @@ const inside = (root: string, p: string) => { const r = path.relative(root, p); 
 // and the embedded database's live files, which a copy could catch mid-write; its dump is kept instead.
 // Rebuildable indexes and the restore points, which can be large, only with full.
 function leftOut(config: Config, full: boolean): string[] {
-  const always = ['token', 'browser-sessions.json', 'desktop/profile', STRUCTURED_DIR, `${STRUCTURED_DIR}.lock`, STRUCTURED_DUMP, inside(config.dataDir, config.isolationDir), inside(config.dataDir, config.isolationLegacyDir), inside(config.dataDir, config.voiceTempDir), inside(config.dataDir, config.browserLiveDir)];
+  const always = ['token', 'browser-sessions.json', 'desktop/profile', STRUCTURED_DIR, `${STRUCTURED_DIR}.lock`, STRUCTURED_DUMP, inside(config.dataDir, config.isolationDir), inside(config.dataDir, config.isolationLegacyDir), inside(config.dataDir, config.voiceTempDir), inside(config.dataDir, config.browserLiveDir), inside(config.dataDir, config.browserProfilesDir)];
   const rebuildable = full ? [] : ['knowledge', inside(config.dataDir, config.skillVectorsFile), inside(config.dataDir, config.restoreDir)];
   return [...always, ...rebuildable].filter((p): p is string => !!p);
 }

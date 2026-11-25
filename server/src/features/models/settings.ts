@@ -6,6 +6,7 @@ import { hostOf } from '../../shared/place.ts';
 import type { Store } from '../../shared/store.ts';
 import { openAiBase, type ApiProviders, type ProviderFields } from '../api-providers/index.ts';
 import { ADAPTERS } from './adapters/index.ts';
+import { runtimeOf } from './adapters/subscription.ts';
 
 const FILE = 'models.json';
 const BEFORE_PROVIDERS = 'models.before-providers.json';
@@ -136,7 +137,7 @@ export class ModelSettingsStore {
 
   private url(v: unknown): string {
     const url = this.text(v, 'url');
-    if (url === '') return url;
+    if (url === '' || runtimeOf(url)) return url;
     let parsed: URL;
     try { parsed = new URL(url); } catch { throw new HttpError('url must be a full address such as http://localhost:port.'); }
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new HttpError('url must start with http:// or https://.');
@@ -194,7 +195,7 @@ export class ModelSettingsStore {
       const own = this.saved.settings[category];
       if (!own?.url || own.providerId) continue;
       const s = this.effective(category);
-      if (!s.adapter || !hostOf(s.url)) continue;
+      if (!s.adapter || s.adapter === 'subscription' || !hostOf(s.url)) continue;
       const key = [s.adapter, trimmed(s.url), s.keyEnv].join('|');
       const group = groups.get(key) ?? { categories: [], fields: {
         label: `${hostOf(s.url)} (${s.adapter})`, protocol: s.adapter, baseUrl: trimmed(s.url),

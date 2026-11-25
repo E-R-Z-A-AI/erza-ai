@@ -14,5 +14,5 @@ export function itemLabelOf(value: unknown, chars: number): string | null {
 export function runItemOf(row: MapItemRow, costUsd: number | null): RunItem | null {
   if (row.state === 'new') return null;
   const status = row.state === 'started' ? 'running' : row.state;
-  return { index: row.idx, label: row.label, status, runId: row.child, costUsd, error: row.error === null ? null : redactSecrets(row.error).text, cardId: row.facts?.cardId ?? null };
+  return { index: row.idx, label: row.label, status, runId: row.child, costUsd, error: row.error === null ? null : redactSecrets(row.error).text, cardId: row.facts?.cardId ?? null, attempts: row.attempts };
 }

@@ -43,3 +43,27 @@ test('Model services offers one main button, the rest stay secondary', async ({ 
   await expect(page.getByRole('button', { name: 'Set it up' }).first()).toBeVisible();
   expect(await page.locator('main button.bg-accent:visible').count()).toBeLessThanOrEqual(1);
 });
+
+test('a signed-in Claude subscription can be chosen for the quick assistant, with no address or key to fill in', async ({ page }) => {
+  await page.route('**/api/models', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const body = await (await route.fetch()).json();
+    for (const c of body.categories) if (c.category === 'chat') c.subscriptions = [{ runtime: 'claude', label: 'Claude subscription' }];
+    await route.fulfill({ json: body });
+  });
+  let sent: unknown = null;
+  await page.route('**/api/models/chat', async (route) => {
+    sent = route.request().postDataJSON();
+    const body = await (await page.request.get('/api/models')).json();
+    await route.fulfill({ json: body });
+  });
+  await page.goto('/#/models//services');
+  const chat = page.getByRole('region', { name: 'Chat', exact: true });
+  await chat.getByRole('button', { name: 'Set it up' }).click();
+  await chat.getByLabel('Adapter').selectOption({ label: 'Claude subscription' });
+  await expect(chat.getByLabel('Base URL')).toHaveCount(0);
+  await expect(chat.getByLabel('Key environment variable')).toHaveCount(0);
+  await expect(chat.getByText(/never a key, and it gets no tools\. Each reply starts the program/)).toBeVisible();
+  await chat.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => sent).toMatchObject({ adapter: 'subscription', url: 'cli://claude' });
+});

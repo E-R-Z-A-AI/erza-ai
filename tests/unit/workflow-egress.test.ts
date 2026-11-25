@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Policy } from '../../server/src/features/access/index.ts';
 import { policyGate } from '../../server/src/features/workflows/engine/policy-gate.ts';
 import { modelStep } from '../../server/src/features/workflows/engine/model-step.ts';
+import { egressRefusal } from '../../server/src/features/workflows/engine/http-step.ts';
 
 const OPEN = { egressHosts: { allow: null, deny: [] }, monthlyUsdCap: null, allowedModels: null, deniedTiers: [], approvalRequired: [], dataGuard: { on: false, mode: 'warn' }, locked: [] } as unknown as Policy;
 const scope = { kind: 'personal', id: 'me' } as never;
@@ -17,6 +18,14 @@ describe('the notification address is checked against the egress policy', () => 
     expect(await gateWith(allow(['example.com'], ['hooks.example.com']), 'https://hooks.example.com/x')(notify)).toMatch(/denies hooks.example.com/);
     expect(await gateWith(OPEN, 'http://169.254.169.254/latest')(notify)).toMatch(/metadata/);
     expect(await policyGate({ policies: { effective: async () => allow([]) }, runs: { monthSpend: async () => 0 }, modelOf: () => null })(notify)).toBeNull();
+  });
+
+  it('reads *.x.com, case, trailing dots and IPv6 forms the same way the agent proxy does', () => {
+    const deny = (d: string[]) => ({ ...OPEN, egressHosts: { allow: null, deny: d } }) as Policy;
+    expect(egressRefusal('https://hooks.example.com/x', deny(['*.example.com']))).toMatch(/denies hooks.example.com/);
+    expect(egressRefusal('https://example.com/x', deny(['*.example.com']))).toBeNull();
+    expect(egressRefusal('https://HOOKS.Example.COM./x', deny(['example.com']))).toMatch(/denies/);
+    expect(egressRefusal('http://[::ffff:203.0.113.7]/', deny(['203.0.113.7']))).toMatch(/denies/);
   });
 });
 

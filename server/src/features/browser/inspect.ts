@@ -46,6 +46,15 @@ const hostOf = (url: string) => { try { return new URL(url).hostname.toLowerCase
 // Per frame, not per form: a page can send what was typed in one form from a button anywhere in the frame.
 const fillKey = (frameUrl: string) => hostOf(frameUrl);
 
+// A key press with nothing focused: it lands on the page itself.
+export const NO_ELEMENT: ElementFacts & { fillKey: string } = { tag: 'body', type: '', autocomplete: '', role: '', label: '', editable: false, search: false, link: false, href: '', submits: false, form: { card: false, fills: { personal: false, text: false } }, frameHost: '', fillKey: '' };
+
+// Page text in a question to the person: short, on one line, without anything that could pass for ERZA's own words.
+export function labelText(text: string, max: number): string {
+  const clean = text.replace(/[\p{Cc}\p{Cf}[\]<>"]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+}
+
 // Facts for one element, or null when they cannot be read: the caller classes that as sensitive.
 export async function elementFacts(target: Locator, fills: Fills): Promise<(ElementFacts & { fillKey: string }) | null> {
   try {
@@ -67,10 +76,11 @@ async function passwordValues(page: Page): Promise<string[]> {
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // The page's accessibility tree with a ref for each element; values of password fields never appear, even if the browser shows them.
-export async function snapshot(page: Page, chars: number): Promise<{ text: string; truncated: boolean }> {
+// hidden: more values never shown, such as a saved sign-in ERZA typed into the page.
+export async function snapshot(page: Page, chars: number, hidden: readonly string[] = []): Promise<{ text: string; truncated: boolean }> {
   const tree = await page.ariaSnapshot({ mode: 'ai' });
   let text = tree;
-  for (const v of await passwordValues(page)) text = text.replace(new RegExp(escape(v), 'g'), '••••');
+  for (const v of [...await passwordValues(page), ...hidden]) text = text.replace(new RegExp(escape(v), 'g'), '••••');
   return { text: text.slice(0, chars), truncated: text.length > chars };
 }
 
@@ -78,10 +88,10 @@ const TEXT = (root: Element) => (root as HTMLElement).innerText ?? root.textCont
 const LINKS = (root: Element) => Array.from(root.querySelectorAll('a[href]')).map((a: Element) => `${((a as HTMLElement).innerText || a.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim()} -> ${(a as HTMLAnchorElement).href}`).join('\n');
 const TABLES = (root: Element) => Array.from(root.querySelectorAll('table')).map((t: Element) => Array.from(t.querySelectorAll('tr')).map((r: Element) => Array.from(r.querySelectorAll('th,td')).map((c: Element) => (c as HTMLElement).innerText.replace(/\s+/g, ' ').trim()).join(' | ')).join('\n')).join('\n\n');
 
-export async function extract(page: Page, what: 'text' | 'links' | 'tables', target: Locator | null, chars: number): Promise<{ text: string; truncated: boolean }> {
+export async function extract(page: Page, what: 'text' | 'links' | 'tables', target: Locator | null, chars: number, hidden: readonly string[] = []): Promise<{ text: string; truncated: boolean }> {
   const fn = what === 'links' ? LINKS : what === 'tables' ? TABLES : TEXT;
   let text = target ? await target.evaluate(fn) : await page.locator('body').evaluate(fn);
-  for (const v of await passwordValues(page)) text = text.replace(new RegExp(escape(v), 'g'), '••••');
+  for (const v of [...await passwordValues(page), ...hidden]) text = text.replace(new RegExp(escape(v), 'g'), '••••');
   return { text: text.slice(0, chars), truncated: text.length > chars };
 }
 

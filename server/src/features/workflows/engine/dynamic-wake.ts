@@ -18,7 +18,10 @@ async function chatAnswered(runs: RunStore, node: WorkflowNode, row: InterruptRo
 // Whether a map's children or a wait for an event has an end to act on; null while it goes on.
 export async function dynamicWake(runs: RunStore, node: WorkflowNode, waits: Waits, row: InterruptRow, parked: Parked): Promise<{ outcome: Outcome } | null> {
   if (waits.kind === 'children') {
-    for (const id of await mapPendingOf(runs, row.runId, parked.state as MapHeld)) {
+    const pending = await mapPendingOf(runs, row.runId, parked.state as MapHeld);
+    // None left to wait for: a retry that was refused gave its item back, so the map looks again.
+    if (!pending.length) return { outcome: { port: null } };
+    for (const id of pending) {
       const child = await runs.get(id);
       if (child && TERMINAL.includes(child.status)) return { outcome: { port: null } };
     }

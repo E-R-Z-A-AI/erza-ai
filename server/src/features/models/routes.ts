@@ -4,6 +4,7 @@ import type { Audit } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
 import { HttpError, readBody } from '../../shared/http.ts';
 import { adaptersFor } from './adapters/index.ts';
+import { SUBSCRIPTION_LABEL } from './adapters/cli.ts';
 import { protocolsFor } from './settings.ts';
 import { CATEGORIES } from './categories.ts';
 import { loadCatalog, type DiscoveredModel } from './catalog.ts';
@@ -28,9 +29,10 @@ export function modelRoutes({ config, models, audit = () => {}, discovered = () 
   const view = (category: ModelCategory): ModelCategoryView => {
     const { settings, cloud, host, consent, keyPresent, problem } = models.status(category);
     return {
-      category, adapters: adaptersFor(category), protocols: protocolsFor(category), settings, saved: models.settings.overridden(category),
+      category, adapters: adaptersFor(category).filter((a) => a !== 'subscription' || settings.adapter === a), protocols: protocolsFor(category), settings, saved: models.settings.overridden(category),
       cloud, host, sends: CATEGORIES[category].sends, consent, keyPresent,
       ready: problem === null, problem, health: models.meter.health(category), usage: models.meter.usageOf(category), avoid: avoid(category),
+      subscriptions: adaptersFor(category).includes('subscription') ? models.subscriptions().map((runtime) => ({ runtime, label: SUBSCRIPTION_LABEL[runtime] })) : [],
     };
   };
   const all = (): ModelsResponse => ({
@@ -53,6 +55,7 @@ export function modelRoutes({ config, models, audit = () => {}, discovered = () 
     const fields = models.settings.save(category, await readBody(c));
     const s = models.settings.effective(category);
     note('settings saved', category, `${fields.join(', ')}; ${s.adapter ?? 'no adapter'} at ${models.status(category).host ?? 'no url'}`, 'saved');
+    if (category === 'chat') void models.prewarm().catch(() => {});
     return c.json(all());
   });
 

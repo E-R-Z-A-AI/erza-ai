@@ -1,6 +1,7 @@
 import { readTruncated } from '../../../shared/read-capped.ts';
 import type { Policy } from '../../access/index.ts';
 import { hostOf, isMetadataHost } from '../../../shared/place.ts';
+import { ruleMatches } from '../../../shared/net-guard/index.ts';
 import type { FileBindings, HttpStepRequest, RuntimeBindings, StepRequest } from './port.ts';
 import { SecretUse, type SecretLookup } from './secret-use.ts';
 
@@ -40,15 +41,13 @@ async function uploadBody(files: NonNullable<HttpStepDeps['files']>, req: HttpSt
   return form;
 }
 
-const matches = (host: string, rule: string) => { const r = rule.toLowerCase(); return host === r || host.endsWith(`.${r}`); };
-
 export function egressRefusal(url: string, policy: Policy, never = 'a workflow never calls it'): string | null {
   const host = hostOf(url)?.replace(/\.+$/, '');
   if (!host) return 'The address is not a valid URL.';
   if (isMetadataHost(url)) return host === '0.0.0.0' ? `0.0.0.0 is the unspecified address, which means this computer; ${never}.` : `${host} is a cloud metadata or link-local address; ${never}.`;
-  if (policy.egressHosts.deny.some((r) => matches(host, r))) return `Policy denies ${host}.`;
+  if (policy.egressHosts.deny.some((r) => ruleMatches(host, r))) return `Policy denies ${host}.`;
   const allow = policy.egressHosts.allow;
-  if (allow && !allow.some((r) => matches(host, r))) return `Policy allows only ${allow.join(', ') || 'no host'}; ${host} is not among them.`;
+  if (allow && !allow.some((r) => ruleMatches(host, r))) return `Policy allows only ${allow.join(', ') || 'no host'}; ${host} is not among them.`;
   return null;
 }
 

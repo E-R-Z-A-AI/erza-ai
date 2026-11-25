@@ -45,7 +45,7 @@ export function flowBindings(limits: BundleLimits, pack: LoadedPack | null, embe
 
 export function dynamicBindings(limits: BundleLimits): DynamicBindings {
   return {
-    limits: { mapMax: 1, mapConcurrency: 1, mapConcurrencyMax: 1, routerContextChars: limits.routerContextChars, itemLabelChars: 1, chatReplyTimeoutMs: limits.chatReplyTimeoutMs, chatHistoryMax: limits.chatHistoryMax },
+    limits: { mapMax: 1, mapConcurrency: 1, mapConcurrencyMax: 1, routerContextChars: limits.routerContextChars, itemLabelChars: 1, mapRolling: false, chatReplyTimeoutMs: limits.chatReplyTimeoutMs, chatHistoryMax: limits.chatHistoryMax },
     items: undefined as never, startChild: unavailable('A child workflow'), child: unavailable('A child workflow'), cancelChild: unavailable('A child workflow'), recordedRoute: async () => null,
   };
 }

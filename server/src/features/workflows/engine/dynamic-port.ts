@@ -3,7 +3,7 @@ import type { MapItemStore } from './map-store.ts';
 import type { ChildRequest } from './flow-port.ts';
 import type { RunId, RunStatus } from './port.ts';
 
-export interface DynamicLimits { mapMax: number; mapConcurrency: number; mapConcurrencyMax: number; routerContextChars: number; itemLabelChars: number; chatReplyTimeoutMs: number; chatHistoryMax: number }
+export interface DynamicLimits { mapMax: number; mapConcurrency: number; mapConcurrencyMax: number; routerContextChars: number; itemLabelChars: number; mapRolling?: boolean; chatReplyTimeoutMs: number; chatHistoryMax: number }
 export interface ChildInfo { status: RunStatus; output: unknown; failure: string | null; costUsd?: number | null }
 export interface RecordedRoute { case: string; reason: string; costUsd: number | null }
 

@@ -779,10 +779,11 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_MODEL_CATALOG_FILE` | `server/src/features/models/catalog.json` | The model capability catalog shipped with ERZA: what each known model can do, with prices and sources. |
 | `ACC_MODEL_CATALOG_USER_FILE` | model-catalog.json in the data folder | Your own catalog entries, a JSON list in the data folder. An entry with the same provider and id replaces the shipped one. |
 | `ACC_MODEL_CHAT_CONTEXT_TOKENS` | 8_192, 0 | For an Ollama chat model: the context window asked for (`num_ctx`). Ollama's own default of 4096 cuts long Arabic requests and drops the instructions. 0: Ollama's default. |
-| `ACC_MODEL_CHAT_KEEP_ALIVE` | (empty) | For an Ollama chat model: `keep_alive` (for example `30m`, or `-1` to keep it loaded). |
+| `ACC_MODEL_CHAT_KEEP_ALIVE` | `30m` | For an Ollama chat model: `keep_alive` (for example `30m`, or `-1` to keep it loaded). Empty: Ollama's own 5 minutes. |
 | `ACC_MODEL_CHAT_MAX_TOKENS` | `1024` | Chat model reply length. |
-| `ACC_MODEL_CHAT_PREWARM` | off (1 turns it on) | `1` loads the chat model when ERZA starts, so the first question is not slow. |
+| `ACC_MODEL_CHAT_PREWARM` | on (0 turns it off) | Loads an Ollama chat model when ERZA starts and whenever you change it, and starts `ollama serve` first if Ollama on this computer is installed but not running, so the first question is not slow. `0` turns it off. |
 | `ACC_MODEL_CHAT_TEMPERATURE` | `0` | Chat model temperature. |
+| `ACC_MODEL_CHAT_WARM_FRESH_MS` | 60_000, 0 | Before a quick-assistant request, an Ollama chat model loaded longer ago than this is loaded again, so a model Ollama let go is back before the request is sent. 0: every request. |
 | `ACC_MODEL_FAMILIES_FILE` | `server/src/features/models/families.json` | The table Quick setup reads: model families, what each is good for, languages, size and the memory it needs. |
 | `ACC_MODEL_FIELD_CHARS` | `500` | Longest value of a model setting. |
 | `ACC_MODEL_MAX_CONCURRENT` | `2` | Calls at once per service. |
@@ -804,15 +805,29 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_PROVIDER_PRESETS_FILE` | `server/src/features/api-providers/presets.json` | The provider presets offered under Add provider. |
 | `ACC_PROVIDER_PROBE_TIMEOUT_MS` | `10000` | Time limit of a provider test. |
 | `ACC_VOICE_ACCEPTS` | audio/webm, audio/ogg, audio/wav, audio/mp4 | Recording formats accepted from the browser. |
+| `ACC_VOICE_AUTO_SETUP` | on (0 turns it off) | Let ERZA set up speech-to-text on this computer when none is set up: it asks once, downloads the whisper.cpp program and a model into the data folder, then starts them in the background at each start. Off never downloads. |
 | `ACC_VOICE_BARGE_IN` | off (1 turns it on) | In hands-free conversation, speaking over ERZA stops it talking. Off by default: without headphones the microphone hears ERZA itself. |
 | `ACC_VOICE_IDLE_ROUNDS` | `2` | Hands-free conversation ends after this many silent rounds in a row. |
 | `ACC_VOICE_LANGUAGE` | `auto` | The language your voice is transcribed in, as an ISO code such as ar or en. auto lets the service guess, which often goes wrong on a few seconds of speech. |
 | `ACC_VOICE_MAX_BYTES` | `25000000` | Largest voice recording. |
 | `ACC_VOICE_NO_SPEECH_MS` | `8000` | A recording is dropped when nobody speaks for this long. |
 | `ACC_VOICE_PARTIAL_MS` | `0` | Show the words so far while you speak, re-transcribing the recording every this many milliseconds. 0 is off: the one local whisper is shared, so each partial delays the final text. |
+| `ACC_VOICE_PROBE_MS` | `1500` | How long the microphone check waits for the managed speech-to-text service to answer before saying it is starting or stopped. |
 | `ACC_VOICE_PROMPT` | a short Arabic sentence with English terms (commit, push, branch, worktree, ERZA, Claude, Codex) | Words whisper is shown before it listens, so English technical terms stay in Latin letters in Arabic speech. Write a sentence in the way you talk, with the terms you use. Empty sends none. |
 | `ACC_VOICE_SILENCE_LEVEL` | `0.015` | Loudness (0 to 1) above which the microphone counts as speech. Raise it in a noisy room. |
 | `ACC_VOICE_SILENCE_MS` | `1500` | A recording ends by itself after this long a pause once you have spoken. 0 turns it off, so you stop it by hand. |
+| `ACC_VOICE_SPEECH_ARGS` | -l auto | Extra arguments for the speech-to-text server ERZA starts; -l auto detects the language, which Arabic and English both need. |
+| `ACC_VOICE_SPEECH_BIN_BYTES` | `8928640` | Size of that zip in bytes, for the progress figure. |
+| `ACC_VOICE_SPEECH_BIN_ENTRY` | `Release/whisper-server.exe` | Path of the server program inside the zip. |
+| `ACC_VOICE_SPEECH_BIN_SHA256` | `'6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb').toLowerCase()` | SHA-256 of that zip; a download that differs is thrown away and never run. |
+| `ACC_VOICE_SPEECH_BIN_URL` | `https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-x64.zip` | Where the whisper.cpp server program is downloaded from, a zip. Pinned to one release. |
+| `ACC_VOICE_SPEECH_DIR` | speech in the data folder | Folder for the speech-to-text program and model ERZA sets up itself. Empty uses the speech folder in the data folder. |
+| `ACC_VOICE_SPEECH_IDLE_MS` | `30000` | A speech-to-text download that sends nothing for this long is retried from where it stopped. |
+| `ACC_VOICE_SPEECH_MODEL_BYTES` | `574041195` | Size of the model file in bytes, for the size shown before download and the progress figure. |
+| `ACC_VOICE_SPEECH_MODEL_FILE` | `ggml-large-v3-turbo-q5_0.bin` | File name the model is saved under. |
+| `ACC_VOICE_SPEECH_MODEL_SHA256` | `'394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2').toLowerCase()` | SHA-256 of the model file; a download that differs is thrown away and never used. |
+| `ACC_VOICE_SPEECH_MODEL_URL` | `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin` | Where the whisper model file is downloaded from. |
+| `ACC_VOICE_SPEECH_RETRIES` | `4` | How many times a broken speech-to-text download resumes before it reports failure. |
 | `ACC_VOICE_STOP_PHRASES` | stop,stop listening,end,that is all,خلص,خلاص,وقف,اوقف,توقف,كفى,يكفي,ستوب,انهاء | Comma-separated words that end hands-free conversation when they are all you say. |
 | `ACC_VOICE_TEMP_DIR` | voice in the data folder | Where a recording waits during transcription; it is deleted after the call. |
 | `ACC_VOICE_TTS_BIN` | (empty) | Path of the Piper program that reads answers aloud. Empty uses the browser's voice. |
@@ -841,10 +856,12 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_ASSISTANT_PROVIDER` | (empty) | Agent for chats Ask ERZA starts. Empty: the first available. |
 | `ACC_ASSISTANT_ROUTE_MAX_TOKENS` | `200` | Length of the decision reply. |
 | `ACC_ASSISTANT_SHADOW` | off (1 turns it on) | `1`: only log what Ask ERZA would do, and always answer. |
+| `ACC_ASSISTANT_SUBSCRIPTION_TIMEOUT_MS` | `60000` | Time limit of deciding what you asked when the Chat model is a Claude or Codex subscription, which starts the program for each reply. |
 | `ACC_ASSISTANT_TARGET_LIMIT` | `200` | Projects, skills and schedules Ask ERZA can name. |
 | `ACC_ASSISTANT_TEXT_CHARS` | `2000` | Longest request; longer work belongs in a chat. |
 | `ACC_ASSISTANT_THRESHOLD` | `0.7` | Least confidence for Ask ERZA to propose an action rather than ask you back. |
 | `ACC_ASSISTANT_TIMEOUT_MS` | `30000` | Time limit of deciding what you asked. |
+| `ACC_ASSISTANT_WARM_WAIT_MS` | 90_000, 0 | How long a quick-assistant request waits for the Chat model to finish loading before it is sent. 0: it does not wait. |
 
 ## Activity and schedules
 
@@ -877,11 +894,21 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 
 | Setting | Default | What it does |
 |---|---|---|
+| `ACC_ACP_COMMAND_NAME_CHARS` | `64` | Longest command name kept from an ACP agent's list; a longer name is ignored. |
+| `ACC_ACP_COMMANDS_MAX` | `100` | Most slash commands kept from the list an ACP agent offers for a session; the rest are ignored. |
 | `ACC_ACTION_ARG_CHARS` | `20000` | Longest arguments of one action call through ERZA's tools. |
 | `ACC_ACTION_CALL_TIMEOUT_MS` | `60000` | Longest one action called from an agent's ERZA tools may take. |
 | `ACC_ACTION_CALLS_PER_MINUTE` | `30` | Action calls one agent chat may make a minute through ERZA's tools. |
 | `ACC_ACTION_EXPOSE_ENABLED` | off (1 turns it on) | Lets the person offer chosen, non-risky connected-app actions to the tools agents get from ERZA. Off: none are offered and calls are refused. |
 | `ACC_ACTION_LIST_MAX` | `500` | Most actions the action catalogue lists at once. |
+| `ACC_AGENT_EGRESS_BASELINE` | (not set) | Hosts every agent may reach on top of a project's network policy allow-list, comma-separated (x.com also allows its subdomains; *.x.com allows only them). Used only when a project's policy lists hosts; a host the policy denies stays refused. Empty: only the list and each runtime's own model service. |
+| `ACC_AGENT_EGRESS_HOSTS_ACP` | (not set) | The hosts acp chats need for their own model service and sign-in, allowed when a project's network policy lists hosts. A base URL the chat is given (a profile's endpoint or a *_BASE_URL variable) is added automatically. Comma-separated. |
+| `ACC_AGENT_EGRESS_HOSTS_AGY` | `generativelanguage.googleapis.com,cloudcode-pa.googleapis.com,oauth2.googleapis.com` | The hosts agy chats need for their own model service and sign-in, allowed when a project's network policy lists hosts. A base URL the chat is given (a profile's endpoint or a *_BASE_URL variable) is added automatically. Comma-separated. |
+| `ACC_AGENT_EGRESS_HOSTS_CLAUDE` | `api.anthropic.com` | The hosts claude chats need for their own model service and sign-in, allowed when a project's network policy lists hosts. A base URL the chat is given (a profile's endpoint or a *_BASE_URL variable) is added automatically. Comma-separated. |
+| `ACC_AGENT_EGRESS_HOSTS_CODEX` | `api.openai.com,chatgpt.com,auth.openai.com` | The hosts codex chats need for their own model service and sign-in, allowed when a project's network policy lists hosts. A base URL the chat is given (a profile's endpoint or a *_BASE_URL variable) is added automatically. Comma-separated. |
+| `ACC_AGENT_EGRESS_HOSTS_GEMINI` | `generativelanguage.googleapis.com,cloudcode-pa.googleapis.com,oauth2.googleapis.com` | The hosts gemini chats need for their own model service and sign-in, allowed when a project's network policy lists hosts. A base URL the chat is given (a profile's endpoint or a *_BASE_URL variable) is added automatically. Comma-separated. |
+| `ACC_AGENT_EGRESS_HOSTS_GROK` | `api.x.ai` | The hosts grok chats need for their own model service and sign-in, allowed when a project's network policy lists hosts. A base URL the chat is given (a profile's endpoint or a *_BASE_URL variable) is added automatically. Comma-separated. |
+| `ACC_AGENT_EGRESS_NO_PROXY` | `localhost,127.0.0.1,::1` | Names an agent reaches directly, not through ERZA's proxy, when a project's network policy lists hosts: this computer, so local dev servers keep working. A name that only resolves to this computer still goes through the proxy and is refused. Comma-separated. |
 | `ACC_AGENT_OLLAMA_CONTEXT` | 32_768) \|\| 0) | Tokens of context a local Ollama agent runs with: ERZA makes a derived model with this num_ctx on first use (Ollama otherwise loads 4096 and cuts longer prompts). `0` uses the model as it is. |
 | `ACC_AGILE_AUTO_END` | on (0 turns it off) | End an iteration by itself when its window passes. Turn off to end it by hand. |
 | `ACC_AGILE_BUDGET_FACTOR` | `1.5` | A card's default budget is its estimate times this number. A budget you type is never replaced. |
@@ -984,10 +1011,16 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_BOARD_STUCK_MINUTES` | `20` | How long a card's running chat may go without any new event before ERZA proposes to mark the card blocked. |
 | `ACC_BOARD_TITLE_CHARS` | `200` | Longest card title. |
 | `ACC_BOARD_WRITER_PROFILE` | (not set) | Agent profile that writes up a card, in one tool-free call that counts against spending limits like any other. Empty: Write it up is refused with a plain message. |
+| `ACC_BROWSER_ACT_MAX_ACTIONS` | `20` | Most clicks, entries and key presses one Browser actions workflow step may hold. |
 | `ACC_BROWSER_ACTION_TIMEOUT_MS` | 15_000, 100 | How long one click, typing or other action in the agent browser may take. |
 | `ACC_BROWSER_ACTIONS_PAGE` | `100` | How many recorded browser actions one page of the action list shows. |
 | `ACC_BROWSER_BINARIES_DIR` | (not set) | Where downloaded browsers are kept. Empty: the usual Playwright folder. |
-| `ACC_BROWSER_CHANNEL` | (not set) | Which browser the agent browser runs: chromium (Chrome for Testing, the default, downloaded once with npx playwright-core install chromium), msedge (the Edge already on Windows) or chrome (an installed Chrome). |
+| `ACC_BROWSER_CHANNEL` | (not set) | Which browser the agent browser runs: auto (the default: Chrome for Testing when it is downloaded, otherwise the Edge that comes with Windows, as in the installed app), chromium (Chrome for Testing, downloaded once with npx playwright-core install chromium), msedge (the Edge already on Windows) or chrome (an installed Chrome). |
+| `ACC_BROWSER_DOWNLOAD_MAX_BYTES` | 25_000_000, 1_000 | Largest file the agent browser keeps from a download; a bigger one is refused and deleted. |
+| `ACC_BROWSER_DOWNLOAD_POLL_MS` | 200, 20 | How often the size of a download in progress is checked against its limit. |
+| `ACC_BROWSER_DOWNLOADS` | on (0 turns it off) | Keeps a file the agent browser downloads in ERZA's file store (when the file store is on), never opened or run. 0: every download is cancelled. |
+| `ACC_BROWSER_DOWNLOADS_PER_SESSION` | `20` | Most files one agent browser chat may keep from downloads. |
+| `ACC_BROWSER_EDGE_PATHS` | (not set) | Where ERZA looks for Microsoft Edge when the agent browser uses it (comma separated, %NAME% is read from the environment). |
 | `ACC_BROWSER_ENABLED` | off (1 turns it on) | Turns on the agent browser: an isolated browser an agent drives, that you watch live and can take over. Off until its security review passes. |
 | `ACC_BROWSER_IDLE_MS` | 900_000, 1_000 | An agent browser with no action and nobody watching closes after this long. |
 | `ACC_BROWSER_INPUT_MAX_EVENTS` | `64` | Most mouse and key events one input request from the live panel may carry. |
@@ -998,11 +1031,22 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_BROWSER_MAX_SESSIONS` | `3` | Most agent browser chats open at once in one project; each one is its own browser process of about 400 MB. |
 | `ACC_BROWSER_MAX_TABS` | `8` | Most tabs one agent browser chat may have open. |
 | `ACC_BROWSER_MAX_TOTAL_SESSIONS` | `6` | Most agent browser chats open at once across all projects; each one is its own browser process of about 400 MB. |
+| `ACC_BROWSER_NAME_CHARS` | `60` | Longest name of a saved browser profile or a saved sign-in. |
 | `ACC_BROWSER_NAV_TIMEOUT_MS` | 30_000, 100 | How long opening a page in the agent browser may take. |
 | `ACC_BROWSER_PAY_HOSTS` | (not set) | Payment providers by host name (comma separated); acting inside one of their frames always asks you. |
 | `ACC_BROWSER_PAY_WORDS` | (not set) | Button words that mean paying, in English and Arabic (comma separated); clicking such a button always asks you. |
+| `ACC_BROWSER_PROFILE_IDLE_DAYS` | `30` | A saved browser profile nobody used for this many days is deleted, with its sign-ins. |
+| `ACC_BROWSER_PROFILE_KEYS_FILE` | (not set) | File name, in the data folder, that holds the keys sealing saved browser profiles. |
+| `ACC_BROWSER_PROFILE_MAX_BYTES` | 5_000_000, 1_000 | Largest saved browser profile, sealed; a bigger one is not saved when its browser closes. |
+| `ACC_BROWSER_PROFILES_MAX` | `10` | Most saved browser profiles one project may keep; each holds the sign-ins of its sites, sealed on this computer. |
 | `ACC_BROWSER_REASON_MAX_CHARS` | `500` | Most characters of the reason the agent gives when it asks you to take over the agent browser. |
 | `ACC_BROWSER_REFUSALS_SHOWN` | `3` | Most refused sites the browser panel names at once, with the reason. |
+| `ACC_BROWSER_REMOTE_WATCH` | off (1 turns it on) | Lets a paired device away from this computer watch an agent browser live (its pages without their query, never control). Off: only this computer watches. |
+| `ACC_BROWSER_SECRET_MASK_MIN` | `4` | A typed sign-in value shorter than this many characters is not masked in what the agent reads back, so short ordinary text is not mangled. |
+| `ACC_BROWSER_SECRET_MAX_CHARS` | `512` | Longest user name or password a saved sign-in may hold. |
+| `ACC_BROWSER_SIGNIN_KEYS_FILE` | (not set) | File name, in the data folder, that holds the keys sealing saved browser sign-ins. |
+| `ACC_BROWSER_SIGNINS_MAX` | `50` | Most saved sign-ins one project may keep for the agent browser. |
+| `ACC_BROWSER_SITES_MAX` | `200` | Most sites one project may have a browser rule for (act without asking, or never open). |
 | `ACC_BROWSER_SNAPSHOT_CHARS` | 20_000, 100 | Most characters of page text one agent browser snapshot or extract gives the agent. |
 | `ACC_BROWSER_SSO_HOSTS` | (not set) | Sign-in sites an installed Edge or Chrome on Windows may sign in with the Windows account by itself; the agent browser treats them as signed in from the start, so acting there asks you. |
 | `ACC_BROWSER_STREAM_MAX_WIDTH` | 1280, 100 | Widest live picture of the agent browser, in pixels. |
@@ -1010,6 +1054,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_BROWSER_SWEEP_MS` | 30_000, 100 | How often ERZA checks agent browsers for idleness and their age limit. |
 | `ACC_BROWSER_TEXT_MAX_CHARS` | `10000` | Most characters of text the agent types, or the live panel sends, into the agent browser in one go. |
 | `ACC_BROWSER_TRACKER_COOKIES` | (not set) | Tracker and consent-banner cookie names (comma separated, * matches any text) that do not count as signing in to a site in the agent browser; every other new or changed cookie does, and so does any HttpOnly or Secure one. |
+| `ACC_BROWSER_VAULT_SIGNIN` | off (1 turns it on) | Lets an agent ask ERZA to type a sign-in you saved for one exact https site into that site. You approve every use; the agent never sees the password. |
 | `ACC_BROWSER_VIEWPORT` | (not set) | Page size of the agent browser, WIDTHxHEIGHT in CSS pixels. |
 | `ACC_CLI_FULL` | off (1 turns it on) | `1` lets the command line's token file make every change, as it could before. Off, that file only reads and makes the writes the command line documents; approvals, settings, trust and pairing a browser need the page. |
 | `ACC_CODE_READ_ALLOW` | (not set) | Folders besides the run's project that a code step in a workflow may be granted to read, comma-separated. A grant must lie inside the run's project folder or one of these; a run without a project may read only these. The never-granted list (ACC_CODE_READ_DENY) still applies. |
@@ -1068,7 +1113,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_COST_TIMEOUT_MS` | `180000` | Time limit of one ccusage run. |
 | `ACC_DATA_GUARD` | on (0 turns it off) | Once a chat has seen a secret, a protected file or personal data, a later call that sends data off this computer is stopped or warned about. |
 | `ACC_DATA_GUARD_MODE` | (not set) | block (the default) refuses such a call after a secret or protected file was seen and only warns for personal data; warn only warns. |
-| `ACC_DATA_GUARD_SINKS` | WebFetch, WebSearch, mcp__erza-tools__browser_open, mcp__erza-tools__browser_navigate, mcp__erza-tools__browser_tabs, mcp__erza-tools__browser_type, mcp__erza-tools__browser_select, erza-tools/browser_open, erza-tools/browser_navigate, erza-tools/browser_tabs, erza-tools/browser_type, erza-tools/browser_select | Tool names, comma-separated, that send data off this computer (remote MCP servers, curl-like commands and git push are always counted). |
+| `ACC_DATA_GUARD_SINKS` | WebFetch, WebSearch, mcp__erza-tools__browser_open, mcp__erza-tools__browser_navigate, mcp__erza-tools__browser_tabs, mcp__erza-tools__browser_type, mcp__erza-tools__browser_select, mcp__erza-tools__browser_upload, erza-tools/browser_open, erza-tools/browser_navigate, erza-tools/browser_tabs, erza-tools/browser_type, erza-tools/browser_select, erza-tools/browser_upload | Tool names, comma-separated, that send data off this computer (remote MCP servers, curl-like commands and git push are always counted). |
 | `ACC_DATABASE_MAX_CONNECTIONS` | `10` | Connections ERZA opens to a Postgres server at most. The embedded database always has one. |
 | `ACC_DATABASE_RETRY_MS` | 1_000, 0 | How long the embedded database waits before its one retry when it is busy or locked; still busy after that, ERZA stops with a message and moves nothing. |
 | `ACC_DATABASE_URL` | (not set) | Where new structured data (scopes, graph, workflows, runs) is kept. Empty: an embedded database in the data folder, opened by one ERZA process only. A `postgres://` address: that Postgres server. |
@@ -1216,10 +1261,17 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_IMPROVEMENT_CORRECTION_CHARS` | `200` | Longest correction kept as evidence. |
 | `ACC_IMPROVEMENT_CORRECTION_CUES` | "no,not that,don't,do not,stop,instead,wrong,i said,again,لا,ليس,خطأ,غلط,بدل,قلت لك") | Words and phrases, English and Arabic, that mark a message of the person as a correction. |
 | `ACC_IMPROVEMENT_CORRECTION_MIN` | `2` | How many corrections of the person in one finished chat make it evidence for a behaviour proposal. |
+| `ACC_IMPROVEMENT_DATA_ENABLED` | on (0 turns it off) | Lets ERZA propose workflow changes from how you use it: a fix for a step that keeps failing, a workflow for steps you repeat by hand, a match for an imported step it could not convert. Each waits in the Inbox for your approval. Off: none are proposed. |
+| `ACC_IMPROVEMENT_DEFINITION_CHARS` | `40000` | Longest workflow definition a data proposal holds or sends to a model. |
 | `ACC_IMPROVEMENT_EVIDENCE_MAX` | `5` | Most pieces of evidence kept on one proposal. |
+| `ACC_IMPROVEMENT_FAIL_MIN` | 3, 2 | How many recent runs of a workflow must fail at the same step before ERZA proposes a fix for it. |
+| `ACC_IMPROVEMENT_FAIL_RUNS` | `20` | How many of a workflow's latest runs are read when counting failures at one step. |
 | `ACC_IMPROVEMENT_OPEN_MAX` | `5` | Most behaviour proposals waiting at once, so the Inbox is never flooded. |
 | `ACC_IMPROVEMENT_PREVIEW_CHARS` | `400` | How much of the proposed text the Inbox item shows. |
 | `ACC_IMPROVEMENT_REASON_CHARS` | `800` | Longest reason kept on a proposal. |
+| `ACC_IMPROVEMENT_SEQUENCE_SCAN` | `200` | How many of the latest chats are read when looking for a repeated sequence of tools. |
+| `ACC_IMPROVEMENT_SEQUENCE_SESSIONS` | 3, 2 | In how many chats the same tools must be used in the same order before ERZA proposes a workflow for them. |
+| `ACC_IMPROVEMENT_SEQUENCE_STEPS` | 3, 2 | How many tools in a row make a repeated sequence worth a workflow. |
 | `ACC_IMPROVEMENT_TEXT_CHARS` | `8000` | Longest skill or instruction text ERZA reads or proposes. |
 | `ACC_INBOX_ANSWER_TIERS` | read, write, network | Risk tiers (read, write, shell, network, external) whose approvals can be allowed or denied right in the Inbox; others, and any command flagged dangerous, are decided in the chat. Empty: none. |
 | `ACC_INBOX_DISMISSED_MAX` | `500` | How many dismissed Inbox items are remembered; the oldest are forgotten first. |
@@ -1241,6 +1293,8 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_NOTIFY_IDLE_CHECK_MS` | 300_000, 0 | How long the Inbox notification waits between Inbox reads while nothing in ERZA has changed; any change brings the next read forward. 0 reads on every check. |
 | `ACC_NOTIFY_TIMEOUT_MS` | `10000` | How long sending one note may take. |
 | `ACC_NOTIFY_URL` | (not set) | Where to send a short note when something new waits in the Inbox, such as an ntfy topic or a Slack or Discord webhook. The note says only how many of each kind, never what they say. Empty: no notes. |
+| `ACC_OLLAMA_PATH` | found on PATH | Ollama executable ERZA starts when the chat model uses Ollama on this computer and it is not running. |
+| `ACC_OLLAMA_START_WAIT_MS` | 20_000, 0 | How long ERZA waits for an Ollama it started to answer. |
 | `ACC_OWNER_CHAT` | off (1 turns it on) | Lets you talk with ERZA from the paired Telegram chat, as in the Home chat: questions are answered, and a request to do something comes back as Approve and Reject buttons, under the same rules as the Home chat. Off by default. What you write and ERZA's answers pass through Telegram, which can read them. Changes only from the ERZA page on this computer. |
 | `ACC_OWNER_CHAT_BURST` | `3` | Messages from Telegram answered at once before the per-minute rate applies. |
 | `ACC_OWNER_CHAT_MAX_AGE_MS` | 600_000, 1000 | A message older than this when ERZA reads it (ERZA was off, say) is not answered; ERZA asks you to send it again. |

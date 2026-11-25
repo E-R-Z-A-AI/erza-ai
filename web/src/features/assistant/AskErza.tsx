@@ -233,7 +233,7 @@ export function AskErza({ projectId, onGo, initial = '', onDone, className, voic
       )}
       <div className="space-y-3">
         <SpeakControls />
-        <ConversationToggle ask={(said) => heard.current(said)} />
+        <ConversationToggle onGo={onGo} ask={(said) => heard.current(said)} />
       </div>
       {notes}
       {result?.answer && (

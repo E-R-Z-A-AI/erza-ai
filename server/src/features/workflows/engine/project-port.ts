@@ -19,7 +19,8 @@ export interface ProjectBindings {
   createCards(r: { runId: string; workflowId: string; projectId: string; status: 'backlog' | 'todo'; parent?: string; cards: NewCardRow[] }): Promise<{ id: string; number: number; key: string; created: boolean }[]>;
   changeCard(r: { runId: string; projectId: string; cardId: string; status?: CardMove; reason?: string; comment?: string }): Promise<void>;
   // Phase 2: absent where the board's starts, copies or git are not wired.
-  ready?(r: { runId: string; projectId: string; undeclared?: 'alone' | 'parallel'; dependsOn?: 'done' | 'integrated'; max?: number }): Promise<ReadyItem[]>;
+  // exclude: cards a map already holds; running: those of them still at work, whose files and place stay taken.
+  ready?(r: { runId: string; projectId: string; undeclared?: 'alone' | 'parallel'; dependsOn?: 'done' | 'integrated'; max?: number; exclude?: string[]; running?: string[] }): Promise<ReadyItem[]>;
   integrate?(r: { runId: string; projectId: string; branch: string; mode: IntegrateMode }): Promise<Integrated>;
   admit?(projectId: string, cardId: string): Promise<void>;
   // A session of the card's run started (In progress), and the run ended (In review, Blocked or To do).

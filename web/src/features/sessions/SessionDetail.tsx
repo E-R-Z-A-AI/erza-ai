@@ -28,7 +28,7 @@ import { appendEvents, toConversation, toTimeline } from './timeline.ts';
 import { useFollowLatest } from './useFollowLatest.ts';
 import { useLandOnMessage } from './useLandOnMessage.ts';
 import { useSources } from './useSources.ts';
-import { compactWhy, liveShare } from './ContextChip.tsx';
+import { canCompact, compactWhy, liveShare } from './ContextChip.tsx';
 import { liveCostOf } from './liveCost.ts';
 import { HandoffRecordPanel } from './HandoffRecordPanel.tsx';
 
@@ -180,7 +180,7 @@ export function SessionDetail({ id, providers, approvalTimeoutMs = null, handoff
     jump();
     changed.current();
   });
-  const compactNote = compactWhy(provider, handoffBlockCompact);
+  const compactNote = compactWhy(provider, handoffBlockCompact, record.agentCommands);
   // Same agent, fresh context; a bypass mode is not carried over, so the new session starts in the agent's default.
   const freshStart = () => act('fresh', async () => {
     const body = { provider: record.provider, ...(record.profileId ? { profileId: record.profileId } : {}), ...(record.dangerous ? {} : { mode: record.mode }), ...(followUp.trim() ? { prompt: sources.compose(followUp).trim() } : {}) };
@@ -192,7 +192,7 @@ export function SessionDetail({ id, providers, approvalTimeoutMs = null, handoff
     <div className="flex min-h-full flex-1 gap-5">
       <section aria-label="Chat" style={{ '--session-read-w': `${settings.sessionReadRem}rem` } as CSSProperties} className="flex min-w-0 flex-1 flex-col">
         <SessionHeader record={record} spend={spend} runtime={provider?.name ?? record.provider} modeLabel={modeLabel} active={active} dangerous={dangerous} studyLimit={provider?.study && !provider.study.enforced ? provider.study.limit : null} unchecked={provider?.modes.find((m) => m.value === record.mode)?.unchecked ?? null} details={details}
-          liveCost={liveCostOf(events, active)} share={share} threshold={handoffAt} compactNote={provider?.capabilities.compact ? null : compactNote} renaming={busy === 'rename'} onRename={rename} onDelete={onDelete && (() => onDelete(id, record.title))} onDetails={() => setPanel(!details)} />
+          liveCost={liveCostOf(events, active)} share={share} threshold={handoffAt} compactNote={canCompact(provider, record.agentCommands) ? null : compactNote} renaming={busy === 'rename'} onRename={rename} onDelete={onDelete && (() => onDelete(id, record.title))} onDetails={() => setPanel(!details)} />
 
         <div className={cx(details ? 'me-auto' : 'mx-auto', 'w-full max-w-(--session-read-w) flex-1 space-y-4 py-6')}>
           {error && <Notice tone="bad" title="Action failed">{error}</Notice>}
@@ -213,7 +213,7 @@ export function SessionDetail({ id, providers, approvalTimeoutMs = null, handoff
               Before the agent compacts it and drops what it was told, continue in a fresh chat that carries this conversation on. Your message below goes with it.
               <span className="mt-2 flex gap-2">
                 <Button busy={busy === 'fresh'} onClick={() => void freshStart()}>Continue in a fresh chat</Button>
-                {provider?.capabilities.compact && <Button tone="quiet" busy={busy === 'compact'} disabled={handoffBlockCompact} title={compactNote ?? 'Have the agent summarise the chat so far. Your decisions are told to it again word for word.'} onClick={() => void compact()}>Compact</Button>}
+                {canCompact(provider, record.agentCommands) && <Button tone="quiet" busy={busy === 'compact'} disabled={handoffBlockCompact} title={compactNote ?? 'Have the agent summarise the chat so far. Your decisions are told to it again word for word.'} onClick={() => void compact()}>Compact</Button>}
               </span>
             </Notice>
           )}

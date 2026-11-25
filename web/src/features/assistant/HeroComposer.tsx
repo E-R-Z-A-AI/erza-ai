@@ -30,7 +30,7 @@ export function HeroComposer({ value, onChange, onDictated, onSend, busy, placeh
         <SpeakControls compact />
         <span role="img" dir="ltr" aria-label="Dictation language: automatic, English and Arabic" title="Dictation language: automatic, English and Arabic" className="inline-flex h-8.5 items-center rounded-full px-2.5 text-label font-medium text-muted">EN · ع</span>
         <VoiceInput compact onText={onDictated} onGo={onGo} />
-        <ConversationToggle compact ask={onHeard} />
+        <ConversationToggle compact onGo={onGo} ask={onHeard} />
         <button type="submit" aria-label="Ask" disabled={!armed}
           className={cx('grid size-8.5 place-items-center rounded-full text-on-live transition-[background,transform] duration-150 active:scale-95', armed ? 'bg-accent hover:bg-accent-hi' : 'bg-bubble-hi text-faint', busy && 'animate-pulse')}>
           <ArrowUp aria-hidden className="size-[18px]" strokeWidth={1.8} />

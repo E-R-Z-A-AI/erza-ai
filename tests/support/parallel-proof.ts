@@ -76,7 +76,7 @@ export interface ProofWorld extends BoardWorld {
 
 // A real project folder with a small TypeScript program, ERZA's app around it, and one scripted agent runtime
 // that does each card's task in the folder its session was given, as a real agent would.
-export async function proofWorld(): Promise<ProofWorld> {
+export async function proofWorld(env: Record<string, string> = {}): Promise<ProofWorld> {
   const root = tempDir('par-proof');
   git(root, 'init', '-q', '-b', 'main');
   git(root, 'config', 'user.email', 'fixture@example.invalid');
@@ -124,7 +124,7 @@ export async function proofWorld(): Promise<ProofWorld> {
 
   const w = boardWorld({
     ACC_WORKFLOW_SESSION_POLL_MS: '20', ACC_AGILE_REVIEW_LIMIT: '50', ACC_BOARD_START_ALL_MAX: '8', ACC_MAX_RUNNING_SESSIONS: '8', ACC_ISOLATION_WORKTREE_LIMIT: '40',
-    ACC_ISOLATION_DIR: tempDir('par-proof-copies'),
+    ACC_ISOLATION_DIR: tempDir('par-proof-copies'), ...env,
   }, undefined, root, [agent]);
   const policy = await w.app.json(`/api/projects/${w.projectId}`, { method: 'PATCH', body: { approvalPolicy: { read: 'allow-logged', write: 'allow-logged', shell: 'ask', network: 'ask', external: 'ask' } } });
   if (policy.status !== 200) throw new Error(`policy: ${policy.status}`);

@@ -61,4 +61,4 @@ export const ERZA_FILE_TOOLS: readonly string[] = ['transcribe_file', 'ocr_file'
 export const ERZA_BROWSER_ASK = 'ERZA browser';
 // Browser tools that only look at the page: called again and again while a page loads, which is waiting, not a loop.
 export const ERZA_BROWSER_LOOK_TOOLS: readonly string[] = ['browser_snapshot', 'browser_screenshot', 'browser_extract', 'browser_wait'];
-export const ERZA_BROWSER_TOOLS: readonly string[] = ['browser_open', 'browser_navigate', 'browser_snapshot', 'browser_extract', 'browser_screenshot', 'browser_scroll', 'browser_wait', 'browser_tabs', 'browser_click', 'browser_type', 'browser_press', 'browser_select', 'browser_ask_person', 'browser_close'];
+export const ERZA_BROWSER_TOOLS: readonly string[] = ['browser_open', 'browser_navigate', 'browser_snapshot', 'browser_extract', 'browser_screenshot', 'browser_scroll', 'browser_wait', 'browser_tabs', 'browser_click', 'browser_type', 'browser_press', 'browser_select', 'browser_ask_person', 'browser_close', 'browser_sign_in', 'browser_upload'];

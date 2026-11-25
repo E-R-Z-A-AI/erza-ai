@@ -12,8 +12,11 @@ export function liveShare(events: SessionEvent[]): number | null {
   return null;
 }
 
-export function compactWhy(provider: ProviderDescriptor | null, blocked: boolean): string | null {
-  if (!provider?.capabilities.compact) return `${provider?.name ?? 'This agent'} cannot compact a chat from here; continue in a fresh chat instead.`;
+export const canCompact = (provider: ProviderDescriptor | null, agentCommands?: string[]): boolean =>
+  !!provider?.capabilities.compact || (provider?.id === 'acp' && !!agentCommands?.includes('compact'));
+
+export function compactWhy(provider: ProviderDescriptor | null, blocked: boolean, agentCommands?: string[]): string | null {
+  if (!canCompact(provider, agentCommands)) return `${provider?.name ?? 'This agent'} cannot compact a chat from here; continue in a fresh chat instead.`;
   return blocked ? 'Compacting is turned off in settings, so continue in a fresh chat instead.' : null;
 }
 

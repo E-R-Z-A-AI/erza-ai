@@ -8,6 +8,7 @@ export function useRunItems(runId: string, nodeId: string, live: boolean) {
   const [items, setItems] = useState<RunItem[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
   const paged = useRef(false);
   const base = `/api/workflow-runs/${encodeURIComponent(runId)}/items?node=${encodeURIComponent(nodeId)}`;
   useEffect(() => {
@@ -16,7 +17,7 @@ export function useRunItems(runId: string, nodeId: string, live: boolean) {
     void load();
     const timer = live ? setInterval(() => void load(), REFRESH_MS) : undefined;
     return () => { stop = true; clearInterval(timer); };
-  }, [base, live]);
+  }, [base, live, tick]);
   const more = useCallback(() => {
     if (!next) return;
     paged.current = true;
@@ -25,5 +26,7 @@ export function useRunItems(runId: string, nodeId: string, live: boolean) {
   const cancel = useCallback((item: RunItem) => item.runId
     ? api(`/api/workflow-runs/${encodeURIComponent(item.runId)}/cancel`, { method: 'POST', body: {} }).then(() => undefined, (e: Error) => setError(e.message))
     : Promise.resolve(), []);
-  return { items, hasMore: next !== null, error, more, cancel };
+  const retry = useCallback((item: RunItem) => api(`/api/workflow-runs/${encodeURIComponent(runId)}/items/${item.index}/retry?node=${encodeURIComponent(nodeId)}`, { method: 'POST' })
+    .then(() => setTick((t) => t + 1), (e: Error) => setError(e.message)), [runId, nodeId]);
+  return { items, hasMore: next !== null, error, more, cancel, retry };
 }

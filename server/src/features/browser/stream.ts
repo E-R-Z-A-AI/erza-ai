@@ -29,6 +29,7 @@ export class Screencast {
     await next.screencast.start({
       quality: this.s.browserStreamQuality, size: { width: Math.round(width * scale), height: Math.round(height * scale) },
       onFrame: ({ data, timestamp, viewportWidth, viewportHeight }) => {
+        if (this.b.filling) return;
         const frame: BrowserStreamEvent = { type: 'frame', tabId: tab.id, seq: ++this.seq, at: timestamp, width: viewportWidth, height: viewportHeight, jpeg: data.toString('base64') };
         for (const w of this.b.watchers) w(frame);
       },

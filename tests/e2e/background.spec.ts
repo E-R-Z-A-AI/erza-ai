@@ -91,12 +91,14 @@ for (const [name, scheme, width] of [['desktop-dark', 'dark', 1280], ['desktop-l
     await page.route('**/api/background', (route) => route.request().method() === 'GET'
       ? route.fulfill({ json: { ...POPULATED, consents: POPULATED.consents.map((c) => ({ ...c, projectId })), runs: POPULATED.runs.map((r) => ({ ...r, projectId })) } })
       : route.continue());
+    await page.route('**/api/background/spend', (route) => route.fulfill({ json: { month: '2026-11', capUsd: 5, projects: [{ projectId, spentUsd: 0.051 }] } }));
     await page.addInitScript((t) => localStorage.setItem('acc-theme', t), scheme);
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/#/settings//agents');
     await expect(page.getByRole('heading', { name: /^Recent background runs/ })).toBeVisible();
     await expect(page.getByText('The model account did not answer in time.')).toBeVisible();
     await expect(page.getByText('$0.02 (estimate)').first()).toBeVisible();
+    await expect(page.getByTestId('project-spend').first()).toContainText('$0.05 this month (cap for all projects: $5.00)');
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.getByRole('heading', { name: 'Background work' }).scrollIntoViewIfNeeded();

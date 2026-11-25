@@ -18,6 +18,8 @@ export interface Refs {
   triggers?: (kind: TriggerKind, projectId: string | null) => string | null;
   formMaxFields?: number;
   approvalWaitMaxMs?: number;
+  // ACC_WORKFLOW_MAP_ROLLING; left out, a map's refill is warned about as switched off.
+  mapRolling?: boolean;
   // The highest loop max in a workflow that holds a persona step; left out, nothing is refused for it.
   roundsMax?: number;
   // Why a persona cannot be asked by another step: unknown, or on a runtime that cannot hold an advisor's refusals.

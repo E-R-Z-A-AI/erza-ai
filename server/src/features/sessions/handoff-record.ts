@@ -105,5 +105,10 @@ export function renderRecord(r: HandoffRecord, labelChars: number): string {
   ].filter(Boolean).join('\n\n');
 }
 
+// For a runtime with no way to add to the conversation silently: told as a turn of its own that must change nothing.
+export const retellTurn = (record: string): string => `${retellAfterCompaction(record)}
+
+Do not use any tool and do not change any file. Reply with the word "noted" only.`;
+
 // Told to the agent right after its runtime compacted, whichever runtime it is.
 export const retellAfterCompaction = (record: string): string => withUntrustedNotice(`The conversation was just compacted. ERZA kept this record of it; its decisions stand exactly as written.\n\n${record}`);

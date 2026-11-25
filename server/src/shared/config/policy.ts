@@ -3,7 +3,7 @@ import path from 'node:path';
 import { type RunCeiling, type RiskTier, APPROVAL_RULES, type ApprovalRule, type EffortProfile } from '../../../../contracts/api.ts';
 import { choice, int, fraction, optionalInt, list, type ConfigContext } from './parse.ts';
 import { personaSkillsDirOf } from './personas.ts';
-import { browserLiveDirOf } from './browser.ts';
+import { browserLiveDirOf, browserProfilesDirOf } from './browser.ts';
 
 export interface PolicyConfig {
   diagnosticTimeoutMs: number;
@@ -86,7 +86,7 @@ export function policyConfig(env: NodeJS.ProcessEnv, { dataDir, effortProfiles }
       ...homeSecretPaths,
       '.env', '.env.*', '!.env.example', '!.env.sample', '!.env.template', dataDir,
       // Named again although inside the data folder: the agent browser's live profiles hold the person's cookies.
-      browserLiveDirOf(dataDir),
+      browserLiveDirOf(dataDir), browserProfilesDirOf(dataDir),
       // The copies of personas' own skills a session reads; only ERZA rewrites them.
       personaSkillsDirOf(env, dataDir),
       // A git hook runs on the next commit and the repo config can point at another remote or helper.

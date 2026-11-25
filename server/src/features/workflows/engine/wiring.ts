@@ -41,6 +41,7 @@ import { policyAsk, policyGate, policyTier, spendStop } from './policy-gate.ts';
 import { ManifestGuard } from '../permissions/guard.ts';
 import { taintStore } from '../permissions/taint.ts';
 import { runBudget } from './run-budget.ts';
+import { itemRetry } from './item-retry.ts';
 import { RunStore } from './run-store.ts';
 import { WorkflowTriggers } from '../triggers/index.ts';
 import { runProcess } from '../../../shared/process.ts';
@@ -51,7 +52,7 @@ import type { ServiceCalls } from '../../connections/index.ts';
 import type { ToolDeps } from '../agent/tools/index.ts';
 
 // knowledge: filled by the app once the knowledge sources exist.
-export interface WorkflowRuns { serviceCall?: NonNullable<RuntimeBindings['service']>; service: RunService; runs: RunStore; kits: KitStore; grants: GrantStore; triggers: WorkflowTriggers; engine: EnginePort; gate: RuntimeBindings['gate']; model: RuntimeBindings['model']; knowledge: { sources: () => KnowledgeSource[] }; close: () => Promise<void>; reap: () => Promise<void> }
+export interface WorkflowRuns { serviceCall?: NonNullable<RuntimeBindings['service']>; service: RunService; runs: RunStore; kits: KitStore; grants: GrantStore; triggers: WorkflowTriggers; engine: EnginePort; gate: RuntimeBindings['gate']; model: RuntimeBindings['model']; knowledge: { sources: () => KnowledgeSource[] }; retryItem: ReturnType<typeof itemRetry>; close: () => Promise<void>; reap: () => Promise<void> }
 
 export interface WiringDeps {
   config: Config;
@@ -218,7 +219,7 @@ export function createWorkflowRuns(d: WiringDeps): WorkflowRuns {
       handoffChars: config.agentToolTextChars,
       modelPolicy: { repairPrompt: config.workflowAgentRepairPrompt, fallbackMax: config.workflowModelFallbackMax, fallbackStatus: config.workflowModelFallbackStatus, reasonChars: config.workflowAttemptReasonChars },
       dynamic: dynamicBindings({
-        limits: { mapMax: config.workflowMapMax, mapConcurrency: config.workflowMapConcurrency, mapConcurrencyMax: config.workflowMapConcurrencyMax, routerContextChars: config.workflowRouterContextChars, itemLabelChars: config.workflowItemLabelChars, chatReplyTimeoutMs: config.workflowChatReplyTimeoutMs, chatHistoryMax: config.workflowChatHistoryMax }, runs, service: () => service, flow, budgetLeft: budget.left,
+        limits: { mapMax: config.workflowMapMax, mapConcurrency: config.workflowMapConcurrency, mapConcurrencyMax: config.workflowMapConcurrencyMax, routerContextChars: config.workflowRouterContextChars, itemLabelChars: config.workflowItemLabelChars, mapRolling: config.workflowMapRolling, chatReplyTimeoutMs: config.workflowChatReplyTimeoutMs, chatHistoryMax: config.workflowChatHistoryMax }, runs, service: () => service, flow, budgetLeft: budget.left,
       }),
     },
   });
@@ -235,6 +236,7 @@ export function createWorkflowRuns(d: WiringDeps): WorkflowRuns {
     changesRefused: (id) => triggerRefusal(config, 'changes', d.projects.get(id)),
     gitIgnored: async (root, relative) => (await runProcess(config.git, ['check-ignore', '-q', '--', relative], { cwd: root, timeoutMs: config.probeTimeoutMs, outputLimitChars: config.outputLimitChars })).exitCode === 0,
   });
-  return { ...(serviceBinding ? { serviceCall: serviceBinding } : {}), service, runs, kits, grants, engine, gate, model: modelBinding, knowledge, triggers, close: async () => {
+  const retryItem = itemRetry({ runs, dynamic: { startChild: (r) => flow.startChild(r), budgetLeft: budget.left }, childEnded: (id) => service.childEnded(id), nudge: (id) => service.nudge(id), cancel: (id, scope, why) => service.cancel(id, scope, why), audit: d.audit });
+  return { ...(serviceBinding ? { serviceCall: serviceBinding } : {}), service, runs, kits, grants, engine, gate, model: modelBinding, knowledge, triggers, retryItem, close: async () => {
     triggers.stop(); await Promise.all([...sandboxes.map((s) => s.close?.()), closeTransforms()]); }, reap: async () => { await Promise.all(sandboxes.map((s) => s.reap?.())); } };
 }

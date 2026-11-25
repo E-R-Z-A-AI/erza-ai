@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import type { BrowserActionsResponse, BrowserSessionsResponse, BrowserStreamEvent } from '../../../../contracts/browser.ts';
+import type { BrowserActionsResponse, BrowserSessionsResponse, BrowserSessionView, BrowserStreamEvent } from '../../../../contracts/browser.ts';
 import type { Audit } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
 import { HttpError, readBody } from '../../shared/http.ts';
@@ -14,6 +14,9 @@ import { checkedUrl, goTo, tabOf } from './tabs.ts';
 export interface BrowserRouteDeps { config: Config; sessions: BrowserSessions; log: BrowserLog; audit: Audit; projectExists: (id: string) => boolean }
 
 const TAB_ACTIONS = ['open', 'activate', 'close', 'navigate', 'back', 'forward', 'reload'] as const;
+
+// The state a device away from this computer sees: addresses without their query, and no control.
+const forAway = (v: BrowserSessionView): BrowserSessionView => ({ ...v, mayControl: false, tabs: v.tabs.map((t) => { try { const u = new URL(t.url); u.search = ''; u.hash = ''; return { ...t, url: u.href }; } catch { return { ...t, url: '' }; } }) });
 
 // The person's routes: watching needs the paired page; driving needs the person at this computer.
 export function browserRoutes(d: BrowserRouteDeps): Hono {
@@ -43,7 +46,8 @@ export function browserRoutes(d: BrowserRouteDeps): Hono {
     const body = await readBody(ctx);
     if (typeof body.projectId !== 'string' || !d.projectExists(body.projectId)) throw new HttpError('projectId must be a project ERZA knows.');
     const url = body.url === undefined ? undefined : checkedUrl(body.url);
-    const b = await sessions.start(body.projectId, { kind: 'person', id: 'owner' }, url);
+    if (body.profileId !== undefined && typeof body.profileId !== 'string') throw new HttpError('profileId must be the id of a saved browser profile.');
+    const b = await sessions.start(body.projectId, { kind: 'person', id: 'owner' }, url, body.profileId as string | undefined);
     return ctx.json(await viewOf(ctx, b), 201);
   });
 
@@ -56,12 +60,17 @@ export function browserRoutes(d: BrowserRouteDeps): Hono {
   });
 
   app.get('/api/browser/sessions/:id/stream', (ctx) => {
-    here(ctx);
+    if (c.browserRemoteWatch) paired(ctx); else here(ctx);
     const b = sessions.get(ctx.req.param('id'));
+    const away = !byPersonHere(ctx, c);
     return streamSSE(ctx, async (s) => {
       let closed = false;
       let wake: (() => void) | null = null;
-      const send = latestOnly(async (e: BrowserStreamEvent) => { await s.writeSSE({ data: JSON.stringify(e) }); if (e.type === 'closed') { closed = true; wake?.(); } });
+      const send = latestOnly(async (e: BrowserStreamEvent) => {
+        if (away && e.type === 'frame' && (b.handoff || b.filling)) return;
+        await s.writeSSE({ data: JSON.stringify(e.type === 'state' && away ? { type: 'state', session: forAway(e.session) } : e) });
+        if (e.type === 'closed') { closed = true; wake?.(); }
+      });
       s.onAbort(() => { closed = true; wake?.(); });
       send({ type: 'state', session: await viewOf(ctx, b) });
       b.watchers.add(send);

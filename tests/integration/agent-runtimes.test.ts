@@ -141,7 +141,7 @@ describe('per-session model and local provider, Codex', () => {
 
 describe('ACP agents', () => {
   const setup = () => {
-    const app = makeApp({}, [createAcpProvider({ agentEnv: passEnv, limits: LIMITS, startupTimeoutMs: 10_000, stopGraceMs: 400, clientName: 'test' })]);
+    const app = makeApp({}, [createAcpProvider({ agentEnv: passEnv, limits: LIMITS, startupTimeoutMs: 10_000, stopGraceMs: 400, clientName: 'test', commands: { max: 100, nameChars: 64 } })]);
     return app;
   };
   const profile = async (app: TestApp) => (await app.json<{ definition: { id: string } }>('/api/agents/profiles', { method: 'POST', body: { label: 'Fake ACP', runtime: 'acp', command: process.execPath, args: [FAKE_ACP] } })).body.definition.id;
@@ -178,6 +178,50 @@ describe('ACP agents', () => {
     // The replay session/load sends is not shown again.
     expect(of(again, 'text').some((t) => t.text.includes('replayed'))).toBe(false);
     expect(of(again, 'text').at(-1)?.text).toMatch(/^Hello from ACP/);
+  });
+
+  describe('Compact', () => {
+    const asked = (log: string) => (fs.readFileSync(log, 'utf8').match(/.+/g) ?? []).map((l) => JSON.parse(l)).filter((m) => m.method === 'session/prompt').map((m) => m.params.prompt[0].text as string);
+    const withCommands = (names: string[] | null) => { if (names) process.env.FAKE_ACP_COMMANDS = JSON.stringify(names); else delete process.env.FAKE_ACP_COMMANDS; };
+    afterAll(() => { delete process.env.FAKE_ACP_COMMANDS; });
+
+    it('is offered only when the agent listed a compact command, runs /compact, then tells the record again', async () => {
+      const log = path.join(tempDir('acplog'), 'compact.ndjson');
+      process.env.FAKE_ACP_LOG = log;
+      withCommands(['plan', 'compact']);
+      const app = setup();
+      const id = await start(app, 'first');
+      await ended(app, id);
+      expect(app.sessions.get(id)!.agentCommands).toEqual(['plan', 'compact']);
+      await app.json(`/api/sessions/${id}/decisions`, { method: 'POST', body: { text: 'Keep the public API', why: 'agreed' } });
+      expect((await app.json(`/api/sessions/${id}/compact`, { method: 'POST' })).status).toBe(202);
+      await ended(app, id, 2);
+      const prompts = asked(log);
+      expect(prompts.slice(1, 3)).toEqual(['/compact', expect.stringContaining('Keep the public API')]);
+      expect(of(app.sessions.get(id)!, 'text').some((t) => t.text.includes('noted'))).toBe(false);
+    });
+
+    it('is refused with a reason when the agent did not list it', async () => {
+      withCommands(['plan']);
+      const app = setup();
+      const id = await start(app, 'first');
+      await ended(app, id);
+      const refused = await app.json<{ error: string }>(`/api/sessions/${id}/compact`, { method: 'POST' });
+      expect(refused.status).toBe(422);
+      expect(refused.body.error).toContain('did not list a compact command');
+    });
+
+    it('is refused as busy while the session runs', async () => {
+      withCommands(['compact']);
+      const app = setup();
+      const id = await start(app, 'first');
+      await ended(app, id);
+      app.sessions.continue(id, 'hang');
+      await pending(app, id);
+      expect((await app.json(`/api/sessions/${id}/compact`, { method: 'POST' })).status).toBe(409);
+      app.sessions.cancel(id);
+      await ended(app, id, 2);
+    });
   });
 
   it('a denied request picks the reject option; a cancel answers the pending request as cancelled and ends the turn', async () => {

@@ -1,9 +1,12 @@
 import { Globe, Plus, Square } from 'lucide-react';
 import { useState } from 'react';
 import type { BrowserSessionsResponse, BrowserSessionView } from '../../../../contracts/browser.ts';
+import { useResource } from '../../shared/useResource.ts';
 import { toastError } from '../../shared/toast.tsx';
-import { Bidi, Button, Details, EmptyState, Notice, When, cx } from '../../shared/ui.tsx';
+import { Bidi, Button, Details, EmptyState, INPUT, Notice, When, cx } from '../../shared/ui.tsx';
+import type { BrowserProfilesResponse } from '../../../../contracts/browser.ts';
 import { browserApi } from './api.ts';
+import { profilesPath } from './savedApi.ts';
 import { CONTROLLER_SHORT, ownerText } from './text.ts';
 
 // The project's browsers: who uses each, who drives it, when it closes by itself; start one or close one.
@@ -12,12 +15,14 @@ export function SessionList({ data, projectId, sessionId, selected, onSelect, on
   onSelect: (s: BrowserSessionView) => void; onChanged: () => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [profileId, setProfileId] = useState('');
+  const profiles = useResource<BrowserProfilesResponse>(profilesPath(projectId)).data?.profiles ?? [];
   const open = data.sessions.filter((s) => s.status !== 'closed');
   const run = async (key: string, f: () => Promise<unknown>, failed: string) => {
     setBusy(key);
     try { await f(); onChanged(); } catch (e) { toastError(failed, e); } finally { setBusy(null); }
   };
-  const start = () => run('start', async () => onSelect(await browserApi.start(projectId)), 'The browser did not start');
+  const start = () => run('start', async () => onSelect(await browserApi.start(projectId, profileId || undefined)), 'The browser did not start');
   const full = open.length >= data.max;
   return (
     <div className="space-y-2">
@@ -42,6 +47,14 @@ export function SessionList({ data, projectId, sessionId, selected, onSelect, on
             })}
           </ul>
         )}
+      {profiles.length > 0 && (
+        <label className="grid max-w-xs gap-1 text-note text-muted">Open with a saved profile
+          <select className={INPUT} value={profileId} onChange={(e) => setProfileId(e.target.value)}>
+            <option value="">None, a fresh browser</option>
+            {profiles.map((p) => <option key={p.id} value={p.id} disabled={p.inUse}>{p.name}{p.inUse ? ' (in use)' : ''}</option>)}
+          </select>
+        </label>
+      )}
       <Button icon={Plus} busy={busy === 'start'} disabled={busy !== null || full || Boolean(data.problem)} aria-describedby={data.problem ? 'browser-problem' : undefined}
         onClick={() => void start()} className="min-h-[44px] disabled:border-dashed disabled:opacity-70">Open a browser</Button>
       {data.problem && (

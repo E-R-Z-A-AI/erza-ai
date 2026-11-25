@@ -8,7 +8,7 @@ import type { CardRow, Integrated, IntegrateMode, NewCardRow, ProjectBindings, P
 
 // Phase 2: the board's starts, copies and git, each from a feature's public export.
 export interface ProjectWork {
-  ready(projectId: string, met?: (blockerId: string) => Promise<boolean>): Promise<string[]>;
+  ready(projectId: string, met?: (blockerId: string) => Promise<boolean>, inRun?: { ids: ReadonlySet<string>; running: ReadonlySet<string> }): Promise<string[]>;
   admit(projectId: string, cardId: string): Promise<void>;
   working(projectId: string, cardId: string, sessionId: string, own: string[]): Promise<void>;
   ended(projectId: string, cardId: string, to: 'in_review' | 'blocked' | 'todo', reason: string | null, sessions: string[]): Promise<boolean>;
@@ -133,16 +133,20 @@ function phaseTwo(s: Wired, w: ProjectWork, rootOf: (projectId: string) => strin
   return {
     ready: async (r) => {
       const root = rootOf(r.projectId);
-      const ids = await w.ready(r.projectId, r.dependsOn === 'integrated' ? (b) => integrated(r.runId, root, b) : undefined);
+      const running = r.running ?? [];
+      const inRun = r.exclude ? { ids: new Set(r.exclude), running: new Set(running) } : undefined;
+      const ids = await w.ready(r.projectId, r.dependsOn === 'integrated' ? (b) => integrated(r.runId, root, b) : undefined, inRun);
       const cards = new Map((await s.board.list(r.projectId)).map((c) => [c.id, c]));
+      const writesOf = (c: BoardCard | undefined) => (c?.links.task ? s.kit.find(r.projectId, c.links.task)?.writes ?? [] : []);
       const cap = Math.max(0, Math.min(r.max ?? Infinity, w.freeSlots(), w.freeCopies()));
       const alone = (r.undeclared ?? w.undeclared) === 'alone';
+      if (alone && running.some((id) => !writesOf(cards.get(id)).length)) return [];
       const out: ReadyItem[] = [];
       for (const id of ids) {
         const c = cards.get(id);
         if (!c || out.length >= cap) continue;
-        const writes = c.links.task ? s.kit.find(r.projectId, c.links.task)?.writes ?? [] : [];
-        if (alone && !writes.length && out.length) continue;
+        const writes = writesOf(c);
+        if (alone && !writes.length && out.length + running.length) continue;
         out.push({ cardId: c.id, label: s.label(r.projectId, c.number), title: c.title, writes });
         if (alone && !writes.length) break;
       }

@@ -46,8 +46,10 @@ export interface TurnSandbox {
   stamp: SandboxStamp;
   claude?: { instructions: string; spawn: (options: SpawnOptions, hooks: { files: string[]; onStderr: (text: string) => void; onPid: (pid: number) => void }) => SpawnedProcess; disallowedTools: string[] };
   codex?: { config: Record<string, unknown> };
+  // Under a network policy: what the sandbox still lets the runtime reach without ERZA's proxy, in plain words.
+  direct?: string[];
 }
-export type SandboxPrep = (runtime: string, input: { root: string; projectId?: string; mode: ProviderMode; mcpServers: McpLaunch[]; risky?: boolean; unattended?: boolean; strict?: boolean; withoutIsolation?: boolean }) => Promise<TurnSandbox | null>;
+export type SandboxPrep = (runtime: string, input: { root: string; projectId?: string; mode: ProviderMode; mcpServers: McpLaunch[]; risky?: boolean; unattended?: boolean; strict?: boolean; withoutIsolation?: boolean; egress?: { allow: string[] | null; deny: string[] } }) => Promise<TurnSandbox | null>;
 
 // One turn's handle: an adapter reports only through emit and asks only through requestApproval.
 export interface TurnContext {
@@ -73,11 +75,15 @@ export interface TurnContext {
   projectSettings?: boolean;
   // Added to the runtime's inherited environment: the harness kit's HARNESS_* identity, never a secret.
   env?: Record<string, string>;
+  // ERZA's proxy variables when the policy limits the network, also given where a project's own settings could replace env.
+  networkEnv?: Record<string, string>;
   // Absent: no limit. ERZA enforces the minutes itself; an adapter passes on the steps and money its runtime can limit.
   ceiling?: RunCeiling;
   signal: AbortSignal;
   // The session's handoff record as it stands now; an adapter tells it again after the runtime compacts, so no decision is lost to the summary.
   recordText?: () => string | null;
+  // An agent that lists the commands it takes per session reports their names here.
+  advertiseCommands?: (names: string[]) => void;
   emit: (event: SessionEventBody) => void;
   // key names one model call, so a call reported again replaces its earlier figure.
   reportUsage?: (key: string, model: string | undefined, usage: Record<string, number>) => void;

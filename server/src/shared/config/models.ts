@@ -20,6 +20,9 @@ export interface ModelsConfig {
   modelChatKeepAlive: string;
   modelChatContextTokens: number;
   modelChatPrewarm: boolean;
+  modelChatWarmFreshMs: number;
+  ollamaPath: string | null;
+  ollamaStartWaitMs: number;
   providerLimit: number;
   modelCatalogFile: string;
   modelCatalogUserFile: string;
@@ -84,16 +87,19 @@ export function modelsConfig(env: NodeJS.ProcessEnv, { dataDir }: ConfigContext)
     modelRedactCloud: flag(env, 'ACC_MODEL_REDACT_CLOUD', true),
     dataGuard: flag(env, 'ACC_DATA_GUARD', true),
     dataGuardMode: choice(env, 'ACC_DATA_GUARD_MODE', ['block', 'warn'] as const, 'block'),
-    dataGuardSinks: list(env.ACC_DATA_GUARD_SINKS ?? 'WebFetch,WebSearch,mcp__erza-tools__browser_open,mcp__erza-tools__browser_navigate,mcp__erza-tools__browser_tabs,mcp__erza-tools__browser_type,mcp__erza-tools__browser_select,erza-tools/browser_open,erza-tools/browser_navigate,erza-tools/browser_tabs,erza-tools/browser_type,erza-tools/browser_select'),
+    dataGuardSinks: list(env.ACC_DATA_GUARD_SINKS ?? 'WebFetch,WebSearch,mcp__erza-tools__browser_open,mcp__erza-tools__browser_navigate,mcp__erza-tools__browser_tabs,mcp__erza-tools__browser_type,mcp__erza-tools__browser_select,mcp__erza-tools__browser_upload,erza-tools/browser_open,erza-tools/browser_navigate,erza-tools/browser_tabs,erza-tools/browser_type,erza-tools/browser_select,erza-tools/browser_upload'),
     modelActivityWindowMs: int(env, 'ACC_MODEL_ACTIVITY_WINDOW_MS', 60_000),
     modelFieldChars: int(env, 'ACC_MODEL_FIELD_CHARS', 500),
     modelOcrPrompt: env.ACC_MODEL_OCR_PROMPT ?? 'Transcribe all text in this document as Markdown. Keep headings, lists and tables, and write each language as it appears. Reply with the Markdown only.',
     modelChatTemperature: fraction(env, 'ACC_MODEL_CHAT_TEMPERATURE', 0),
     modelChatMaxTokens: int(env, 'ACC_MODEL_CHAT_MAX_TOKENS', 1_024),
     // Ollama's keep_alive: a duration such as 30m, seconds, or a negative number for always; empty leaves Ollama's default.
-    modelChatKeepAlive: env.ACC_MODEL_CHAT_KEEP_ALIVE ?? '',
+    modelChatKeepAlive: env.ACC_MODEL_CHAT_KEEP_ALIVE ?? '30m',
     modelChatContextTokens: int(env, 'ACC_MODEL_CHAT_CONTEXT_TOKENS', 8_192, 0),
-    modelChatPrewarm: flag(env, 'ACC_MODEL_CHAT_PREWARM', false),
+    modelChatPrewarm: flag(env, 'ACC_MODEL_CHAT_PREWARM', true),
+    modelChatWarmFreshMs: int(env, 'ACC_MODEL_CHAT_WARM_FRESH_MS', 60_000, 0),
+    ollamaPath: env.ACC_OLLAMA_PATH || null,
+    ollamaStartWaitMs: int(env, 'ACC_OLLAMA_START_WAIT_MS', 20_000, 0),
     providerLimit: int(env, 'ACC_PROVIDER_LIMIT', 50),
     modelCatalogFile: env.ACC_MODEL_CATALOG_FILE ?? path.resolve(import.meta.dirname, '../../features/models/catalog.json'),
     modelCatalogUserFile: env.ACC_MODEL_CATALOG_USER_FILE ?? path.join(dataDir, 'model-catalog.json'),

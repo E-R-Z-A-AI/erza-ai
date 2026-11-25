@@ -5,6 +5,7 @@ import { sandboxConfig, type SandboxConfig } from './config/sandbox.ts';
 import { personasConfig, type PersonasConfig } from './config/personas.ts';
 import { cliAgentsConfig, type CliAgentsConfig } from './config/cli-agents.ts';
 import { agentEnvConfig, type AgentEnvConfig } from './config/agent-env.ts';
+import { agentEgressConfig, type AgentEgressConfig } from './config/agent-egress.ts';
 import { policyConfig, type PolicyConfig } from './config/policy.ts';
 import { sessionsConfig, type SessionsConfig } from './config/sessions.ts';
 import { memoryConfig, type MemoryConfig } from './config/memory.ts';
@@ -29,6 +30,7 @@ import { sessionSearchConfig, type SessionSearchConfig } from './config/session-
 import { platformConfig, type PlatformConfig } from './config/platform.ts';
 import { executorConfig, type ExecutorConfig } from './config/executor.ts';
 import { voiceConfig, type VoiceConfig } from './config/voice.ts';
+import { voiceSpeechConfig, type VoiceSpeechConfig } from './config/voice-speech.ts';
 import { backgroundConfig, type BackgroundConfig } from './config/background.ts';
 import { graphConfig, type GraphConfig } from './config/graph.ts';
 import { workflowProjectConfig, type WorkflowProjectConfig } from './config/workflow-project.ts';
@@ -73,6 +75,7 @@ export type Config = CoreConfig &
   PersonasConfig &
   CliAgentsConfig &
   AgentEnvConfig &
+  AgentEgressConfig &
   PolicyConfig &
   SessionsConfig &
   MemoryConfig &
@@ -124,6 +127,7 @@ export type Config = CoreConfig &
   TasksConfig &
   CodeSandboxConfig &
   VoiceConfig &
+  VoiceSpeechConfig &
   SampleConfig &
   BrowserConfig &
   DesktopConfig;
@@ -160,6 +164,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ...personasConfig(env, ctx),
     ...cliAgentsConfig(env),
     ...agentEnvConfig(env),
+    ...agentEgressConfig(env),
     ...policyConfig(env, ctx),
     ...sessionsConfig(env, ctx),
     ...memoryConfig(env, ctx),
@@ -184,6 +189,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ...platformConfig(env, ctx),
     ...executorConfig(env, ctx),
     ...voiceConfig(env),
+    ...voiceSpeechConfig(env, ctx),
     ...sampleConfig(env),
     ...graphConfig(env),
     ...workflowProjectConfig(env),

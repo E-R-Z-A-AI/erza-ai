@@ -334,6 +334,8 @@ async function runTurn(ctx: TurnContext, options: ClaudeOptions): Promise<void> 
         ...(denied.length || sandbox?.disallowedTools.length ? { disallowedTools: [...denied, ...(sandbox?.disallowedTools ?? [])] } : {}),
         // Settings from the user only, and an allowlist of tools rather than a list of writing ones to deny, so a tool added later stays out.
         ...(ctx.study ? { settingSources: ['user' as const], tools: options.studyTools ?? [] } : sources ? { settingSources: sources } : {}),
+        // Flag settings outrank the project's and the user's, so their env cannot point the CLI past ERZA's proxy.
+        ...(ctx.networkEnv ? { settings: { env: ctx.networkEnv } } : {}),
         ...(ctx.resume ? { resume: ctx.resume } : {}),
         ...(model ? { model } : {}),
         ...(ctx.ceiling?.turns ? { maxTurns: ctx.ceiling.turns } : {}),

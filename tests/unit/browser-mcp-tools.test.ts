@@ -15,7 +15,7 @@ function setup(answer: () => unknown) {
 }
 
 describe('the browser MCP tools', () => {
-  it('registers exactly the fourteen browser tools', () => {
+  it('registers exactly the browser tools', () => {
     expect([...setup(() => ({ text: '' })).tools.keys()].sort()).toEqual([...ERZA_BROWSER_TOOLS].sort());
   });
 

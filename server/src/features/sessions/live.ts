@@ -5,7 +5,7 @@ import type { TurnEstimate } from './live-cost.ts';
 import type { WrittenPaths } from './written-paths.ts';
 
 // What the effective policy says for one turn, read when the turn starts.
-export interface TurnPolicy { deniedTiers: readonly PersonaDeniable[]; dataGuard: { on: boolean; mode: 'block' | 'warn' }; approvalRequired?: readonly string[] }
+export interface TurnPolicy { deniedTiers: readonly PersonaDeniable[]; dataGuard: { on: boolean; mode: 'block' | 'warn' }; approvalRequired?: readonly string[]; egressHosts?: { allow: string[] | null; deny: string[] } }
 
 // A session as the manager holds it while ERZA runs: the saved record and what only lives in memory.
 export interface Live {
@@ -36,6 +36,8 @@ export interface Live {
   overBudget?: string;
   // Refusals by ERZA's own checks in the running turn; the breaker stops the turn at the setting.
   refusals?: number;
+  // Hosts ERZA's network proxy has refused in this session, so each is audited and shown once.
+  egressRefused?: Set<string>;
   // The runtime moved the session into a mode that acts without asking while it ran unsandboxed; the next turn must be sandboxed or refused.
   escalated?: boolean;
   estimate?: TurnEstimate;

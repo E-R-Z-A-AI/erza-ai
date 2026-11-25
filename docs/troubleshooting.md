@@ -29,7 +29,7 @@ No embeddings service is set up. Open **Models** and set up **Search by meaning*
 
 ## The first answer from a local model is slow
 
-The first call loads the model into memory, which can take a while for a large model. Later calls are fast until Ollama unloads it. For the quick assistant, set `ACC_MODEL_CHAT_KEEP_ALIVE=30m` (or `-1` to keep it loaded) and `ACC_MODEL_CHAT_PREWARM=1` to load it when ERZA starts. A call that takes longer than `ACC_MODEL_TIMEOUT_MS` (2 minutes) fails.
+The first call loads the model into memory, which can take a while for a large model. Later calls are fast until Ollama unloads it. ERZA loads the chat model when it starts, keeps it loaded for `ACC_MODEL_CHAT_KEEP_ALIVE` (30 minutes; `-1` keeps it loaded), and a quick-assistant request waits for a load in progress (`ACC_ASSISTANT_WARM_WAIT_MS`). A call that takes longer than `ACC_MODEL_TIMEOUT_MS` (2 minutes) fails.
 
 ## A chat seems stuck
 

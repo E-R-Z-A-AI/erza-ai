@@ -36,6 +36,8 @@ import { loadCatalog } from '../models/index.ts';
 import { SESSION_TOKEN_ENV, SessionTokens } from '../../shared/session-tokens.ts';
 import { TOKEN_HEADER } from '../../shared/security.ts';
 import { progressReading } from './context-share.ts';
+import { ACP_COMPACT_NAME } from './providers/acp-commands.ts';
+import { egressLevelText, onceEach, startTurnEgress, type TurnEgress } from './egress.ts';
 
 const TITLE_CHARS = loadConfig().sessionTitleChars;
 const clipTitle = (line: string) => (line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS - 1).trimEnd()}…` : line);
@@ -509,7 +511,10 @@ export class SessionManager {
   compactBlock(id: string): SessionError | null {
     const live = this.require(id);
     const adapter = this.providers.get(live.record.provider);
-    if (!adapter?.descriptor.capabilities.compact) return new SessionError(`${adapter?.descriptor.name ?? live.record.provider} cannot compact a conversation from here.`, 422);
+    if (!adapter?.descriptor.capabilities.compact && !(adapter?.descriptor.id === 'acp' && live.record.agentCommands?.includes(ACP_COMPACT_NAME))) {
+      const why = adapter?.descriptor.id !== 'acp' ? 'cannot compact a conversation from here.' : live.record.agentCommands ? 'did not list a compact command for this session.' : 'has not listed its commands yet; send a message first.';
+      return new SessionError(`${adapter?.descriptor.name ?? live.record.provider} ${why}`, 422);
+    }
     if (this.config.handoffBlockCompact) return new SessionError('Compacting is turned off (ACC_HANDOFF_BLOCK_COMPACT), so ERZA hands the work to a fresh session instead.', 422);
     return isActiveSession(live.record.status) ? new SessionError('This session is still running.', 409) : null;
   }
@@ -702,10 +707,24 @@ export class SessionManager {
       }
       if (secret) launch = { ...launch, keyEnv: STORED_KEY_ENV };
     }
+    let egress: TurnEgress | null = null;
+    try {
+      egress = await startTurnEgress(this.config, { runtime: adapter.descriptor.id, launch, lists: policy.egressHosts ?? { allow: null, deny: [] }, onRefused: onceEach(live.egressRefused ??= new Set(), (host, why) => {
+        this.audit({ actor: 'agent', area: 'sessions', action: 'network refused', projectId: r.projectId, sessionId: r.id, detail: host, outcome: 'refused' });
+        this.emit(live, { kind: 'log', text: `Network: ERZA's proxy refused ${host} (${why}).` });
+      }) });
+    } catch (e) {
+      clearTimeout(clock);
+      if (live.abort === abort) live.abort = null;
+      this.emit(live, { kind: 'error', message: `The turn did not start: this project's policy limits the network, and ERZA's proxy could not start: ${(e as Error).message}` });
+      this.emit(live, { kind: 'status', status: 'failed' });
+      return;
+    }
     let sandbox: TurnSandbox | null = null;
     if (this.sandboxer) {
       const mode = adapter.descriptor.modes.find((m) => m.value === r.mode) ?? { value: r.mode, label: r.mode, note: '' };
-      try { sandbox = await this.sandboxer(adapter.descriptor.id, { root: r.root, projectId: r.projectId, mode, mcpServers, unattended, ...(r.withoutIsolation ? { withoutIsolation: true } : {}), ...(live.escalated ? { risky: true, strict: true } : {}) }); } catch (e) {
+      try { sandbox = await this.sandboxer(adapter.descriptor.id, { root: r.root, projectId: r.projectId, mode, mcpServers, unattended, ...(r.withoutIsolation ? { withoutIsolation: true } : {}), ...(live.escalated ? { risky: true, strict: true } : {}), ...(egress ? { egress: egress.lists } : {}) }); } catch (e) {
+        void egress?.proxy.close();
         clearTimeout(clock);
         if (live.abort === abort) live.abort = null;
         this.emit(live, { kind: 'error', message: `The turn did not start: ${(e as Error).message}` });
@@ -717,6 +736,7 @@ export class SessionManager {
         if (!sandbox.stamp.active && !sandbox.stamp.quiet) this.emit(live, { kind: 'log', text: sandbox.stamp.note });
       }
     }
+    if (egress) this.emit(live, { kind: 'log', text: egressLevelText(sandbox, { noProxy: this.config.agentEgressNoProxy, bridged: mcpServers.some((m) => m.viaBridge) }) });
     live.guard.tighten(policy.dataGuard);
     live.refusals = 0;
     delete r.breaker;
@@ -738,9 +758,11 @@ export class SessionManager {
       ...(unattended ? { unattended: true } : {}),
       ...(unattended && this.settingsReviewed(r.projectId) ? { projectSettings: true } : {}),
       ...(hasCeiling(ceiling) ? { ceiling } : {}),
-      env: { ...harnessIdentityEnv(r), ...(secret ? { [STORED_KEY_ENV]: secret } : {}) },
+      env: { ...harnessIdentityEnv(r), ...egress?.env, ...(secret ? { [STORED_KEY_ENV]: secret } : {}) },
+      ...(egress ? { networkEnv: egress.env } : {}),
       signal: abort.signal,
       recordText: () => this.recordText(r.id),
+      advertiseCommands: (names) => { if (open) r.agentCommands = names; },
       reportUsage: (key, model, usage) => { if (open) this.watchLive(live, key, model, usage); },
       emit: (event) => {
         if (!open) return;
@@ -803,6 +825,7 @@ export class SessionManager {
       open = false;
       live.ask = undefined;
       this.tokens.revoke(sessionToken);
+      void egress?.proxy.close();
       clearTimeout(clock);
       live.estimate = undefined;
       r.liveCostUsd = undefined;

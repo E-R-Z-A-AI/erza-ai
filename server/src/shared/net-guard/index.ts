@@ -3,6 +3,8 @@ export { hostEntry, ListableRefusal, NetGuard, type NetGuardOptions, type Pinned
 export { guardedFetch } from './pinned-fetch.ts';
 export { startForwardProxy, type ForwardProxy, type ForwardProxyOptions } from './forward-proxy.ts';
 export { networkEntry, LINK_LOCAL_RANGES, type NetworkEntry } from './entry.ts';
+export { deniedAddress, egressRefusal, hasEgressLists, normalHost, ruleMatches, type EgressLists } from './egress-rules.ts';
+export { startPolicyProxy, type PolicyProxy, type PolicyProxyOptions } from './policy-proxy.ts';
 
 import { NetGuard } from './guard.ts';
 import { guardedFetch } from './pinned-fetch.ts';

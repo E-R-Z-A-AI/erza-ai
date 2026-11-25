@@ -214,6 +214,12 @@ export function validateWorkflow(raw: unknown, lang: ExpressionLanguage, refs: R
   if (!def.settings?.singleRun && def.nodes.some((n) => n.type === 'trigger.file')) err('A file change starts this workflow by itself; set "One run at a time" so its own run never starts it again.', { pointer: '/settings/singleRun' });
   const merges = def.nodes.some((n) => n.type === 'git.integrate' && (n.config as { mode?: string } | null)?.mode === 'merge');
   for (const [i, n] of def.nodes.entries()) if (n.type === 'board.ready' && (n.config as { dependsOn?: string } | null)?.dependsOn === 'integrated' && !merges) err('Waiting cards join when their blocker is merged into the run\'s branch, so this workflow needs a git.integrate step in merge mode.', { nodeId: n.id, pointer: `/nodes/${i}/config/dependsOn` });
+  for (const [i, n] of def.nodes.entries()) {
+    const refill = n.type === 'flow.map' ? (n.config as { refill?: { config?: { dependsOn?: string } } } | null)?.refill : undefined;
+    if (!refill) continue;
+    if (refs.mapRolling !== true) err('Refill is switched off on this computer (ACC_WORKFLOW_MAP_ROLLING), so this loop runs only the items it starts with.', { nodeId: n.id, pointer: `/nodes/${i}/config/refill` }, 'warning');
+    if (refill.config?.dependsOn === 'integrated' && !merges) err("Waiting cards join when their blocker is merged into the run's branch, so this workflow needs a git.integrate step in merge mode.", { nodeId: n.id, pointer: `/nodes/${i}/config/refill/config/dependsOn` });
+  }
   const waitMax = refs.approvalWaitMaxMs === undefined ? null : Math.floor(refs.approvalWaitMaxMs / 60_000);
   if (waitMax !== null && (def.settings?.approvalWaitMinutes ?? 0) > waitMax) err(`A request waits at most ${waitMax} minutes (ACC_WORKFLOW_APPROVAL_WAIT_MAX_MS).`, { pointer: '/settings/approvalWaitMinutes' });
   for (const key of Object.keys(def.state)) if (!written.has(key)) err(`State "${key}" is declared but no node writes it.`, { pointer: `/state/${key}` }, 'warning');

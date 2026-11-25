@@ -1,5 +1,6 @@
 // A stand-in ACP agent (https://agentclientprotocol.com), JSON-RPC 2.0 over stdio, so the ACP adapter can be tested
 // without a model. The prompt picks the script: "permission", "hang" (waits until cancelled), or a plain answer.
+// FAKE_ACP_COMMANDS (a JSON list of names) is what it advertises as slash commands after a session starts.
 // Every message it receives is appended to the file FAKE_ACP_LOG names, when set.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +13,9 @@ const waiting = new Map();
 const ask = (method, params) => new Promise((resolve) => { const id = nextId++; waiting.set(id, resolve); send({ id, method, params }); });
 const update = (sessionId, u) => send({ method: 'session/update', params: { sessionId, update: u } });
 const say = (sessionId, text) => update(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } });
+const advertise = (sessionId) => {
+  if (process.env.FAKE_ACP_COMMANDS) update(sessionId, { sessionUpdate: 'available_commands_update', availableCommands: JSON.parse(process.env.FAKE_ACP_COMMANDS).map((name) => ({ name, description: name })) });
+};
 let cwd = process.cwd();
 let pendingPrompt = null;
 
@@ -78,11 +82,12 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (msg.id !== undefined && !msg.method) { waiting.get(msg.id)?.(msg.result ?? {}); waiting.delete(msg.id); return; }
   switch (msg.method) {
     case 'initialize': send({ id: msg.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true, mcpCapabilities: { http: false, sse: false } }, authMethods: [] } }); return;
-    case 'session/new': cwd = msg.params.cwd; send({ id: msg.id, result: { sessionId: 'acp-session-1' } }); return;
+    case 'session/new': cwd = msg.params.cwd; send({ id: msg.id, result: { sessionId: 'acp-session-1' } }); advertise('acp-session-1'); return;
     case 'session/load':
       cwd = msg.params.cwd;
       say(msg.params.sessionId, 'replayed from before');
       send({ id: msg.id, result: {} });
+      advertise(msg.params.sessionId);
       return;
     case 'session/prompt': void prompt(msg.id, msg.params); return;
     case 'session/cancel':

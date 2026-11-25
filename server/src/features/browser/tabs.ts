@@ -1,10 +1,11 @@
-import type { Page } from 'playwright-core';
+import type { Download, Page } from 'playwright-core';
 import type { BrowserTab } from '../../../../contracts/browser.ts';
 import { HttpError } from '../../shared/http.ts';
 import { addressRefusal } from './classify.ts';
 import type { Fills } from './inspect.ts';
 
-export interface Tab { id: string; page: Page; fills: Fills; armedUntil: number }
+// secrets: a saved sign-in ERZA typed here, masked in everything read back to the agent from any tab of the session.
+export interface Tab { id: string; page: Page; fills: Fills; armedUntil: number; secrets: string[] }
 
 export interface TabHost {
   tabs: Map<string, Tab>;
@@ -13,7 +14,7 @@ export interface TabHost {
   notes: string[];
 }
 
-export interface TabEvents { changed: () => void; maxTabs: number; navTimeoutMs: number }
+export interface TabEvents { changed: () => void; maxTabs: number; navTimeoutMs: number; download?: (d: Download) => void }
 
 // Every page of the context becomes a tab here, popups included; one past the limit is closed at once.
 export function adopt(host: TabHost, page: Page, on: TabEvents): Tab | null {
@@ -22,11 +23,15 @@ export function adopt(host: TabHost, page: Page, on: TabEvents): Tab | null {
     void page.close().catch(() => {});
     return null;
   }
-  const tab: Tab = { id: `t${++host.nextTab}`, page, fills: new Map(), armedUntil: 0 };
+  const tab: Tab = { id: `t${++host.nextTab}`, page, fills: new Map(), armedUntil: 0, secrets: [] };
   host.tabs.set(tab.id, tab);
   if (!host.active || !host.tabs.has(host.active)) host.active = tab.id;
   page.on('dialog', (d) => { host.notes.push(`The page showed a ${d.type()} dialog; ERZA dismissed it.`); void d.dismiss().catch(() => {}); });
-  page.on('download', (d) => { host.notes.push('A download was cancelled: the ERZA browser does not download files yet.'); void d.cancel().catch(() => {}); });
+  page.on('download', (d) => {
+    if (on.download) return on.download(d);
+    host.notes.push('A download was cancelled: the ERZA browser keeps downloads only while the file store is on (ACC_WORKFLOW_FILES and ACC_BROWSER_DOWNLOADS).');
+    void d.cancel().catch(() => {});
+  });
   page.on('framenavigated', (f) => { if (f === page.mainFrame()) { tab.fills.clear(); on.changed(); } });
   page.on('close', () => {
     host.tabs.delete(tab.id);

@@ -14,7 +14,7 @@ async function empty(path: string, method: string, body?: unknown): Promise<void
 }
 
 export const browserApi = {
-  start: (projectId: string, url?: string) => api<BrowserSessionView>('/api/browser/sessions', { method: 'POST', body: { projectId, ...(url ? { url } : {}) } }),
+  start: (projectId: string, profileId?: string) => api<BrowserSessionView>('/api/browser/sessions', { method: 'POST', body: { projectId, ...(profileId ? { profileId } : {}) } }),
   get: (id: string) => api<BrowserSessionView>(base(id)),
   close: (id: string) => empty(base(id), 'DELETE'),
   control: (id: string, body: BrowserControlRequest) => api<BrowserSessionView>(`${base(id)}/control`, { method: 'POST', body }),

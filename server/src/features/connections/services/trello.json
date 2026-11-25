@@ -1,0 +1,184 @@
+{
+  "id": "trello",
+  "name": "Trello",
+  "category": "work",
+  "icon": "kanban",
+  "brand": "trello",
+  "docs": "https://developer.atlassian.com/cloud/trello/rest/api-group-cards/",
+  "summary": "Create and move cards and comment on them with your API key and token.",
+  "baseUrl": "https://api.trello.com/1",
+  "auth": {
+    "kind": "basic",
+    "query": {
+      "user": "key",
+      "pass": "token"
+    }
+  },
+  "setup": {
+    "console": "https://trello.com/power-ups/admin",
+    "steps": [
+      "Create a Power-Up (or open your existing one), then API key; copy the API key as the username below.",
+      "On the same page choose to generate a Token, authorize it, and copy it as the password below.",
+      "For webhooks: create one with POST /1/tokens/<token>/webhooks pointing at the address shown on the connection; put the Power-Up secret into the signing secret. Trello checks the address with a HEAD request, so ERZA must be reachable first."
+    ]
+  },
+  "signingSecret": {
+    "label": "API secret",
+    "help": "The secret next to your API key on the Power-Up page. Trello signs each delivery with it plus the callback address."
+  },
+  "check": {
+    "path": "/members/me"
+  },
+  "actions": [
+    {
+      "id": "create-card",
+      "title": "Create a card",
+      "summary": "Adds a card to a list.",
+      "method": "POST",
+      "path": "/cards",
+      "body": {
+        "idList": "{list_id}",
+        "name": "{name}",
+        "desc": "{description}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "list_id": {
+            "type": "string",
+            "title": "List id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Card title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "required": [
+          "list_id",
+          "name"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id",
+          "url": "url"
+        }
+      }
+    },
+    {
+      "id": "move-card",
+      "title": "Move a card",
+      "summary": "Moves a card to another list.",
+      "method": "PUT",
+      "path": "/cards/{card_id}",
+      "body": {
+        "idList": "{list_id}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "title": "Card id"
+          },
+          "list_id": {
+            "type": "string",
+            "title": "Target list id"
+          }
+        },
+        "required": [
+          "card_id",
+          "list_id"
+        ]
+      },
+      "output": {
+        "extract": {
+          "id": "id",
+          "list": "idList"
+        }
+      }
+    },
+    {
+      "id": "add-comment",
+      "title": "Comment on a card",
+      "summary": "Adds a comment to a card.",
+      "method": "POST",
+      "path": "/cards/{card_id}/actions/comments",
+      "body": {
+        "text": "{text}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "title": "Card id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Comment"
+          }
+        },
+        "required": [
+          "card_id",
+          "text"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook",
+      "id": "card-created",
+      "title": "Card created",
+      "summary": "Starts when a card is created on a watched board.",
+      "event": {
+        "from": "body",
+        "name": "action.type",
+        "equals": "createCard"
+      },
+      "verify": {
+        "scheme": "hmac-sha1",
+        "header": "x-trello-webhook",
+        "signed": "{body}{url}",
+        "encoding": "base64"
+      },
+      "deliveryId": {
+        "from": "body",
+        "name": "action.id"
+      }
+    },
+    {
+      "kind": "webhook",
+      "id": "card-updated",
+      "title": "Card changed or moved",
+      "summary": "Starts when a card is edited or moved.",
+      "event": {
+        "from": "body",
+        "name": "action.type",
+        "equals": "updateCard"
+      },
+      "verify": {
+        "scheme": "hmac-sha1",
+        "header": "x-trello-webhook",
+        "signed": "{body}{url}",
+        "encoding": "base64"
+      },
+      "deliveryId": {
+        "from": "body",
+        "name": "action.id"
+      }
+    }
+  ]
+}

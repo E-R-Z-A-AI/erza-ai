@@ -1,0 +1,18 @@
+.apv { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.9rem 1rem; border-radius: var(--radius-panel, 16px); background: var(--bubble); border: 1px solid var(--rule); }
+.apv.risky { border-color: color-mix(in srgb, var(--warn) 55%, var(--rule)); }
+.apv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.8125rem; color: var(--muted); }
+.apv-where { min-width: 0; overflow-wrap: anywhere; }
+.apv-risk { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.apv-q { margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+.apv-why { margin: 0; font-size: 0.875rem; color: var(--muted); }
+.apv-data { margin: 0; max-height: 9rem; overflow: auto; padding: 0.5rem 0.65rem; border-radius: 12px; background: var(--paper); border: 1px solid var(--rule); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.apv-then { display: grid; gap: 0.4rem; margin: 0; font-size: 0.875rem; }
+.apv-then dt { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; color: var(--faint); }
+.apv-then dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+@media (min-width: 40rem) { .apv-then { grid-template-columns: 1fr 1fr; gap: 1rem; } }
+.apv-note { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.75rem; font-weight: 500; color: var(--faint); }
+.apv-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.apv-actions button { flex: 1 1 8rem; }
+.apv-done { margin: 0; padding: 0.55rem 0.75rem; border-radius: 12px; font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
+.apv-done.ok { background: var(--ok-soft); color: var(--ok); }
+.apv-done.no { background: var(--bubble-hi); color: var(--ink); }

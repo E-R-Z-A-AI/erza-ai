@@ -1,0 +1,109 @@
+{
+  "id": "invoice-triage",
+  "title": "Invoice triage",
+  "summary": "Reads an invoice, summarises what it is and what is due, asks you to approve, then posts the summary to Slack.",
+  "category": "business-ops",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object", "required": ["invoice"],
+      "properties": {
+        "invoice": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "summary": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      },
+      "posted": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.manual",
+        "config": {}
+      },
+      {
+        "id": "summarise",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Summarise this invoice: supplier, amount, due date and anything unusual. Be brief.",
+          "output": "summary"
+        }
+      },
+      {
+        "id": "approve",
+        "type": "human.approval",
+        "config": {
+          "message": "Post this invoice summary to the team?"
+        }
+      },
+      {
+        "id": "post",
+        "type": "http.request",
+        "config": {
+          "method": "POST",
+          "url": "{{secret.SLACK_WEBHOOK_URL}}",
+          "output": "posted",
+          "body": {
+            "lang": "cel",
+            "src": "string(state.summary)"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "summarise",
+        "toPort": "in"
+      },
+      {
+        "from": "summarise",
+        "fromPort": "next",
+        "to": "approve",
+        "toPort": "in"
+      },
+      {
+        "from": "approve",
+        "fromPort": "approved",
+        "to": "post",
+        "toPort": "in"
+      },
+      {
+        "from": "approve",
+        "fromPort": "rejected",
+        "to": "end",
+        "toPort": "in"
+      },
+      {
+        "from": "post",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

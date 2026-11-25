@@ -1,0 +1,12 @@
+{
+  "git":    ["Git/cmd/git.exe", "git.exe"],
+  "pwsh":   ["PowerShell/7/pwsh.exe", "pwsh.exe"],
+  "docker": ["Docker/Docker/resources/bin/docker.exe", "docker.exe"],
+  "ollama": ["Ollama/ollama.exe", "ollama.exe"],
+  "winget": ["winget.exe"],
+  "claude": ["claude.exe", "node_modules/@anthropic-ai/claude-code/bin/claude.exe", "node_modules/@anthropic-ai/claude-code/cli.js"],
+  "codex":  ["codex.exe", "node_modules/@openai/codex/bin/codex.js"],
+  "gemini": ["gemini.exe", "node_modules/@google/gemini-cli/bundle/gemini.js"],
+  "agy":    ["agy.exe"],
+  "grok":   ["grok.exe", "node_modules/@xai-official/grok/bin/grok-bootstrap.js"]
+}

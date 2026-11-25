@@ -1,0 +1,12 @@
+#!/bin/sh
+# The workflow with the best interpreter here (interpreter.sh):  sh .claude/scripts/workflow/workflow <command> [args]
+# PowerShell runs workflow.ps1, every command; the bash port, workflow.sh, runs the commands it has and names the rest.
+here=${0%/*}
+. "$here/interpreter.sh"
+interpreter=$(harness_interpreter)
+case "$interpreter" in
+    pwsh|powershell) harness_run_ps1 "$interpreter" "$here/workflow.ps1" "$@" ;;
+    bash) exec bash "$here/workflow.sh" "$@" ;;
+esac
+echo "workflow: no interpreter here (PowerShell 7, Windows PowerShell or bash). Install PowerShell 7: https://aka.ms/powershell" >&2
+exit 3

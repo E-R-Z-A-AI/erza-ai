@@ -1,0 +1,126 @@
+{
+  "id": "draft-and-critique",
+  "title": "Draft and critique",
+  "summary": "One model drafts a piece, a second pass critiques it, and you approve the revised version.",
+  "category": "content-research",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object", "required": ["brief"],
+      "properties": {
+        "brief": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "draft": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      },
+      "critique": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      },
+      "final": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.manual",
+        "config": {}
+      },
+      {
+        "id": "draft",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Write a first draft from the brief in the inputs.",
+          "output": "draft"
+        }
+      },
+      {
+        "id": "critique",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Critique state.draft: list the three most important problems.",
+          "output": "critique"
+        }
+      },
+      {
+        "id": "revise",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Rewrite state.draft to fix the problems in state.critique.",
+          "output": "final"
+        }
+      },
+      {
+        "id": "approve",
+        "type": "human.approval",
+        "config": {
+          "message": "Is the revised piece ready to use?"
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "draft",
+        "toPort": "in"
+      },
+      {
+        "from": "draft",
+        "fromPort": "next",
+        "to": "critique",
+        "toPort": "in"
+      },
+      {
+        "from": "critique",
+        "fromPort": "next",
+        "to": "revise",
+        "toPort": "in"
+      },
+      {
+        "from": "revise",
+        "fromPort": "next",
+        "to": "approve",
+        "toPort": "in"
+      },
+      {
+        "from": "approve",
+        "fromPort": "approved",
+        "to": "end",
+        "toPort": "in"
+      },
+      {
+        "from": "approve",
+        "fromPort": "rejected",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

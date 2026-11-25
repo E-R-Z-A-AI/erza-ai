@@ -1,0 +1,259 @@
+{
+  "id": "jira",
+  "name": "Jira Cloud",
+  "category": "developer",
+  "icon": "ticket",
+  "brand": "jira",
+  "docs": "https://developer.atlassian.com/cloud/jira/platform/rest/v3/intro/",
+  "summary": "Create, search, transition and comment on issues in Jira Cloud with your email and an API token.",
+  "baseUrl": "https://{domain}.atlassian.net",
+  "settings": {
+    "domain": {
+      "label": "Jira site name (the part before .atlassian.net)",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,62}$",
+      "example": "my-team"
+    }
+  },
+  "auth": {
+    "kind": "basic"
+  },
+  "check": {
+    "path": "/rest/api/3/myself"
+  },
+  "actions": [
+    {
+      "id": "create-issue",
+      "title": "Create an issue",
+      "summary": "Creates an issue in a project.",
+      "method": "POST",
+      "path": "/rest/api/3/issue",
+      "body": {
+        "fields": {
+          "project": {
+            "key": "{project}"
+          },
+          "summary": "{summary}",
+          "issuetype": {
+            "name": "{issue_type}"
+          }
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project key"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "issue_type": {
+            "type": "string",
+            "title": "Type (Task, Bug...)"
+          }
+        },
+        "required": [
+          "project",
+          "summary",
+          "issue_type"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "key": "key",
+          "id": "id"
+        }
+      }
+    },
+    {
+      "id": "search-issues",
+      "title": "Search issues",
+      "summary": "Finds issues with a JQL query.",
+      "method": "GET",
+      "path": "/rest/api/3/search/jql",
+      "query": {
+        "jql": "{jql}",
+        "maxResults": "{limit}",
+        "fields": "summary,status,assignee"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "jql": {
+            "type": "string",
+            "title": "JQL"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "jql"
+        ]
+      },
+      "output": {
+        "extract": "issues"
+      }
+    },
+    {
+      "id": "add-comment",
+      "title": "Comment on an issue",
+      "summary": "Adds a plain-text comment.",
+      "method": "POST",
+      "path": "/rest/api/3/issue/{issue}/comment",
+      "body": {
+        "body": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{text}"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "title": "Issue key"
+          },
+          "text": {
+            "type": "string",
+            "title": "Comment"
+          }
+        },
+        "required": [
+          "issue",
+          "text"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id"
+        }
+      }
+    },
+    {
+      "id": "get-transitions",
+      "title": "List transitions of an issue",
+      "summary": "Shows the moves an issue can make, with their ids.",
+      "method": "GET",
+      "path": "/rest/api/3/issue/{issue}/transitions",
+      "input": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "title": "Issue key"
+          }
+        },
+        "required": [
+          "issue"
+        ]
+      },
+      "output": {
+        "extract": "transitions"
+      }
+    },
+    {
+      "id": "transition-issue",
+      "title": "Transition an issue",
+      "summary": "Moves an issue along its workflow by transition id.",
+      "method": "POST",
+      "path": "/rest/api/3/issue/{issue}/transitions",
+      "body": {
+        "transition": {
+          "id": "{transition_id}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "title": "Issue key"
+          },
+          "transition_id": {
+            "type": "string",
+            "title": "Transition id"
+          }
+        },
+        "required": [
+          "issue",
+          "transition_id"
+        ]
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook",
+      "id": "issue-created",
+      "title": "Issue created",
+      "summary": "Starts when an issue is created.",
+      "event": {
+        "from": "body",
+        "name": "webhookEvent",
+        "equals": "jira:issue_created"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "x-hub-signature",
+        "prefix": "sha256=",
+        "signed": "{body}",
+        "encoding": "hex"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "x-atlassian-webhook-identifier"
+      }
+    },
+    {
+      "kind": "webhook",
+      "id": "issue-updated",
+      "title": "Issue updated",
+      "summary": "Starts when an issue changes.",
+      "event": {
+        "from": "body",
+        "name": "webhookEvent",
+        "equals": "jira:issue_updated"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "x-hub-signature",
+        "prefix": "sha256=",
+        "signed": "{body}",
+        "encoding": "hex"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "x-atlassian-webhook-identifier"
+      }
+    }
+  ],
+  "setup": {
+    "console": "https://id.atlassian.com/manage-profile/security/api-tokens",
+    "steps": [
+      "Create an API token at the address above.",
+      "Connect with your Atlassian email as the username and the token as the password; the site name is the part before .atlassian.net.",
+      "For webhooks: Jira settings, System, WebHooks, Create a WebHook, set its URL to the address shown on the connection and a Secret, and put the same secret into the signing secret."
+    ]
+  },
+  "signingSecret": {
+    "label": "Webhook secret",
+    "help": "The Secret typed when creating the Jira webhook. Jira signs each delivery with it (X-Hub-Signature)."
+  }
+}

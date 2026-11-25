@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "commands": {},
+  "run": {
+    "commandTimeoutSeconds": 1800,
+    "maxOutputCharacters": 20000,
+    "runsDirectory": "artifacts/workflow-runs",
+    "reportPath": "artifacts/harness-report.html"
+  },
+  "projectGraph": {
+    "enabled": false,
+    "csprojGlobs": []
+  },
+  "knowledge": {
+    "root": ".agents",
+    "entryDocuments": ["AGENTS.md"],
+    "indexPath": ".agents/index.generated.json",
+    "excludePaths": [".agents/skills/", ".agents/metrics/"],
+    "transientDocuments": [".agents/handoff/", ".agents/proposals/"],
+    "retiredTerms": [],
+    "retiredTermsExempt": [".agents/decisions/", ".agents/proposals/", ".agents/tasks/"],
+    "maxLines": 700,
+    "maxLinesExempt": [".agents/proposals/", ".agents/specs/"],
+    "noDatedHeadingsUnder": [".agents/modules/", ".agents/map/", ".agents/HARNESS.md"]
+  },
+  "productPaths": "^(?!\\.agents/|\\.claude/|\\.codex/|\\.git/).+",
+  "protectedPaths": [
+    { "pattern": "(^|/)\\.env[^/]*$", "reason": "a secrets file" },
+    { "pattern": "(^|/)secrets/", "reason": "a secrets directory" }
+  ],
+  "derived": [],
+  "scopes": []
+}

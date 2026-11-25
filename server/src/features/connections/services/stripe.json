@@ -1,0 +1,69 @@
+{
+  "id": "stripe",
+  "name": "Stripe",
+  "category": "payments",
+  "icon": "credit-card",
+  "brand": "stripe",
+  "docs": "https://docs.stripe.com/api",
+  "summary": "Read customers, charges and payments, create customers, and refund payments (asks you first).",
+  "baseUrl": "https://api.stripe.com",
+  "auth": { "kind": "bearer" },
+  "setup": {
+    "console": "https://dashboard.stripe.com/apikeys",
+    "steps": [
+      "In the Stripe Dashboard open Developers, API keys, and choose Create restricted key.",
+      "Give it only what you will use: Customers (read, or write to create), Charges and PaymentIntents (read), Refunds (write, only if you refund).",
+      "Copy the key (it starts with rk_) into the box below. Prefer a test-mode key while you build.",
+      "For the payment triggers, add a webhook endpoint in Stripe pointing at the address shown on the connection, and paste its signing secret (whsec_...) on the connection."
+    ]
+  },
+  "signingSecret": { "label": "Webhook signing secret", "help": "The whsec_ secret of your Stripe webhook endpoint. Stripe signs every delivery with it." },
+  "check": { "path": "/v1/balance" },
+  "actions": [
+    {
+      "id": "list-customers", "title": "List customers", "summary": "Reads customers, optionally by email.",
+      "method": "GET", "path": "/v1/customers", "query": { "limit": "{limit}", "email": "{email}" },
+      "input": { "type": "object", "properties": { "limit": { "type": "integer", "title": "How many (1 to 100)" }, "email": { "type": "string", "title": "Email" } } },
+      "output": { "extract": "data" }
+    },
+    {
+      "id": "list-charges", "title": "List charges", "summary": "Reads recent charges, optionally for one customer.",
+      "method": "GET", "path": "/v1/charges", "query": { "limit": "{limit}", "customer": "{customer}" },
+      "input": { "type": "object", "properties": { "limit": { "type": "integer", "title": "How many (1 to 100)" }, "customer": { "type": "string", "title": "Customer id" } } },
+      "output": { "extract": "data" }
+    },
+    {
+      "id": "list-payment-intents", "title": "List payment intents", "summary": "Reads recent payment intents, optionally for one customer.",
+      "method": "GET", "path": "/v1/payment_intents", "query": { "limit": "{limit}", "customer": "{customer}" },
+      "input": { "type": "object", "properties": { "limit": { "type": "integer", "title": "How many (1 to 100)" }, "customer": { "type": "string", "title": "Customer id" } } },
+      "output": { "extract": "data" }
+    },
+    {
+      "id": "create-customer", "title": "Create a customer", "summary": "Adds a customer.",
+      "method": "POST", "path": "/v1/customers", "bodyFormat": "form", "body": { "email": "{email}", "name": "{name}", "description": "{description}", "metadata": "{metadata}" },
+      "input": { "type": "object", "properties": { "email": { "type": "string", "title": "Email" }, "name": { "type": "string", "title": "Name" }, "description": { "type": "string", "title": "Description" }, "metadata": { "type": "object", "title": "Metadata" } } },
+      "output": { "extract": { "id": "id", "email": "email" } }
+    },
+    {
+      "id": "refund", "title": "Refund a payment", "summary": "Returns money to the customer; leave the amount empty to refund the whole payment.",
+      "method": "POST", "path": "/v1/refunds", "bodyFormat": "form", "body": { "payment_intent": "{payment_intent}", "amount": "{amount}", "reason": "{reason}" },
+      "input": { "type": "object", "properties": { "payment_intent": { "type": "string", "title": "Payment intent id" }, "amount": { "type": "integer", "title": "Amount in the smallest unit (cents)" }, "reason": { "type": "string", "title": "Reason (duplicate, fraudulent, requested_by_customer)" } }, "required": ["payment_intent"] },
+      "risky": "send",
+      "output": { "extract": { "id": "id", "status": "status", "amount": "amount" } }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook", "id": "payment-succeeded", "title": "Payment succeeded", "summary": "Starts on a payment_intent.succeeded event.",
+      "event": { "from": "body", "name": "type", "equals": "payment_intent.succeeded" },
+      "verify": { "scheme": "timestamped-v1", "header": "stripe-signature", "signed": "{t}.{body}", "encoding": "hex" },
+      "deliveryId": { "from": "body", "name": "id" }
+    },
+    {
+      "kind": "webhook", "id": "charge-refunded", "title": "Charge refunded", "summary": "Starts on a charge.refunded event.",
+      "event": { "from": "body", "name": "type", "equals": "charge.refunded" },
+      "verify": { "scheme": "timestamped-v1", "header": "stripe-signature", "signed": "{t}.{body}", "encoding": "hex" },
+      "deliveryId": { "from": "body", "name": "id" }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "source": "docs",
+  "action": "reply-to-comment",
+  "request": {
+    "method": "POST",
+    "path": "/v21.0/2001_3001/comments"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "2001_3002"
+    }
+  }
+}

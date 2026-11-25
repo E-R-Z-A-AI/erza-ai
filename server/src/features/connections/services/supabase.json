@@ -1,0 +1,71 @@
+{
+  "id": "supabase",
+  "name": "Supabase",
+  "category": "data",
+  "icon": "database",
+  "docs": "https://supabase.com/docs/guides/api",
+  "summary": "Select, insert, update and delete rows in a Supabase table over its REST API, with the project's API key.",
+  "baseUrl": "https://{project}.supabase.co",
+  "settings": {
+    "project": { "label": "Project reference", "pattern": "^[a-z0-9]{6,40}$", "example": "abcdefghijklmnop" },
+    "table": { "label": "Default table", "pattern": "^[a-z_][a-z0-9_]{0,62}$", "example": "notes" },
+    "watch_column": { "label": "Column the new-row trigger orders by", "pattern": "^[a-z_][a-z0-9_]{0,62}$", "example": "created_at" }
+  },
+  "auth": { "kind": "api_key", "in": "header", "name": "apikey", "alsoBearer": true },
+  "setup": {
+    "console": "https://supabase.com/dashboard/project/_/settings/api",
+    "steps": [
+      "Open your project in Supabase, Project Settings, API, and copy the project reference (the first part of the project URL).",
+      "Copy the anon public key and turn on Row Level Security with policies for the tables ERZA uses. Do not use the service_role key: it bypasses every policy.",
+      "Enter the project reference, the default table and the key. A query that returns no rows can mean a policy hides them."
+    ]
+  },
+  "limits": { "buckets": { "default": { "perMinute": 600 } }, "concurrent": 4 },
+  "actions": [
+    {
+      "id": "select-rows", "title": "Select rows", "summary": "Reads rows of a table, optionally only those matching one filter, page by page.",
+      "method": "GET", "path": "/rest/v1/{table}", "query": { "select": "{select}", "{column}": "{op}.{value}" },
+      "input": { "type": "object", "properties": {
+        "table": { "type": "string", "title": "Table (the default if empty)", "pattern": "^[a-z_][a-z0-9_]{0,62}$" },
+        "select": { "type": "string", "title": "Columns (comma-separated, * for all)", "pattern": "^[a-z0-9_*,]{1,300}$" },
+        "column": { "type": "string", "title": "Filter column", "pattern": "^(?!(?:select|order|limit|offset|or|and|not|on_conflict|columns)$)[a-z][a-z0-9_]{0,62}$" },
+        "op": { "type": "string", "title": "Filter operator", "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in"] },
+        "value": { "type": "string", "title": "Filter value" } } },
+      "untrusted": true,
+      "paginate": { "mode": "offset", "param": "offset", "size": { "param": "limit", "value": 100 }, "itemsPath": "." }
+    },
+    {
+      "id": "insert-rows", "title": "Insert rows", "summary": "Inserts one row or a list of rows into a table and returns what was stored.",
+      "method": "POST", "path": "/rest/v1/{table}", "headers": { "Prefer": "return=representation" }, "body": "{rows}",
+      "input": { "type": "object", "properties": {
+        "table": { "type": "string", "title": "Table (the default if empty)", "pattern": "^[a-z_][a-z0-9_]{0,62}$" },
+        "rows": { "type": "array", "title": "Rows (a list of objects)" } }, "required": ["rows"] }
+    },
+    {
+      "id": "update-rows", "title": "Update rows", "summary": "Changes the given columns in every row matching a required filter and returns them.",
+      "method": "PATCH", "path": "/rest/v1/{table}", "query": { "{column}": "{op}.{value}" }, "headers": { "Prefer": "return=representation" }, "body": "{values}",
+      "input": { "type": "object", "properties": {
+        "table": { "type": "string", "title": "Table (the default if empty)", "pattern": "^[a-z_][a-z0-9_]{0,62}$" },
+        "values": { "type": "object", "title": "New values (column: value)" },
+        "column": { "type": "string", "title": "Filter column", "pattern": "^(?!(?:select|order|limit|offset|or|and|not|on_conflict|columns)$)[a-z][a-z0-9_]{0,62}$" },
+        "op": { "type": "string", "title": "Filter operator", "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in"] },
+        "value": { "type": "string", "title": "Filter value" } }, "required": ["values", "column", "op", "value"] }
+    },
+    {
+      "id": "delete-rows", "title": "Delete rows", "summary": "Deletes every row matching a required filter and returns the rows that were removed.",
+      "method": "DELETE", "path": "/rest/v1/{table}", "query": { "{column}": "{op}.{value}" }, "headers": { "Prefer": "return=representation" }, "risky": "delete",
+      "input": { "type": "object", "properties": {
+        "table": { "type": "string", "title": "Table (the default if empty)", "pattern": "^[a-z_][a-z0-9_]{0,62}$" },
+        "column": { "type": "string", "title": "Filter column", "pattern": "^(?!(?:select|order|limit|offset|or|and|not|on_conflict|columns)$)[a-z][a-z0-9_]{0,62}$" },
+        "op": { "type": "string", "title": "Filter operator", "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in"] },
+        "value": { "type": "string", "title": "Filter value" } }, "required": ["column", "op", "value"] }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling", "id": "new-row", "title": "New row", "summary": "Starts when a row is added to the default table, ordered by the watched column.",
+      "request": { "path": "/rest/v1/{table}", "query": { "select": "*", "order": "{watch_column}.desc", "limit": "25" } },
+      "idPath": "id"
+    }
+  ]
+}

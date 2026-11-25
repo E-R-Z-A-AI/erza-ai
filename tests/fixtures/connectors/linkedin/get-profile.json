@@ -1,0 +1,20 @@
+{
+  "source": "docs",
+  "request": {
+    "method": "GET",
+    "path": "/v2/userinfo"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "sub": "AbC123xyz",
+      "name": "Sample Member",
+      "given_name": "Sample",
+      "family_name": "Member",
+      "locale": {
+        "country": "US",
+        "language": "en"
+      }
+    }
+  }
+}

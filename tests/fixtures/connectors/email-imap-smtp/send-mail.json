@@ -1,0 +1,12 @@
+{
+  "source": "docs",
+  "action": "send-mail",
+  "request": {
+    "method": "SMTP",
+    "path": "MAIL FROM, RCPT TO, DATA"
+  },
+  "response": {
+    "status": 0,
+    "body": "250 OK queued"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "source": "docs",
+  "action": "list-instagram-media",
+  "request": {
+    "method": "GET",
+    "path": "/v21.0/17841400000000000/media"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "18000000000000001",
+          "caption": "A photo",
+          "media_type": "IMAGE",
+          "permalink": "https://www.instagram.com/p/abc/"
+        }
+      ]
+    }
+  }
+}

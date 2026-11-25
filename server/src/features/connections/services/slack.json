@@ -1,0 +1,250 @@
+{
+  "id": "slack",
+  "name": "Slack",
+  "category": "chat",
+  "icon": "message-square",
+  "docs": "https://api.slack.com/methods",
+  "summary": "Post and reply to messages, look up people and read channels in a Slack workspace.",
+  "baseUrl": "https://slack.com",
+  "auth": {
+    "kind": "oauth2",
+    "authorizeUrl": "https://slack.com/oauth/v2/authorize",
+    "tokenUrl": "https://slack.com/api/oauth.v2.access",
+    "revokeUrl": "https://slack.com/api/auth.revoke",
+    "pkce": false,
+    "scopeSeparator": ","
+  },
+  "setup": {
+    "console": "https://api.slack.com/apps",
+    "steps": [
+      "Open the Slack API apps page and choose Create New App, From scratch. Pick a name and your workspace.",
+      "Under OAuth and Permissions, in Redirect URLs, add exactly: {redirectUri}",
+      "Under Basic Information, App Credentials, copy the Client ID and the Client Secret into the boxes below.",
+      "To start workflows from Slack messages, also open Event Subscriptions, switch it on, and give it the address shown on the connection once it is connected; the Signing Secret on Basic Information goes into the connection.",
+      "Uploading a file is not offered: Slack retired files.upload, and its replacement takes three calls in a row, which one action cannot do."
+    ]
+  },
+  "signingSecret": {
+    "label": "Signing secret",
+    "help": "Basic Information, App Credentials, Signing Secret. It proves each event really came from Slack."
+  },
+  "check": {
+    "path": "/api/auth.test"
+  },
+  "failure": {
+    "path": "ok",
+    "equals": false,
+    "messagePath": "error"
+  },
+  "actions": [
+    {
+      "id": "post-message",
+      "title": "Post a message",
+      "summary": "Posts text to a channel as the app.",
+      "method": "POST",
+      "path": "/api/chat.postMessage",
+      "body": {
+        "channel": "{channel}",
+        "text": "{text}",
+        "thread_ts": "{thread_ts}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "title": "Channel id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Message"
+          },
+          "thread_ts": {
+            "type": "string",
+            "title": "Reply in thread (timestamp)"
+          }
+        },
+        "required": [
+          "channel",
+          "text"
+        ]
+      },
+      "scopes": [
+        "chat:write"
+      ],
+      "risky": "send",
+      "output": {
+        "extract": {
+          "ts": "ts",
+          "channel": "channel"
+        }
+      }
+    },
+    {
+      "id": "list-channels",
+      "title": "List channels",
+      "summary": "Lists the public channels of the workspace.",
+      "method": "GET",
+      "path": "/api/conversations.list",
+      "query": {
+        "limit": "{limit}",
+        "types": "public_channel"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        }
+      },
+      "scopes": [
+        "channels:read"
+      ],
+      "output": {
+        "extract": "channels"
+      }
+    },
+    {
+      "id": "reply-in-thread",
+      "title": "Reply in a thread",
+      "summary": "Replies to a message by its timestamp.",
+      "method": "POST",
+      "path": "/api/chat.postMessage",
+      "body": {
+        "channel": "{channel}",
+        "thread_ts": "{thread_ts}",
+        "text": "{text}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "title": "Channel id"
+          },
+          "thread_ts": {
+            "type": "string",
+            "title": "Timestamp of the message to reply to"
+          },
+          "text": {
+            "type": "string",
+            "title": "Reply"
+          }
+        },
+        "required": [
+          "channel",
+          "thread_ts",
+          "text"
+        ]
+      },
+      "scopes": [
+        "chat:write"
+      ],
+      "risky": "send",
+      "output": {
+        "extract": {
+          "ts": "ts",
+          "channel": "channel"
+        }
+      }
+    },
+    {
+      "id": "lookup-user",
+      "title": "Look up a user",
+      "summary": "Finds a person by user id.",
+      "method": "GET",
+      "path": "/api/users.info",
+      "query": {
+        "user": "{user}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "User id"
+          }
+        },
+        "required": [
+          "user"
+        ]
+      },
+      "scopes": [
+        "users:read"
+      ],
+      "output": {
+        "extract": {
+          "id": "user.id",
+          "name": "user.real_name",
+          "is_bot": "user.is_bot"
+        }
+      }
+    },
+    {
+      "id": "lookup-user-by-email",
+      "title": "Look up a user by email",
+      "summary": "Finds a person by email address.",
+      "method": "GET",
+      "path": "/api/users.lookupByEmail",
+      "query": {
+        "email": "{email}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "scopes": [
+        "users:read.email"
+      ],
+      "output": {
+        "extract": {
+          "id": "user.id",
+          "name": "user.real_name"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook",
+      "id": "message-posted",
+      "title": "Message posted",
+      "summary": "Starts when a message is posted in a channel the app is in (Events API).",
+      "scopes": [
+        "channels:history"
+      ],
+      "event": {
+        "from": "body",
+        "name": "event.type",
+        "equals": "message"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "x-slack-signature",
+        "prefix": "v0=",
+        "signed": "v0:{header.x-slack-request-timestamp}:{body}",
+        "timestampHeader": "x-slack-request-timestamp",
+        "encoding": "hex"
+      },
+      "challenge": {
+        "whenPath": "type",
+        "equals": "url_verification",
+        "replyPath": "challenge"
+      },
+      "deliveryId": {
+        "from": "body",
+        "name": "event_id"
+      }
+    }
+  ]
+}

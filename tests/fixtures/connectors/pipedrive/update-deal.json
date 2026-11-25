@@ -1,0 +1,22 @@
+{
+  "source": "docs",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/deals/42"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "id": 42,
+        "title": "New deal",
+        "value": 1200,
+        "currency": "EUR",
+        "status": "won",
+        "add_time": "2026-11-20 10:00:00",
+        "abcd1234": "custom value"
+      }
+    }
+  }
+}

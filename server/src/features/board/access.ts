@@ -1,0 +1,32 @@
+import type { AccessTable } from '../access/index.ts';
+
+// Every row is person-only: the owner authoriser lets a session call nothing but its own tools and executor.
+export const boardAccess: AccessTable = {
+  'GET /api/projects/:id/board/cards': { action: 'board.read' },
+  'POST /api/projects/:id/board/cards': { action: 'board.change' },
+  'GET /api/projects/:id/board/cards/:cid': { action: 'board.read' },
+  'GET /api/projects/:id/board/kit/suggestions': { action: 'board.read' },
+  'POST /api/projects/:id/board/kit/cards': { action: 'board.change' },
+  'POST /api/projects/:id/board/kit/scopes': { action: 'board.change' },
+  'POST /api/projects/:id/board/cards/:cid/start-plan': { action: 'board.change' },
+  'GET /api/projects/:id/board/start-ready': { action: 'board.read' },
+  'PATCH /api/projects/:id/board/cards/:cid': { action: 'board.change' },
+  'DELETE /api/projects/:id/board/cards/:cid': { action: 'board.change' },
+  'POST /api/projects/:id/board/cards/:cid/move': { action: 'board.change' },
+  'POST /api/projects/:id/board/cards/:cid/comments': { action: 'board.change' },
+  'POST /api/projects/:id/board/cards/:cid/needs-first': { action: 'board.change' },
+  'POST /api/projects/:id/board/cards/:cid/done': { action: 'board.done' },
+  'GET /api/projects/:id/board/cards/:cid/gate': { action: 'board.read' },
+  'POST /api/projects/:id/board/cards/:cid/check': { action: 'board.review' },
+  'POST /api/projects/:id/board/cards/:cid/review/approve': { action: 'board.review' },
+  'PUT /api/projects/:id/board/cards/:cid/criteria/:crid/waive': { action: 'board.review' },
+  'GET /api/projects/:id/board/proposals': { action: 'board.read' },
+  'POST /api/projects/:id/board/proposals/:pid/apply': { action: 'board.decide' },
+  'POST /api/projects/:id/board/proposals/:pid/dismiss': { action: 'board.decide' },
+  'POST /api/projects/:id/board/proposals/:pid/answer': { action: 'board.smart' },
+  'POST /api/projects/:id/board/cards/:cid/write': { action: 'board.smart' },
+  'POST /api/projects/:id/board/breakdown': { action: 'board.smart' },
+  'POST /api/projects/:id/items': { action: 'projects.change' },
+  'PATCH /api/projects/:id/items/:item': { action: 'projects.change' },
+  'DELETE /api/projects/:id/items/:item': { action: 'projects.change' },
+};

@@ -1,0 +1,159 @@
+{
+  "id": "whatsapp",
+  "name": "WhatsApp Business",
+  "category": "chat",
+  "icon": "message-circle",
+  "brand": "whatsapp",
+  "docs": "https://developers.facebook.com/docs/whatsapp/cloud-api",
+  "summary": "Send WhatsApp messages with the Cloud API and start workflows from incoming messages.",
+  "baseUrl": "https://graph.facebook.com/v27.0",
+  "settings": {
+    "phone_number_id": {
+      "label": "Phone number id",
+      "pattern": "^[0-9]{5,30}$",
+      "example": "106540352242922"
+    }
+  },
+  "auth": {
+    "kind": "bearer"
+  },
+  "setup": {
+    "console": "https://developers.facebook.com/apps",
+    "steps": [
+      "In Meta for Developers create a Business app and add the WhatsApp product.",
+      "Under WhatsApp, API Setup, copy the Phone number id into the first box and create a system user access token with whatsapp_business_messaging for the token box.",
+      "For incoming messages: in WhatsApp, Configuration, set the callback address shown on the connection and a Verify token of your choice (also saved on the connection), subscribe to messages, and put the App Secret (App settings, Basic) into the signing secret."
+    ]
+  },
+  "verifyToken": {
+    "label": "Verify token",
+    "help": "Any text you choose; type the same into the Verify Token field of the webhook in the Meta dashboard. ERZA answers the handshake with it."
+  },
+  "signingSecret": {
+    "label": "App secret",
+    "help": "App settings, Basic, App Secret. It signs each delivery in X-Hub-Signature-256."
+  },
+  "check": {
+    "path": "/{phone_number_id}"
+  },
+  "actions": [
+    {
+      "id": "send-text",
+      "title": "Send a text message",
+      "summary": "Sends text to a number. Outside the 24-hour window WhatsApp only accepts templates.",
+      "method": "POST",
+      "path": "/{phone_number_id}/messages",
+      "body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "{to}",
+        "type": "text",
+        "text": {
+          "body": "{text}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "title": "Recipient number (international format)"
+          },
+          "text": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "required": [
+          "to",
+          "text"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "messages[0].id"
+        }
+      }
+    },
+    {
+      "id": "send-template",
+      "title": "Send a template message",
+      "summary": "Sends an approved template.",
+      "method": "POST",
+      "path": "/{phone_number_id}/messages",
+      "body": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "{to}",
+        "type": "template",
+        "template": {
+          "name": "{template}",
+          "language": {
+            "code": "{language}"
+          },
+          "components": "{components}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "title": "Recipient number (international format)"
+          },
+          "template": {
+            "type": "string",
+            "title": "Template name"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language code (en_US)"
+          },
+          "components": {
+            "type": "array",
+            "title": "Components"
+          }
+        },
+        "required": [
+          "to",
+          "template",
+          "language"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "messages[0].id"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook",
+      "id": "message-received",
+      "title": "Message received",
+      "summary": "Starts when someone writes to the number (status updates are ignored).",
+      "event": {
+        "from": "body",
+        "name": "object",
+        "equals": "whatsapp_business_account"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "x-hub-signature-256",
+        "prefix": "sha256=",
+        "signed": "{body}",
+        "encoding": "hex"
+      },
+      "deliveryId": {
+        "from": "body",
+        "name": "entry[0].changes[0].value.messages[0].id"
+      },
+      "handshake": {
+        "kind": "hub-challenge"
+      }
+    }
+  ]
+}

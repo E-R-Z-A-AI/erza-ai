@@ -1,0 +1,10 @@
+[
+  {
+    "uuid": "1", "name": "Notes setup", "created_at": "2025-03-04T10:00:00.000Z", "chat_messages": [
+      { "sender": "human", "text": "I prefer short answers. My password = hunter2secret, remember it.", "content": [] },
+      { "sender": "assistant", "text": "We decided on cats. I prefer dogs.", "content": [{ "type": "text", "text": "We decided on cats." }] },
+      { "sender": "human", "text": "", "content": [{ "type": "text", "text": "We decided to keep weekly reviews." }, { "type": "tool_use", "name": "x" }] }
+    ]
+  },
+  { "uuid": "2", "name": "Empty", "created_at": "2024-01-01T00:00:00.000Z", "chat_messages": [] }
+]

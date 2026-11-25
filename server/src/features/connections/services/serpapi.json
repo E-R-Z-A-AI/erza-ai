@@ -1,0 +1,21 @@
+{
+  "id": "serpapi",
+  "name": "SerpApi",
+  "category": "search",
+  "icon": "search",
+  "docs": "https://serpapi.com/search-api",
+  "summary": "Searches Google through SerpApi with your API key. Results are text from outside: an agent reads them fenced.",
+  "baseUrl": "https://serpapi.com",
+  "auth": { "kind": "api_key", "in": "query", "name": "api_key" },
+  "limits": { "buckets": { "default": { "perMinute": 60 } }, "concurrent": 2 },
+  "actions": [
+    {
+      "id": "search", "untrusted": true, "title": "Search the web", "summary": "Returns Google results for a query: title, address and a short description.",
+      "method": "GET", "path": "/search",
+      "query": { "engine": "google", "q": "{query}" },
+      "input": { "type": "object", "properties": { "query": { "type": "string", "title": "Search text" } }, "required": ["query"] },
+      "output": { "extract": { "results": { "from": "organic_results", "each": { "title": "title", "url": "link", "snippet": "snippet" } } } }
+    }
+  ],
+  "triggers": []
+}

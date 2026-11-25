@@ -1,0 +1,303 @@
+{
+  "id": "google-drive",
+  "name": "Google Drive",
+  "category": "files",
+  "icon": "hard-drive",
+  "brand": "googledrive",
+  "docs": "https://developers.google.com/drive/api/reference/rest/v3",
+  "summary": "Find files, upload a text file, make folders and share files in Google Drive.",
+  "baseUrl": "https://www.googleapis.com",
+  "auth": {
+    "kind": "oauth2",
+    "authorizeUrl": "https://accounts.google.com/o/oauth2/v2/auth",
+    "tokenUrl": "https://oauth2.googleapis.com/token",
+    "revokeUrl": "https://oauth2.googleapis.com/revoke",
+    "pkce": true,
+    "scopeSeparator": " ",
+    "authorizeParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    }
+  },
+  "setup": {
+    "console": "https://console.cloud.google.com/apis/credentials",
+    "steps": [
+      "Open the Google Cloud console and create a project, or pick one you already use (one project can serve every Google service in ERZA).",
+      "Under APIs and services, Library, find the Google Drive API and choose Enable.",
+      "Under OAuth consent screen (Google Auth platform, Branding), choose External, fill in an app name and your email, and under Audience add yourself as a test user. While the app is in testing Google renews sign-ins every 7 days; publish it to avoid that.",
+      "Under Credentials, choose Create credentials, OAuth client ID, and pick the type Web application.",
+      "Under Authorized redirect URIs add exactly: {redirectUri}",
+      "Create it, then copy the client ID and the client secret into the boxes below. Google may warn that the app is unverified when you sign in: choose Advanced, then continue, since it is your own app."
+    ]
+  },
+  "check": {
+    "path": "/drive/v3/about?fields=user"
+  },
+  "actions": [
+    {
+      "id": "list-files",
+      "title": "List files",
+      "summary": "Lists the most recently changed files, optionally narrowed with a Drive query.",
+      "method": "GET",
+      "path": "/drive/v3/files",
+      "query": {
+        "q": "{query}",
+        "pageSize": "{limit}",
+        "orderBy": "modifiedTime desc",
+        "fields": "files(id,name,mimeType,modifiedTime,webViewLink,parents)"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Drive query (optional, e.g. FOLDER_ID in parents)"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        }
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/drive.metadata.readonly"
+      ],
+      "output": {
+        "extract": "files"
+      }
+    },
+    {
+      "id": "search-files",
+      "title": "Search files",
+      "summary": "Finds files whose name contains some text.",
+      "method": "GET",
+      "path": "/drive/v3/files",
+      "query": {
+        "q": "name contains '{text}' and trashed = false",
+        "pageSize": "{limit}",
+        "orderBy": "modifiedTime desc",
+        "fields": "files(id,name,mimeType,modifiedTime,webViewLink,parents)"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text in the name (no apostrophes or backslashes)"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/drive.metadata.readonly"
+      ],
+      "output": {
+        "extract": "files"
+      }
+    },
+    {
+      "id": "upload-text-file",
+      "title": "Upload a text file",
+      "summary": "Creates a plain-text file, optionally inside a folder.",
+      "method": "POST",
+      "path": "/upload/drive/v3/files",
+      "query": {
+        "uploadType": "multipart",
+        "fields": "id,name,webViewLink"
+      },
+      "body": {
+        "$related": [
+          {
+            "type": "application/json; charset=UTF-8",
+            "body": {
+              "name": "{name}",
+              "mimeType": "text/plain",
+              "parents": [
+                "{folder_id}"
+              ]
+            }
+          },
+          {
+            "type": "text/plain; charset=UTF-8",
+            "body": "{content}"
+          }
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "File name"
+          },
+          "content": {
+            "type": "string",
+            "title": "Text"
+          },
+          "folder_id": {
+            "type": "string",
+            "title": "Folder id (optional)"
+          }
+        },
+        "required": [
+          "name",
+          "content"
+        ]
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/drive.file"
+      ],
+      "output": {
+        "extract": {
+          "id": "id",
+          "name": "name",
+          "url": "webViewLink"
+        }
+      }
+    },
+    {
+      "id": "create-folder",
+      "title": "Create a folder",
+      "summary": "Creates a folder, optionally inside another folder.",
+      "method": "POST",
+      "path": "/drive/v3/files",
+      "query": {
+        "fields": "id,name,webViewLink"
+      },
+      "body": {
+        "name": "{name}",
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [
+          "{parent_id}"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Folder name"
+          },
+          "parent_id": {
+            "type": "string",
+            "title": "Parent folder id (optional)"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/drive.file"
+      ],
+      "output": {
+        "extract": {
+          "id": "id",
+          "name": "name",
+          "url": "webViewLink"
+        }
+      }
+    },
+    {
+      "id": "share-file",
+      "title": "Share a file",
+      "summary": "Gives a person, a domain or anyone with the link access to a file.",
+      "method": "POST",
+      "path": "/drive/v3/files/{id}/permissions",
+      "query": {
+        "sendNotificationEmail": "{notify}"
+      },
+      "body": {
+        "role": "{role}",
+        "type": "{type}",
+        "emailAddress": "{email}",
+        "domain": "{domain}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "File id"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role (reader, commenter or writer)"
+          },
+          "type": {
+            "type": "string",
+            "title": "Who (user, domain or anyone)"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email (for user)"
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain (for domain)"
+          },
+          "notify": {
+            "type": "boolean",
+            "title": "Email the person"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "type"
+        ]
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/drive"
+      ],
+      "risky": "share",
+      "output": {
+        "extract": {
+          "id": "id",
+          "role": "role",
+          "type": "type"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling",
+      "id": "file-changed",
+      "title": "File added or changed",
+      "summary": "Starts when a file is created or changed; checked on an interval with the Drive changes feed.",
+      "request": {
+        "path": "/drive/v3/changes",
+        "query": {
+          "pageSize": "100",
+          "includeRemoved": "false",
+          "fields": "nextPageToken,newStartPageToken,changes(fileId,time,file(id,name,mimeType,modifiedTime,webViewLink))"
+        }
+      },
+      "itemsPath": "changes",
+      "idPath": "fileId+time",
+      "scopes": [
+        "https://www.googleapis.com/auth/drive.metadata.readonly"
+      ],
+      "cursor": {
+        "param": "pageToken",
+        "path": "newStartPageToken",
+        "from": "body",
+        "start": {
+          "path": "/drive/v3/changes/startPageToken",
+          "valuePath": "startPageToken"
+        },
+        "page": {
+          "param": "pageToken",
+          "path": "nextPageToken"
+        }
+      }
+    }
+  ]
+}

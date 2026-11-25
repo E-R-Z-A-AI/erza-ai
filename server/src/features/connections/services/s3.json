@@ -1,0 +1,53 @@
+{
+  "id": "s3",
+  "name": "S3-compatible storage",
+  "category": "storage",
+  "icon": "hard-drive",
+  "docs": "https://docs.aws.amazon.com/AmazonS3/latest/API/Welcome.html",
+  "summary": "List, read and write text objects in one bucket of AWS S3, MinIO, Cloudflare R2 or any S3-compatible store.",
+  "baseUrl": "{endpoint}",
+  "settings": {
+    "endpoint": { "label": "Endpoint address", "pattern": "^https?://[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?$", "example": "https://s3.us-east-1.amazonaws.com" },
+    "region": { "label": "Region", "pattern": "^[a-z0-9-]{2,30}$", "example": "us-east-1" },
+    "bucket": { "label": "Bucket", "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", "example": "my-bucket" }
+  },
+  "auth": { "kind": "aws_sigv4", "service": "s3", "labels": { "username": "Access key id", "password": "Secret access key" } },
+  "setup": {
+    "console": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html",
+    "steps": [
+      "Create an access key for a user whose policy allows only s3:ListBucket and s3:GetObject on this bucket (add s3:PutObject only if a workflow writes).",
+      "For MinIO or R2 use the endpoint address of your server and the region it expects (auto for R2).",
+      "Requests use path-style addresses: endpoint/bucket/key."
+    ]
+  },
+  "check": { "path": "/{bucket}?list-type=2&max-keys=1" },
+  "actions": [
+    {
+      "id": "list-objects", "title": "List objects", "summary": "Lists the keys in the bucket, optionally under a prefix.",
+      "method": "GET", "path": "/{bucket}", "query": { "list-type": "2", "prefix": "{prefix}", "max-keys": "{max_keys}" },
+      "input": { "type": "object", "properties": { "prefix": { "type": "string", "title": "Key prefix" }, "max_keys": { "type": "integer", "title": "How many (up to 1000)" } } },
+      "output": { "extract": "ListBucketResult.Contents" }
+    },
+    {
+      "id": "get-text-object", "title": "Read a text object", "summary": "Reads one object as text.",
+      "method": "GET", "path": "/{bucket}/{+key}",
+      "input": { "type": "object", "properties": { "key": { "type": "string", "title": "Object key" } }, "required": ["key"] }
+    },
+    {
+      "id": "put-text-object", "title": "Write a text object", "summary": "Creates or replaces an object with the given text.",
+      "method": "PUT", "path": "/{bucket}/{+key}", "bodyFormat": "text", "body": "{content}", "risky": "delete",
+      "input": { "type": "object", "properties": { "key": { "type": "string", "title": "Object key" }, "content": { "type": "string", "title": "Text" } }, "required": ["key", "content"] }
+    },
+    {
+      "id": "presign-get", "title": "Make a temporary download link", "summary": "Builds a signed link that lets anyone who has it read one object until it expires. Nothing is sent to the store.",
+      "method": "GET", "path": "/{bucket}/{+key}", "local": "presign-get", "risky": "share",
+      "input": { "type": "object", "properties": { "key": { "type": "string", "title": "Object key" }, "expires_seconds": { "type": "integer", "title": "Seconds the link lives (up to 7 days)" } }, "required": ["key"] }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling", "id": "new-object", "title": "New object", "summary": "Starts when an object appears or is replaced (matched by key and LastModified). Looks at the first 1000 keys.",
+      "request": { "path": "/{bucket}", "query": { "list-type": "2" } }, "itemsPath": "ListBucketResult.Contents", "idPath": "Key+LastModified"
+    }
+  ]
+}

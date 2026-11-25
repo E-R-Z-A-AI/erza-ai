@@ -1,0 +1,18 @@
+{
+  "panelTitle": "Chat",
+  "launcherLabel": "Open chat",
+  "closeLabel": "Close chat",
+  "messages": "Conversation",
+  "inputLabel": "Your message",
+  "placeholder": "Type your question",
+  "send": "Send",
+  "typing": "The assistant is typing",
+  "error": "The message could not be sent.",
+  "retry": "Try again",
+  "ended": "This conversation has ended. Your next message starts a new one.",
+  "disclosure": "You are chatting with an AI system, not a person.",
+  "sources": "Sources",
+  "thumbsUp": "Good answer",
+  "thumbsDown": "Bad answer",
+  "privacy": "Privacy notice"
+}

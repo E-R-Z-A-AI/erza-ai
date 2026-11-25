@@ -1,0 +1,10 @@
+{
+  "git":    { "winget": "Git.Git",              "page": "https://git-scm.com/downloads/win", "elevates": true },
+  "pwsh":   { "winget": "Microsoft.PowerShell", "page": "https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows", "elevates": true },
+  "ollama": { "winget": "Ollama.Ollama",        "page": "https://ollama.com/download", "elevates": false },
+  "claude": { "winget": "Anthropic.ClaudeCode", "page": "https://code.claude.com/docs/en/setup", "elevates": false },
+  "codex":  { "winget": null,                   "page": "https://developers.openai.com/codex", "elevates": false },
+  "docker": { "winget": null,                   "page": "https://docs.docker.com/get-started/get-docker/", "elevates": true },
+  "winget": { "winget": null,                   "page": "https://apps.microsoft.com/detail/9NBLGGH4NNS1", "elevates": false },
+  "windows": { "winget": null,                  "page": "https://support.microsoft.com/windows/update-windows-3c5ae7fc-9fb6-9af1-1984-b5e0412c556a", "elevates": false }
+}

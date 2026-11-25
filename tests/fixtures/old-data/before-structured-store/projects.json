@@ -1,0 +1,19 @@
+{
+  "projects": [
+    {
+      "id": "d72546757121",
+      "path": "C:/old/acc-seed-AXiFse",
+      "name": "acc-seed-AXiFse",
+      "addedAt": "2026-11-17T20:05:49.104Z",
+      "workspaceId": "ws_eef77974-eca3-430b-b60c-2caaae1e2a88",
+      "kind": "software",
+      "description": "",
+      "goals": "",
+      "items": [],
+      "enabledSkills": [],
+      "enabledMcp": [],
+      "aliases": [],
+      "runsAccepted": null
+    }
+  ]
+}

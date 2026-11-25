@@ -1,0 +1,15 @@
+{
+  "source": "docs",
+  "action": "delete-message",
+  "request": {
+    "method": "IMAP",
+    "path": "UID COPY 7 Trash; UID STORE 7 +FLAGS (\\Deleted)"
+  },
+  "response": {
+    "status": 0,
+    "body": {
+      "ok": true,
+      "movedTo": "Trash"
+    }
+  }
+}

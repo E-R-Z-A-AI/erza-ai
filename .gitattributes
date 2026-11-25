@@ -1,0 +1,2 @@
+# The bundled kit keeps its own repository's rule (LF on every OS): install.sh, the hook launcher and the kit's byte checks need it.
+vendor/agent-harness-kit/** text=auto eol=lf

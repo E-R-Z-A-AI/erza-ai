@@ -1,0 +1,36 @@
+{
+  "source": "docs",
+  "request": {
+    "method": "GET",
+    "path": "/v1/documents/doc123"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "documentId": "doc123",
+      "title": "Meeting notes",
+      "revisionId": "rev-1",
+      "body": {
+        "content": [
+          {
+            "endIndex": 1,
+            "sectionBreak": {}
+          },
+          {
+            "startIndex": 1,
+            "endIndex": 13,
+            "paragraph": {
+              "elements": [
+                {
+                  "textRun": {
+                    "content": "Hello world\n"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

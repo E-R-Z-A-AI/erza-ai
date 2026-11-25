@@ -1,0 +1,102 @@
+{
+  "id": "weekly-digest",
+  "title": "Weekly digest",
+  "summary": "Once a week, searches recent knowledge for what changed and leaves a short digest in the Inbox.",
+  "category": "ops-monitoring",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "hits": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      },
+      "digest": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.schedule",
+        "config": {}
+      },
+      {
+        "id": "search",
+        "type": "knowledge.search",
+        "config": {
+          "query": {
+            "lang": "cel",
+            "src": "\"what changed this week\""
+          },
+          "output": "hits",
+          "limit": 10
+        }
+      },
+      {
+        "id": "digest",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Write a short digest for a busy person: five bullet points on what changed this week, based on the search results you were given. Use plain words, no technical terms, and do not repeat any field or key names from the input.",
+          "output": "digest"
+        }
+      },
+      {
+        "id": "tell",
+        "type": "notify",
+        "config": {
+          "title": "Your weekly digest",
+          "message": {
+            "lang": "cel",
+            "src": "state.digest"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "search",
+        "toPort": "in"
+      },
+      {
+        "from": "search",
+        "fromPort": "next",
+        "to": "digest",
+        "toPort": "in"
+      },
+      {
+        "from": "digest",
+        "fromPort": "next",
+        "to": "tell",
+        "toPort": "in"
+      },
+      {
+        "from": "tell",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

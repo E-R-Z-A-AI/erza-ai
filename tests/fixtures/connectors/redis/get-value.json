@@ -1,0 +1,12 @@
+{
+  "source": "docs",
+  "action": "get-value",
+  "request": {
+    "method": "RESP",
+    "path": "GET k"
+  },
+  "response": {
+    "status": 0,
+    "body": "$5 hello"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "id": "calendly",
+  "name": "Calendly",
+  "category": "scheduling",
+  "icon": "calendar",
+  "brand": "calendly",
+  "docs": "https://developer.calendly.com/api-docs",
+  "summary": "List scheduled events and start workflows when someone books, with a personal access token.",
+  "baseUrl": "https://api.calendly.com",
+  "auth": { "kind": "bearer" },
+  "setup": {
+    "console": "https://calendly.com/integrations/api_webhooks",
+    "steps": [
+      "In Calendly open Integrations, API and Webhooks, and generate a personal access token; copy it into the box below.",
+      "To start workflows on bookings, create a webhook subscription through the Calendly API (POST /webhook_subscriptions) for invitee.created, with the address shown on the connection and a signing_key of your choice.",
+      "Paste that same signing_key as the signing secret on the connection."
+    ]
+  },
+  "signingSecret": { "label": "Webhook signing key", "help": "The signing_key you gave Calendly when creating the webhook subscription." },
+  "check": { "path": "/users/me" },
+  "actions": [
+    {
+      "id": "get-current-user", "title": "Get the current user", "summary": "Reads your Calendly user and organization addresses, which list-events needs.",
+      "method": "GET", "path": "/users/me",
+      "input": { "type": "object", "properties": {} },
+      "output": { "extract": { "uri": "resource.uri", "organization": "resource.current_organization", "email": "resource.email" } }
+    },
+    {
+      "id": "list-events", "title": "List scheduled events", "summary": "Reads scheduled events of a user or organization.",
+      "method": "GET", "path": "/scheduled_events", "query": { "user": "{user}", "organization": "{organization}", "status": "{status}", "min_start_time": "{min_start_time}", "max_start_time": "{max_start_time}", "count": "{count}" },
+      "input": { "type": "object", "properties": { "user": { "type": "string", "title": "User address (uri)" }, "organization": { "type": "string", "title": "Organization address (uri)" }, "status": { "type": "string", "title": "Status (active, canceled)" }, "min_start_time": { "type": "string", "title": "Starts after (ISO time)" }, "max_start_time": { "type": "string", "title": "Starts before (ISO time)" }, "count": { "type": "integer", "title": "How many (up to 100)" } } },
+      "output": { "extract": "collection" }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook", "id": "invitee-created", "title": "Someone booked", "summary": "Starts when an invitee schedules an event.",
+      "event": { "from": "body", "name": "event", "equals": "invitee.created" },
+      "verify": { "scheme": "timestamped-v1", "header": "calendly-webhook-signature", "signed": "{t}.{body}", "encoding": "hex" },
+      "deliveryId": { "from": "body", "name": "payload.uri" }
+    }
+  ]
+}

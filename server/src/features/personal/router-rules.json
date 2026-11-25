@@ -1,0 +1,31 @@
+[
+  { "kind": "status", "patterns": [
+    "\\bwhat(?:'s| is| are)? (?:waiting|running|pending|left|open|going on)\\b",
+    "\\b(?:anything|something) (?:waiting|for me|to (?:approve|answer|review))\\b",
+    "\\bwhat (?:did|has) .{0,30}\\b(?:finish|finished|run|ran|complete|completed)\\b",
+    "\\b(?:my )?(?:status|inbox)\\b",
+    "(?:شو|ايش|إيش|وش|ماذا|ما) (?:في|فيه|يوجد|الي|اللي|الذي)? ?(?:ينتظر|بينتظر|بانتظار|مستني|معلق|شغال|يشتغل|خلص|انتهى)",
+    "(?:الحالة|الوضع|حالة المشاريع|صندوق الوارد)",
+    "شو (?:صار|صاير|الوضع)"
+  ] },
+  { "kind": "cross-project", "patterns": [
+    "\\bwhich (?:projects?|repos?|repositories) (?:use|uses|using|have|has|depend|need|needs)\\b",
+    "\\b(?:projects?|repos?) (?:that|which) (?:use|have|depend on|need)\\b",
+    "\\bwho uses\\b",
+    "(?:أي|اي|أيّ|انو|شو|ما) (?:مشاريع|المشاريع|مشروع|المشروع) .{0,40}(?:تستخدم|بتستخدم|يستخدم|بيستخدم|فيها|فيه|عليها|تعتمد|بتعتمد)"
+  ] },
+  { "kind": "recall", "patterns": [
+    "\\b(?:where|when|why|how) did (?:we|i) (?:decide|agree|choose|pick|settle|say)\\b",
+    "\\bwhat did (?:we|i) (?:decide|agree|say|choose)\\b",
+    "\\bremind me\\b",
+    "\\b(?:last time|earlier) (?:we|i)\\b",
+    "(?:وين|متى|ليش|كيف|شو) (?:قررنا|اتفقنا|اخترنا|حكينا|قلنا|قررت|اخترت)",
+    "(?:ذكرني|ذكّرني|فكرني)"
+  ] },
+  { "kind": "reasoning", "patterns": [
+    "\\b(?:plan|prioriti[sz]e|compare|strategy|roadmap)\\b",
+    "\\b(?:should i|help me (?:decide|plan|choose)|what do you (?:think|suggest|recommend))\\b",
+    "\\bacross (?:everything|all (?:my )?projects)\\b",
+    "(?:خطط|خطة|رتب|رتّب|قارن|ساعدني|شو (?:رأيك|رايك|بتنصح|تنصح)|أولويات|اولويات)"
+  ] }
+]

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/secrets/**)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean -f:*)",
+      "Bash(git clean -d:*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git",
+            "args": [
+              "-c",
+              "alias.harness-hook=!sh \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/run\"",
+              "harness-hook",
+              "session-brief"
+            ]
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git",
+            "args": [
+              "-c",
+              "alias.harness-hook=!sh \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/run\"",
+              "harness-hook",
+              "guard-edits"
+            ]
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git",
+            "args": [
+              "-c",
+              "alias.harness-hook=!sh \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/run\"",
+              "harness-hook",
+              "completion-gate"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

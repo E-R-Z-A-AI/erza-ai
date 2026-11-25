@@ -1,0 +1,199 @@
+{
+  "id": "shopify",
+  "name": "Shopify",
+  "category": "commerce",
+  "icon": "shopping-bag",
+  "brand": "shopify",
+  "docs": "https://shopify.dev/docs/api/admin-rest",
+  "summary": "Read orders and products, add a note to an order and cancel orders in one Shopify store with an Admin API access token.",
+  "baseUrl": "https://{shop}/admin/api/2024-10",
+  "settings": {
+    "shop": {
+      "label": "Store address",
+      "pattern": "^[a-z0-9][a-z0-9-]*\\.myshopify\\.com$",
+      "example": "my-store.myshopify.com"
+    }
+  },
+  "auth": {
+    "kind": "api_key",
+    "in": "header",
+    "name": "X-Shopify-Access-Token"
+  },
+  "signingSecret": {
+    "label": "App secret",
+    "help": "The client secret of your custom app; Shopify signs each webhook with it."
+  },
+  "check": {
+    "path": "/shop.json"
+  },
+  "actions": [
+    {
+      "id": "list-orders",
+      "title": "List orders",
+      "summary": "Reads recent orders.",
+      "method": "GET",
+      "path": "/orders.json",
+      "query": {
+        "status": "{status}",
+        "limit": "{limit}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status (open, closed, any)"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        }
+      },
+      "output": {
+        "extract": "orders"
+      }
+    },
+    {
+      "id": "get-order",
+      "title": "Get an order",
+      "summary": "Reads one order by its id.",
+      "method": "GET",
+      "path": "/orders/{order_id}.json",
+      "input": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order id"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      },
+      "output": {
+        "extract": "order"
+      }
+    },
+    {
+      "id": "update-order-note",
+      "title": "Update an order's note",
+      "summary": "Replaces the note on an order.",
+      "method": "PUT",
+      "path": "/orders/{order_id}.json",
+      "body": {
+        "order": {
+          "id": "{order_id}",
+          "note": "{note}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "integer",
+            "title": "Order id"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "required": [
+          "order_id",
+          "note"
+        ]
+      },
+      "output": {
+        "extract": {
+          "id": "order.id",
+          "note": "order.note"
+        }
+      }
+    },
+    {
+      "id": "list-products",
+      "title": "List products",
+      "summary": "Reads products.",
+      "method": "GET",
+      "path": "/products.json",
+      "query": {
+        "status": "{status}",
+        "limit": "{limit}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status (active, archived, draft)"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        }
+      },
+      "output": {
+        "extract": "products"
+      }
+    },
+    {
+      "id": "cancel-order",
+      "title": "Cancel an order",
+      "summary": "Cancels an order; the customer may be notified by the store's own settings.",
+      "method": "POST",
+      "path": "/orders/{order_id}/cancel.json",
+      "body": {
+        "reason": "{reason}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason (customer, inventory, fraud, other)"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      },
+      "risky": "delete",
+      "output": {
+        "extract": {
+          "id": "order.id",
+          "cancelled_at": "order.cancelled_at"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook",
+      "id": "order-created",
+      "title": "New order",
+      "summary": "Starts when a customer places an order.",
+      "event": {
+        "from": "header",
+        "name": "x-shopify-topic",
+        "equals": "orders/create"
+      },
+      "verify": {
+        "scheme": "hmac-sha256",
+        "header": "x-shopify-hmac-sha256",
+        "signed": "{body}",
+        "encoding": "base64"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "x-shopify-webhook-id"
+      }
+    }
+  ]
+}

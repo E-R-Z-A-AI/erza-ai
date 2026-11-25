@@ -1,0 +1,35 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git -c \"alias.harness-hook=!sh .claude/hooks/run\" harness-hook session-brief"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git -c \"alias.harness-hook=!sh .claude/hooks/run\" harness-hook guard-edits"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git -c \"alias.harness-hook=!sh .claude/hooks/run\" harness-hook completion-gate"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "id": "42347322-3e6e-4e78-8449-9bebec5bf95f",
+  "provider": "claude",
+  "projectId": "105813940b57",
+  "projectName": "acc-seed-72ba4C",
+  "root": "C:/old/acc-seed-72ba4C",
+  "title": "hello old",
+  "status": "completed",
+  "createdAt": "2026-11-17T20:04:07.601Z",
+  "updatedAt": "2026-11-17T20:04:12.938Z",
+  "providerSessionId": "p1",
+  "model": "scripted",
+  "profileId": "claude",
+  "mode": "default",
+  "turn": 1,
+  "droppedEvents": 0,
+  "capabilities": {
+    "context": false,
+    "mcp": [],
+    "mcpSkipped": null,
+    "skills": [],
+    "stage": null,
+    "runtimeMcp": false,
+    "memory": {
+      "identity": false,
+      "entries": 2
+    },
+    "skillsRestricted": false
+  },
+  "events": [
+    {
+      "kind": "status",
+      "status": "starting",
+      "seq": 1,
+      "at": "2026-11-17T20:04:07.613Z",
+      "turn": 1
+    },
+    {
+      "kind": "prompt",
+      "text": "hello old",
+      "seq": 2,
+      "at": "2026-11-17T20:04:07.616Z",
+      "turn": 1
+    },
+    {
+      "kind": "status",
+      "status": "running",
+      "seq": 3,
+      "at": "2026-11-17T20:04:12.929Z",
+      "turn": 1
+    },
+    {
+      "kind": "init",
+      "providerSessionId": "p1",
+      "model": "scripted",
+      "seq": 4,
+      "at": "2026-11-17T20:04:12.932Z",
+      "turn": 1
+    },
+    {
+      "kind": "text",
+      "text": "old answer to: [About the person, from their ERZA memory]\nThey asked you to remember:\n- fact, 2026-11-17: Uses PowerShell on Windows.\n- preference, 2026-11-17: Prefers short answers.\n[End of memory]\n\nhello old",
+      "seq": 5,
+      "at": "2026-11-17T20:04:12.933Z",
+      "turn": 1
+    },
+    {
+      "kind": "result",
+      "ok": true,
+      "subtype": "success",
+      "turns": 1,
+      "seq": 6,
+      "at": "2026-11-17T20:04:12.933Z",
+      "turn": 1
+    },
+    {
+      "kind": "status",
+      "status": "completed",
+      "seq": 7,
+      "at": "2026-11-17T20:04:12.938Z",
+      "turn": 1
+    }
+  ],
+  "observedModel": "scripted"
+}

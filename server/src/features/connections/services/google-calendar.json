@@ -1,0 +1,288 @@
+{
+  "id": "google-calendar",
+  "name": "Google Calendar",
+  "category": "calendar",
+  "icon": "calendar",
+  "brand": "googlecalendar",
+  "docs": "https://developers.google.com/calendar/api/v3/reference",
+  "summary": "List, create, change and delete events in a Google calendar.",
+  "baseUrl": "https://www.googleapis.com/calendar/v3",
+  "auth": {
+    "kind": "oauth2",
+    "authorizeUrl": "https://accounts.google.com/o/oauth2/v2/auth",
+    "tokenUrl": "https://oauth2.googleapis.com/token",
+    "revokeUrl": "https://oauth2.googleapis.com/revoke",
+    "pkce": true,
+    "scopeSeparator": " ",
+    "authorizeParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    }
+  },
+  "setup": {
+    "console": "https://console.cloud.google.com/apis/credentials",
+    "steps": [
+      "Open the Google Cloud console and create a project, or pick one you already use (one project can serve every Google service in ERZA).",
+      "Under APIs and services, Library, find the Google Calendar API and choose Enable.",
+      "Under OAuth consent screen (Google Auth platform, Branding), choose External, fill in an app name and your email, and under Audience add yourself as a test user. While the app is in testing Google renews sign-ins every 7 days; publish it to avoid that.",
+      "Under Credentials, choose Create credentials, OAuth client ID, and pick the type Web application.",
+      "Under Authorized redirect URIs add exactly: {redirectUri}",
+      "Create it, then copy the client ID and the client secret into the boxes below. Google may warn that the app is unverified when you sign in: choose Advanced, then continue, since it is your own app."
+    ]
+  },
+  "check": {
+    "path": "/calendars/primary/events?maxResults=1"
+  },
+  "actions": [
+    {
+      "id": "list-events",
+      "title": "List events",
+      "summary": "Lists events in a time range, in start order.",
+      "method": "GET",
+      "path": "/calendars/{calendar_id}/events",
+      "query": {
+        "timeMin": "{from}",
+        "timeMax": "{to}",
+        "q": "{query}",
+        "maxResults": "{limit}",
+        "singleEvents": "true",
+        "orderBy": "startTime"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "title": "Calendar id (primary for your own)"
+          },
+          "from": {
+            "type": "string",
+            "title": "From (RFC 3339, e.g. 2026-11-18T00:00:00Z)"
+          },
+          "to": {
+            "type": "string",
+            "title": "To (RFC 3339)"
+          },
+          "query": {
+            "type": "string",
+            "title": "Search text"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "calendar_id"
+        ]
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar.events.readonly"
+      ],
+      "output": {
+        "extract": "items"
+      }
+    },
+    {
+      "id": "create-event",
+      "title": "Create an event",
+      "summary": "Adds an event without guests, so nobody is notified.",
+      "method": "POST",
+      "path": "/calendars/{calendar_id}/events",
+      "body": {
+        "summary": "{title}",
+        "description": "{description}",
+        "location": "{location}",
+        "start": {
+          "dateTime": "{start}",
+          "timeZone": "{time_zone}"
+        },
+        "end": {
+          "dateTime": "{end}",
+          "timeZone": "{time_zone}"
+        }
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "title": "Calendar id (primary for your own)"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "start": {
+            "type": "string",
+            "title": "Start (e.g. 2026-11-18T09:00:00)"
+          },
+          "end": {
+            "type": "string",
+            "title": "End"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time zone (e.g. Europe/Berlin)"
+          }
+        },
+        "required": [
+          "calendar_id",
+          "title",
+          "start",
+          "end",
+          "time_zone"
+        ]
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar.events"
+      ],
+      "output": {
+        "extract": {
+          "id": "id",
+          "url": "htmlLink"
+        }
+      }
+    },
+    {
+      "id": "update-event",
+      "title": "Change an event",
+      "summary": "Changes the title, description, place or times of an event; guests are told of the change.",
+      "method": "PATCH",
+      "path": "/calendars/{calendar_id}/events/{event_id}",
+      "query": {
+        "sendUpdates": "all"
+      },
+      "body": {
+        "summary": "{title}",
+        "description": "{description}",
+        "location": "{location}",
+        "start": "{start}",
+        "end": "{end}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "title": "Calendar id"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "start": {
+            "type": "object",
+            "title": "Start ({dateTime, timeZone})"
+          },
+          "end": {
+            "type": "object",
+            "title": "End ({dateTime, timeZone})"
+          }
+        },
+        "required": [
+          "calendar_id",
+          "event_id"
+        ]
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar.events"
+      ],
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id",
+          "url": "htmlLink"
+        }
+      }
+    },
+    {
+      "id": "delete-event",
+      "title": "Delete an event",
+      "summary": "Deletes an event; guests are told it was cancelled.",
+      "method": "DELETE",
+      "path": "/calendars/{calendar_id}/events/{event_id}",
+      "query": {
+        "sendUpdates": "all"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "title": "Calendar id"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event id"
+          }
+        },
+        "required": [
+          "calendar_id",
+          "event_id"
+        ]
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar.events"
+      ],
+      "risky": "delete"
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling",
+      "id": "event-changed",
+      "title": "Event added or updated",
+      "summary": "Starts when an event on your main calendar is created, changed or cancelled; checked with a sync token.",
+      "request": {
+        "path": "/calendars/primary/events",
+        "query": {
+          "maxResults": "250",
+          "fields": "nextPageToken,nextSyncToken,items(id,updated,status,summary,description,location,start,end,htmlLink)"
+        }
+      },
+      "itemsPath": "items",
+      "idPath": "id+updated",
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar.events.readonly"
+      ],
+      "cursor": {
+        "param": "syncToken",
+        "path": "nextSyncToken",
+        "from": "body",
+        "start": {
+          "path": "/calendars/primary/events",
+          "query": {
+            "maxResults": "250",
+            "fields": "nextPageToken,nextSyncToken,items(id,updated,status,summary,description,location,start,end,htmlLink)"
+          },
+          "valuePath": "nextSyncToken"
+        },
+        "page": {
+          "param": "pageToken",
+          "path": "nextPageToken"
+        }
+      }
+    }
+  ]
+}

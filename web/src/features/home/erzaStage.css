@@ -1,0 +1,55 @@
+@property --glow-c { syntax: '<color>'; inherits: true; initial-value: #cf1f3c; }
+
+.home-chat { position: relative; z-index: 2; }
+@media (min-width: 760px) { .home-chat { margin-inline-start: max(400px, 31%); } }
+@media (min-width: 760px) and (max-width: 1100px) { .home-chat { margin-inline-start: max(340px, 36%); } }
+
+.erza-wrap { --glow-c: var(--state-idle); position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 0; width: calc(max(400px, 31%) + var(--band, 0px)); margin-inline-start: calc(-1 * var(--band, 0px)); pointer-events: none; transition: --glow-c 700ms var(--ease); }
+@media (min-width: 760px) and (max-width: 1100px) { .erza-wrap { width: calc(max(340px, 36%) + var(--band, 0px)); } }
+.erza-wrap[data-state='listening'] { --glow-c: var(--state-listening); }
+.erza-wrap[data-state='thinking'] { --glow-c: var(--state-thinking); }
+.erza-wrap[data-state='speaking'] { --glow-c: var(--state-speaking); }
+
+.erza-art { position: absolute; inset: 0; overflow: hidden; mask-image: linear-gradient(to right, #000 62%, transparent 100%); }
+.erza-art:dir(rtl) { mask-image: linear-gradient(to left, #000 62%, transparent 100%); }
+.erza-glow { position: absolute; inset: 0; background: radial-gradient(60% 60% at 40% 58%, color-mix(in srgb, var(--glow-c) 34%, transparent), transparent 72%); opacity: 0.7; transition: opacity 700ms var(--ease); }
+.erza-wrap[data-state='speaking'] .erza-glow { opacity: 1; }
+.erza-wrap[data-attend] .erza-glow { opacity: 1; }
+.erza-figure { position: absolute; inset-block-end: 0; inset-inline-start: -2%; height: 74%; aspect-ratio: 8 / 9; }
+
+.erza-say { position: absolute; z-index: 6; inset-inline-start: calc(34px + var(--band, 0px)); top: 18%; max-width: 280px; margin: 0; padding: 11px 14px; border-radius: 16px; background: color-mix(in srgb, var(--bubble) 94%, transparent); color: var(--ink); font-size: 13px; line-height: 1.5; opacity: 0; translate: 0 8px; transition: opacity var(--dur-arrive), translate var(--dur-arrive) var(--ease); }
+.erza-say.on { opacity: 1; translate: 0 0; }
+.erza-say::after { content: ''; position: absolute; inset-inline-start: 28px; bottom: -8px; width: 14px; height: 9px; background: color-mix(in srgb, var(--bubble) 94%, transparent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+
+.erza-who { position: absolute; z-index: 6; inset-inline-start: calc(34px + var(--band, 0px)); bottom: 22px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.erza-who b { color: var(--ink); font-weight: 600; }
+.erza-led { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); opacity: 0.55; transition: background 400ms, opacity 400ms; }
+.erza-wrap[data-state='idle'] .erza-led { background: var(--state-idle); }
+.erza-wrap[data-state='thinking'] .erza-led { background: var(--state-thinking); opacity: 1; }
+.erza-wave { display: none; align-items: center; gap: 3px; height: 13px; }
+.erza-wave s { width: 3px; height: 100%; border-radius: 2px; background: var(--live); transform: scaleY(0.6); }
+.erza-wrap:is([data-state='listening'], [data-state='speaking']) .erza-wave { display: flex; }
+.erza-wrap:is([data-state='listening'], [data-state='speaking']) .erza-led { display: none; }
+
+.erza-strip { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--rule); position: relative; z-index: 2; }
+.erza-av { width: 46px; height: 46px; flex: none; overflow: hidden; border-radius: 50%; background: var(--sunk); box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--user); }
+.erza-av img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; }
+.erza-strip[data-state='listening'] .erza-av { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--state-listening); }
+.erza-strip[data-state='thinking'] .erza-av { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--state-thinking); }
+.erza-strip[data-state='speaking'] .erza-av { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--state-speaking); }
+.erza-cap { display: -webkit-box; margin: 0; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 1.4; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+@keyframes erza-glow-think { 50% { opacity: 1; } 0%, 100% { opacity: 0.55; } }
+@keyframes erza-glow-speak { 50% { opacity: 1; } 0%, 100% { opacity: 0.7; } }
+@keyframes erza-bar { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@keyframes erza-ring { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .erza-wrap[data-state='thinking'] .erza-glow { animation: erza-glow-think 1.5s ease-in-out infinite; }
+  .erza-wrap[data-state='speaking'] .erza-glow { animation: erza-glow-speak 1.1s ease-in-out infinite; }
+  .erza-wave s { animation: erza-bar 0.9s ease-in-out infinite; }
+  .erza-wave s:nth-child(2) { animation-delay: 0.15s; }
+  .erza-wave s:nth-child(3) { animation-delay: 0.3s; }
+  .erza-wave s:nth-child(4) { animation-delay: 0.45s; }
+  .erza-strip[data-state='thinking'] .erza-av { animation: erza-ring 1.5s ease-in-out infinite; }
+  .erza-strip[data-state='speaking'] .erza-av { animation: erza-ring 1s ease-in-out infinite; }
+}

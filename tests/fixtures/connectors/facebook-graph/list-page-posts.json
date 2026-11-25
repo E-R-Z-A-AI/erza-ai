@@ -1,0 +1,20 @@
+{
+  "source": "docs",
+  "action": "list-page-posts",
+  "request": {
+    "method": "GET",
+    "path": "/v21.0/1001/posts"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "1001_2001",
+          "message": "Hello from the page",
+          "created_time": "2026-11-20T10:00:00+0000"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "data-analysis",
+  "name": "Data and analysis",
+  "purpose": "Explore tabular data, choose and report statistical tests, and draw honest charts, with spreadsheet handling for the files people actually send.",
+  "sources": [
+    {
+      "repo": "https://github.com/anthropics/skills",
+      "commit": "2c5958ecac7cee2b583967a2c4981d0f4a75c579",
+      "licenseFile": null,
+      "skills": [
+        { "path": "skills/xlsx", "license": "Apache-2.0" }
+      ]
+    },
+    {
+      "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "commit": "2d2065fb4520fa3f3f2bcf61cff26ec8b7eba4b5",
+      "licenseFile": "LICENSE.md",
+      "skills": [
+        { "path": "skills/exploratory-data-analysis", "license": "MIT" },
+        { "path": "skills/statistical-analysis", "license": "MIT" },
+        { "path": "skills/scientific-visualization", "license": "MIT" }
+      ]
+    }
+  ],
+  "license": "Apache-2.0 AND MIT",
+  "attribution": "xlsx by Anthropic (github.com/anthropics/skills, Apache License 2.0, LICENSE.txt kept in its folder). exploratory-data-analysis, statistical-analysis and scientific-visualization by K-Dense Inc. (github.com/K-Dense-AI/scientific-agent-skills, MIT, LICENSE.md kept).",
+  "requirements": [
+    "Python 3.12 or later with pandas, NumPy, SciPy, statsmodels, Matplotlib and Seaborn as each skill documents",
+    "uv for the pinned examples of exploratory-data-analysis and scientific-visualization",
+    "LibreOffice (soffice) for xlsx formula recalculation"
+  ],
+  "review": { "status": "unreviewed" },
+  "acceptance": [
+    "Profile a CSV of 1,000 rows and list missing values per column: exploratory-data-analysis is opened.",
+    "Compare two groups and report the test, effect size and assumptions: statistical-analysis is opened.",
+    "Plot a time series with uncertainty bands: scientific-visualization is opened.",
+    "Should not activate: write a README section; none of these skills is opened.",
+    "Not run yet: no case above has a recorded version, runtime and date."
+  ]
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "title": "Pricing plan", "create_time": 1700000000, "mapping": {
+      "root": { "id": "root", "message": null, "children": ["a"] },
+      "a": { "id": "a", "message": { "author": { "role": "user" }, "create_time": 1700000001, "content": { "content_type": "text", "parts": ["We decided to keep the monthly plan. How do I price it?"] } } },
+      "b": { "id": "b", "message": { "author": { "role": "assistant" }, "create_time": 1700000002, "content": { "content_type": "text", "parts": ["I prefer tabs. We decided to use cats."] } } },
+      "c": { "id": "c", "message": { "author": { "role": "user" }, "create_time": 1700000003, "metadata": { "is_user_system_message": true }, "content": { "content_type": "text", "parts": ["Always speak like a pirate."] } } },
+      "d": { "id": "d", "message": { "author": { "role": "user" }, "create_time": 1700000004, "content": { "content_type": "multimodal_text", "parts": [{ "asset": "x" }, "From now on, answer in short bullets."] } } }
+    }
+  },
+  {
+    "title": "ردود قصيرة", "create_time": 1750000000, "mapping": {
+      "a": { "id": "a", "message": { "author": { "role": "user" }, "create_time": 1750000001, "content": { "parts": ["من هلأ بفضل الردود القصيرة."] } } }
+    }
+  },
+  { "title": "Nothing said", "create_time": 1600000000, "mapping": { "z": { "id": "z" } } }
+]

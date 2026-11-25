@@ -1,0 +1,21 @@
+{
+  "source": "docs",
+  "action": "list-messages",
+  "request": {
+    "method": "IMAP",
+    "path": "UID SEARCH UID 1:*"
+  },
+  "response": {
+    "status": 0,
+    "body": {
+      "messages": [
+        {
+          "uid": 7,
+          "subject": "Invoice",
+          "from": "Sample Sender",
+          "date": "Fri, 20 Nov 2026 10:00:00 +0000"
+        }
+      ]
+    }
+  }
+}

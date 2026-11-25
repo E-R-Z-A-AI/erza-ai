@@ -1,0 +1,37 @@
+{
+  "id": "typeform",
+  "name": "Typeform",
+  "category": "forms",
+  "icon": "clipboard-list",
+  "brand": "typeform",
+  "docs": "https://www.typeform.com/developers/responses/",
+  "summary": "Read form responses and start workflows on new submissions, with a personal token.",
+  "baseUrl": "https://api.typeform.com",
+  "auth": { "kind": "bearer" },
+  "setup": {
+    "console": "https://admin.typeform.com/account#/section/tokens",
+    "steps": [
+      "In Typeform open Account, Personal tokens, create a token with only the Responses: read scope, and copy it into the box below.",
+      "To start workflows on submissions, add a webhook to the form (Connect, Webhooks) with the address shown on the connection and a secret of your choice.",
+      "Paste that secret as the signing secret on the connection."
+    ]
+  },
+  "signingSecret": { "label": "Webhook secret", "help": "The secret you set on the Typeform webhook. Typeform signs each delivery with it." },
+  "check": { "path": "/me" },
+  "actions": [
+    {
+      "id": "list-responses", "title": "List responses", "summary": "Reads the submissions of a form.",
+      "method": "GET", "path": "/forms/{form_id}/responses", "query": { "page_size": "{page_size}", "since": "{since}", "until": "{until}", "after": "{after}" },
+      "input": { "type": "object", "properties": { "form_id": { "type": "string", "title": "Form id" }, "page_size": { "type": "integer", "title": "How many (up to 1000)" }, "since": { "type": "string", "title": "Submitted since (ISO time)" }, "until": { "type": "string", "title": "Submitted until (ISO time)" }, "after": { "type": "string", "title": "After this response token" } }, "required": ["form_id"] },
+      "output": { "extract": "items" }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook", "id": "form-response", "title": "New response", "summary": "Starts when someone submits the form.",
+      "event": { "from": "body", "name": "event_type", "equals": "form_response" },
+      "verify": { "scheme": "hmac-sha256", "header": "typeform-signature", "prefix": "sha256=", "signed": "{body}", "encoding": "base64" },
+      "deliveryId": { "from": "body", "name": "event_id" }
+    }
+  ]
+}

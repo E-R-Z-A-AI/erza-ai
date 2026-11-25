@@ -1,0 +1,52 @@
+{
+  "id": "linkedin",
+  "name": "LinkedIn",
+  "category": "social",
+  "icon": "share-2",
+  "docs": "https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/share-on-linkedin",
+  "summary": "Read your profile and publish or delete posts on your own LinkedIn feed, through the official API.",
+  "baseUrl": "https://api.linkedin.com",
+  "auth": { "kind": "oauth2", "authorizeUrl": "https://www.linkedin.com/oauth/v2/authorization", "tokenUrl": "https://www.linkedin.com/oauth/v2/accessToken", "revokeUrl": "https://www.linkedin.com/oauth/v2/revoke", "pkce": false, "scopeSeparator": " " },
+  "setup": {
+    "console": "https://www.linkedin.com/developers/apps",
+    "steps": [
+      "Open LinkedIn Developers, create an app and link it to a LinkedIn page you manage (LinkedIn requires one, even for posting as yourself).",
+      "Under Products, add Sign In with LinkedIn using OpenID Connect and Share on LinkedIn.",
+      "Under Auth, add exactly this redirect URL: {redirectUri}",
+      "Copy the client ID and the primary client secret into the boxes below. A sign-in lasts about 60 days; ERZA asks you to connect again when it ends."
+    ]
+  },
+  "noTriggerReason": "Self-serve LinkedIn apps get no event feed and may not read posts, so there is nothing to watch.",
+  "limits": { "buckets": { "default": { "perMinute": 30, "perDay": 100 } }, "concurrent": 2 },
+  "actions": [
+    {
+      "id": "get-profile", "title": "Read my profile", "summary": "Reads your member id and name, which posting needs as the author of a post.",
+      "method": "GET", "path": "/v2/userinfo",
+      "input": { "type": "object", "properties": {} },
+      "scopes": ["openid", "profile"],
+      "output": { "extract": { "id": "sub", "name": "name" } }
+    },
+    {
+      "id": "create-text-post", "title": "Publish a text post", "summary": "Publishes a text post on your own feed, visible to everyone on LinkedIn.",
+      "method": "POST", "path": "/rest/posts", "headers": { "Linkedin-Version": "202411", "X-Restli-Protocol-Version": "2.0.0" },
+      "body": { "author": "urn:li:person:{person_id}", "commentary": "{text}", "visibility": "PUBLIC", "distribution": { "feedDistribution": "MAIN_FEED", "targetEntities": [], "thirdPartyDistributionChannels": [] }, "lifecycleState": "PUBLISHED", "isReshareDisabledByAuthor": false },
+      "input": { "type": "object", "properties": { "person_id": { "type": "string", "title": "Your member id (from Read my profile)" }, "text": { "type": "string", "title": "Post text" } }, "required": ["person_id", "text"] },
+      "scopes": ["w_member_social"], "risky": "publish",
+      "output": { "headers": ["x-restli-id"] }
+    },
+    {
+      "id": "create-link-post", "title": "Publish a link post", "summary": "Publishes a post with a link preview on your own feed, visible to everyone on LinkedIn.",
+      "method": "POST", "path": "/rest/posts", "headers": { "Linkedin-Version": "202411", "X-Restli-Protocol-Version": "2.0.0" },
+      "body": { "author": "urn:li:person:{person_id}", "commentary": "{text}", "visibility": "PUBLIC", "distribution": { "feedDistribution": "MAIN_FEED", "targetEntities": [], "thirdPartyDistributionChannels": [] }, "content": { "article": { "source": "{url}", "title": "{title}", "description": "{description}" } }, "lifecycleState": "PUBLISHED", "isReshareDisabledByAuthor": false },
+      "input": { "type": "object", "properties": { "person_id": { "type": "string", "title": "Your member id (from Read my profile)" }, "text": { "type": "string", "title": "Post text" }, "url": { "type": "string", "title": "Link" }, "title": { "type": "string", "title": "Link title" }, "description": { "type": "string", "title": "Link description" } }, "required": ["person_id", "text", "url", "title"] },
+      "scopes": ["w_member_social"], "risky": "publish",
+      "output": { "headers": ["x-restli-id"] }
+    },
+    {
+      "id": "delete-post", "title": "Delete a post", "summary": "Deletes one of your own posts by its id, for everyone who could see it.",
+      "method": "DELETE", "path": "/rest/posts/{urn}", "headers": { "Linkedin-Version": "202411", "X-Restli-Protocol-Version": "2.0.0" },
+      "input": { "type": "object", "properties": { "urn": { "type": "string", "title": "Post id (urn:li:share:... or urn:li:ugcPost:...)", "pattern": "^urn:li:(share|ugcPost):[0-9]{1,30}$" } }, "required": ["urn"] },
+      "scopes": ["w_member_social"], "risky": "delete"
+    }
+  ]
+}

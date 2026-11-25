@@ -1,0 +1,31 @@
+{
+  "source": "docs",
+  "action": "page-feed",
+  "request": {
+    "method": "WEBHOOK",
+    "path": "/hooks/services/c1"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "object": "page",
+      "entry": [
+        {
+          "id": "1001",
+          "time": 1763600000,
+          "changes": [
+            {
+              "field": "feed",
+              "value": {
+                "item": "post",
+                "verb": "add",
+                "post_id": "1001_2003",
+                "message": "New post"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

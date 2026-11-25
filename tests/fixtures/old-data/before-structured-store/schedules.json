@@ -1,0 +1,25 @@
+{
+  "schedules": [
+    {
+      "id": "e886aa75-13df-4e5d-add7-d8731be30909",
+      "projectId": "d72546757121",
+      "enabled": false,
+      "title": "Morning",
+      "cadence": {
+        "kind": "daily",
+        "at": "09:00"
+      },
+      "timeZone": "Asia/Amman",
+      "providerId": "claude",
+      "mode": "plan",
+      "connections": [],
+      "prompt": "Summarize.",
+      "createdAt": "2026-11-17T20:05:55.694Z",
+      "consecutiveFailures": 0,
+      "trust": null,
+      "lastDueAt": null,
+      "active": null,
+      "runs": []
+    }
+  ]
+}

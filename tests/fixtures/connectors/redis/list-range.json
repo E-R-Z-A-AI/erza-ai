@@ -1,0 +1,15 @@
+{
+  "source": "docs",
+  "action": "list-range",
+  "request": {
+    "method": "RESP",
+    "path": "LRANGE l 0 499"
+  },
+  "response": {
+    "status": 0,
+    "body": [
+      "a",
+      "b"
+    ]
+  }
+}

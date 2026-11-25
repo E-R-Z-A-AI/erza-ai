@@ -1,0 +1,86 @@
+{
+  "appId": "erza.desktop",
+  "productName": "ERZA",
+  "copyright": "ERZA",
+  "directories": {
+    "output": "desktop/release",
+    "buildResources": "desktop/installer"
+  },
+  "asar": false,
+  "npmRebuild": false,
+  "nodeGypRebuild": false,
+  "extraMetadata": {
+    "main": "desktop/dist/main.js"
+  },
+  "files": [
+    "package.json",
+    "desktop/dist/**",
+    "desktop/preload.cjs",
+    "desktop/installer/icon.png",
+    "desktop/installer/tray.png",
+    "server/src/**",
+    "contracts/**",
+    "cli/**",
+    "mcp-server/**",
+    "vendor/agent-harness-kit/**",
+    "web/dist/**",
+    "docs/**",
+    "!docs/technical/**",
+    ".env.example",
+    "!**/node_modules/**/*.{map,pdb,md,markdown,d.ts,d.mts,d.cts,tsbuildinfo}",
+    "!**/node_modules/**/{test,tests,__tests__,example,examples,docs,.github}/**",
+    "!node_modules/@lancedb/lancedb/node_modules/**",
+    "!node_modules/onnxruntime-node/bin/napi-v*/{darwin,linux}/**",
+    "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**",
+    "!node_modules/onnxruntime-web/dist/!(ort.webgpu*|ort-wasm-simd-threaded.jsep.*)",
+    "!node_modules/@microsoft/mxc-sdk/bin/arm64/**",
+    "!node_modules/node-pty/{prebuilds/darwin-*,prebuilds/win32-arm64,third_party,deps,src}/**",
+    "!node_modules/@anthropic-ai/claude-agent-sdk-win32-x64/**",
+    "!node_modules/@openai/codex-win32-x64/**"
+  ],
+  "extraResources": [
+    {
+      "from": "desktop/build/node",
+      "to": "node"
+    },
+    {
+      "from": "package-lock.json",
+      "to": "app/package-lock.json"
+    }
+  ],
+  "win": {
+    "target": [
+      "nsis"
+    ],
+    "icon": "desktop/installer/icon.ico",
+    "artifactName": "ERZA-Setup-${version}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": true,
+    "allowToChangeInstallationDirectory": false,
+    "multiLanguageInstaller": true,
+    "installerLanguages": [
+      "en_US",
+      "ar_SA"
+    ],
+    "deleteAppDataOnUninstall": false,
+    "shortcutName": "ERZA",
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "include": "desktop/installer/installer.nsh",
+    "unicode": true
+  },
+  "publish": null,
+  "extraFiles": [
+    {
+      "from": "desktop/build/LICENSES.txt",
+      "to": "LICENSES.txt"
+    },
+    {
+      "from": "desktop/installer/erza.cmd",
+      "to": "erza.cmd"
+    }
+  ]
+}

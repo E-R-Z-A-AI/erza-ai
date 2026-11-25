@@ -1,0 +1,20 @@
+{
+  "source": "docs",
+  "action": "stream-entry",
+  "request": {
+    "method": "RESP",
+    "path": "XRANGE events (5-0 + COUNT 500"
+  },
+  "response": {
+    "status": 0,
+    "body": [
+      [
+        "6-0",
+        [
+          "f",
+          "new"
+        ]
+      ]
+    ]
+  }
+}

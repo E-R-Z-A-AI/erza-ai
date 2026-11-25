@@ -1,0 +1,25 @@
+import type { AccessTable } from '../access/index.ts';
+
+export const sessionsAccess: AccessTable = {
+  'GET /api/projects/:id/command-rules': { action: 'sessions.read' },
+  'POST /api/projects/:id/command-rules': { action: 'sessions.change' },
+  'DELETE /api/projects/:id/command-rules/:rule': { action: 'sessions.change' },
+  'POST /api/projects/:id/command-suggestions/declined': { action: 'sessions.change' },
+  'GET /api/sessions': { action: 'sessions.read' },
+  'POST /api/sessions': { action: 'sessions.change' },
+  'GET /api/projects/:id/session-isolation': { action: 'sessions.read' },
+  'DELETE /api/sessions/:sid': { action: 'sessions.change' },
+  'GET /api/sessions/:sid': { action: 'sessions.read' },
+  'PATCH /api/sessions/:sid': { action: 'sessions.change' },
+  'GET /api/sessions/:sid/plans': { action: 'sessions.read' },
+  'GET /api/sessions/:sid/plans/:n': { action: 'sessions.read' },
+  'POST /api/sessions/:sid/approvals/:aid': { action: 'sessions.change' },
+  'POST /api/sessions/:sid/cancel': { action: 'sessions.change' },
+  'POST /api/sessions/:sid/continue': { action: 'sessions.change' },
+  'POST /api/sessions/:sid/compact': { action: 'sessions.change' },
+  'POST /api/sessions/:sid/handoff': { action: 'sessions.change' },
+  'GET /api/sessions/:sid/handoff-record': { action: 'sessions.read' },
+  'POST /api/sessions/:sid/decisions': { action: 'sessions.change' },
+  'POST /api/projects/:id/tools/record-decision': { action: 'tools.call' },
+  'GET /api/sessions/:sid/stream': { action: 'sessions.read' },
+};

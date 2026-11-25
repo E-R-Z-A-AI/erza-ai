@@ -1,0 +1,96 @@
+{
+  "id": "telegram",
+  "name": "Telegram",
+  "category": "chat",
+  "icon": "send",
+  "brand": "telegram",
+  "docs": "https://core.telegram.org/bots/api",
+  "summary": "Send messages as a bot and start workflows from new messages sent to it.",
+  "baseUrl": "https://api.telegram.org",
+  "auth": {
+    "kind": "api_key",
+    "in": "path",
+    "name": "token",
+    "prefix": "bot"
+  },
+  "setup": {
+    "console": "https://t.me/BotFather",
+    "steps": [
+      "Open a chat with BotFather in Telegram and send /newbot.",
+      "Copy the token it gives you (looks like 123456:ABC...) into the API key box below.",
+      "Send your bot a message first; a bot cannot write to someone who never messaged it."
+    ]
+  },
+  "check": {
+    "path": "/getMe"
+  },
+  "failure": {
+    "path": "ok",
+    "equals": false,
+    "messagePath": "description"
+  },
+  "actions": [
+    {
+      "id": "send-message",
+      "title": "Send a message",
+      "summary": "Sends text to a chat id.",
+      "method": "POST",
+      "path": "/sendMessage",
+      "body": {
+        "chat_id": "{chat_id}",
+        "text": "{text}",
+        "reply_parameters": "{reply_parameters}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "chat_id": {
+            "type": "string",
+            "title": "Chat id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Message"
+          },
+          "reply_parameters": {
+            "type": "object",
+            "title": "Reply to (for example {\"message_id\": 5})"
+          }
+        },
+        "required": [
+          "chat_id",
+          "text"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "message_id": "result.message_id",
+          "chat_id": "result.chat.id"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling",
+      "id": "new-update",
+      "title": "New message to the bot",
+      "summary": "Checks getUpdates with an offset and starts a run per update. Do not combine with a Telegram webhook on the same bot.",
+      "request": {
+        "path": "/getUpdates",
+        "query": {
+          "limit": 100,
+          "timeout": 0
+        }
+      },
+      "itemsPath": "result",
+      "idPath": "update_id",
+      "cursor": {
+        "param": "offset",
+        "path": "update_id",
+        "from": "last"
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "brave-search",
+  "name": "Brave Search",
+  "category": "search",
+  "icon": "search",
+  "docs": "https://api-dashboard.search.brave.com/app/documentation/web-search/get-started",
+  "summary": "Searches the web with your Brave Search API key. Results are text from outside: an agent reads them fenced.",
+  "baseUrl": "https://api.search.brave.com/res/v1",
+  "auth": { "kind": "api_key", "in": "header", "name": "X-Subscription-Token" },
+  "limits": { "buckets": { "default": { "perMinute": 60 } }, "concurrent": 2 },
+  "actions": [
+    {
+      "id": "search", "untrusted": true, "title": "Search the web", "summary": "Returns web results for a query: title, address and a short description.",
+      "method": "GET", "path": "/web/search",
+      "query": { "q": "{query}", "count": "{count}" },
+      "input": { "type": "object", "properties": { "query": { "type": "string", "title": "Search text" }, "count": { "type": "integer", "title": "How many results (up to 20)" } }, "required": ["query"] },
+      "output": { "extract": { "results": { "from": "web.results", "each": { "title": "title", "url": "url", "snippet": "description" } } } }
+    }
+  ],
+  "triggers": []
+}

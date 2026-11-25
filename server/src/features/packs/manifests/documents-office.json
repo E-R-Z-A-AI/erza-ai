@@ -1,0 +1,35 @@
+{
+  "id": "documents-office",
+  "name": "Documents and office",
+  "purpose": "Create, read and edit Word, Excel, PowerPoint and PDF files, and co-write structured documents. Nothing in the current catalog covers office files.",
+  "sources": [
+    {
+      "repo": "https://github.com/anthropics/skills",
+      "commit": "2c5958ecac7cee2b583967a2c4981d0f4a75c579",
+      "licenseFile": null,
+      "skills": [
+        { "path": "skills/docx", "license": "Apache-2.0" },
+        { "path": "skills/xlsx", "license": "Apache-2.0" },
+        { "path": "skills/pptx", "license": "Apache-2.0" },
+        { "path": "skills/pdf", "license": "Apache-2.0" },
+        { "path": "skills/doc-coauthoring", "license": "Apache-2.0 (no license file in its folder; the repository README states its skills are Apache 2.0)" }
+      ]
+    }
+  ],
+  "license": "Apache-2.0",
+  "attribution": "Skills by Anthropic, from github.com/anthropics/skills, licensed under the Apache License 2.0. docx, xlsx, pptx and pdf carry their own LICENSE.txt, kept unmodified in each folder.",
+  "requirements": [
+    "Python 3 with the libraries each skill names: openpyxl, pypdf, pdfplumber, reportlab, python-pptx, markitdown",
+    "LibreOffice (soffice) for conversion and formula recalculation in docx, xlsx and pptx",
+    "Node.js with docx and pptxgenjs for generating Word and PowerPoint files",
+    "pandoc, qpdf and Poppler for some document and PDF steps"
+  ],
+  "review": { "status": "unreviewed" },
+  "acceptance": [
+    "Turn a short markdown brief into a .docx with headings and a table: the docx skill is opened.",
+    "Add a computed total column to an existing .xlsx: the xlsx skill is opened and the formula survives recalculation.",
+    "Extract the text of a two-page PDF: the pdf skill is opened.",
+    "Should not activate: rename variables in a TypeScript file; none of these skills is opened.",
+    "Not run yet: no case above has a recorded version, runtime and date."
+  ]
+}

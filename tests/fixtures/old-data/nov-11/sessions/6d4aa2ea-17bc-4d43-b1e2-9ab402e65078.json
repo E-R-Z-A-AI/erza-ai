@@ -1,0 +1,39 @@
+{
+  "id": "6d4aa2ea-17bc-4d43-b1e2-9ab402e65078",
+  "provider": "claude",
+  "projectId": "09f9b6eef690",
+  "projectName": "acc-seed-yJtk7Y",
+  "root": "C:/old/acc-seed-yJtk7Y",
+  "title": "hello old",
+  "status": "starting",
+  "createdAt": "2026-11-17T20:04:56.888Z",
+  "updatedAt": "2026-11-17T20:04:56.892Z",
+  "providerSessionId": null,
+  "model": null,
+  "profileId": "claude",
+  "mode": "default",
+  "turn": 1,
+  "droppedEvents": 0,
+  "capabilities": {
+    "context": false,
+    "mcp": [],
+    "mcpSkipped": null,
+    "skills": [],
+    "stage": null,
+    "runtimeMcp": false,
+    "memory": {
+      "identity": false,
+      "entries": 2
+    },
+    "skillsRestricted": false
+  },
+  "events": [
+    {
+      "kind": "status",
+      "status": "starting",
+      "seq": 1,
+      "at": "2026-11-17T20:04:56.892Z",
+      "turn": 1
+    }
+  ]
+}

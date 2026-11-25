@@ -1,0 +1,40 @@
+{
+  "id": "rss",
+  "name": "RSS or Atom feed",
+  "category": "content",
+  "icon": "rss",
+  "brand": "rss",
+  "docs": "https://www.rssboard.org/rss-specification",
+  "summary": "Read a public RSS or Atom feed and start workflows on new items. No account needed.",
+  "baseUrl": "{origin}",
+  "settings": {
+    "origin": { "label": "Site address", "pattern": "^https?://[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?$", "example": "https://blog.example.com" },
+    "feed_path": { "label": "Feed path", "pattern": "^[A-Za-z0-9._~/%-]+$", "example": "feed.xml" }
+  },
+  "auth": { "kind": "none" },
+  "check": { "path": "/{+feed_path}" },
+  "actions": [
+    {
+      "id": "read-rss", "title": "Read an RSS feed", "summary": "Reads the items of the RSS feed.",
+      "method": "GET", "path": "/{+feed_path}",
+      "input": { "type": "object", "properties": {} },
+      "output": { "extract": "rss.channel.item" }
+    },
+    {
+      "id": "read-atom", "title": "Read an Atom feed", "summary": "Reads the entries of the Atom feed.",
+      "method": "GET", "path": "/{+feed_path}",
+      "input": { "type": "object", "properties": {} },
+      "output": { "extract": "feed.entry" }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling", "id": "new-rss-item", "title": "New RSS item", "summary": "Starts when the RSS feed lists an item it did not before (matched by guid, else link).",
+      "request": { "path": "/{+feed_path}" }, "itemsPath": "rss.channel.item", "idPath": "guid|link"
+    },
+    {
+      "kind": "polling", "id": "new-atom-entry", "title": "New Atom entry", "summary": "Starts when the Atom feed lists an entry it did not before (matched by id).",
+      "request": { "path": "/{+feed_path}" }, "itemsPath": "feed.entry", "idPath": "id|link.href"
+    }
+  ]
+}

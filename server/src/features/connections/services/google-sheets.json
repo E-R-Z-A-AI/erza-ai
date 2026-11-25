@@ -1,0 +1,186 @@
+{
+  "id": "google-sheets",
+  "name": "Google Sheets",
+  "category": "data",
+  "icon": "table",
+  "brand": "googlesheets",
+  "docs": "https://developers.google.com/sheets/api/reference/rest",
+  "summary": "Read, append to and update ranges of a Google spreadsheet.",
+  "baseUrl": "https://sheets.googleapis.com/v4",
+  "auth": {
+    "kind": "oauth2",
+    "authorizeUrl": "https://accounts.google.com/o/oauth2/v2/auth",
+    "tokenUrl": "https://oauth2.googleapis.com/token",
+    "revokeUrl": "https://oauth2.googleapis.com/revoke",
+    "pkce": true,
+    "scopeSeparator": " ",
+    "authorizeParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    }
+  },
+  "settings": {
+    "watch_spreadsheet": {
+      "label": "Spreadsheet to watch for new rows",
+      "example": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+      "pattern": "^[A-Za-z0-9_-]{10,100}$",
+      "optional": true
+    },
+    "watch_range": {
+      "label": "Range to watch (first column must hold something unique)",
+      "example": "Sheet1!A:Z",
+      "pattern": "^[^\\s].{0,98}$",
+      "optional": true
+    }
+  },
+  "setup": {
+    "console": "https://console.cloud.google.com/apis/credentials",
+    "steps": [
+      "Open the Google Cloud console and create a project, or pick one you already use (one project can serve every Google service in ERZA).",
+      "Under APIs and services, Library, find the Google Sheets API and choose Enable.",
+      "Under OAuth consent screen (Google Auth platform, Branding), choose External, fill in an app name and your email, and under Audience add yourself as a test user. While the app is in testing Google renews sign-ins every 7 days; publish it to avoid that.",
+      "Under Credentials, choose Create credentials, OAuth client ID, and pick the type Web application.",
+      "Under Authorized redirect URIs add exactly: {redirectUri}",
+      "Create it, then copy the client ID and the client secret into the boxes below. Google may warn that the app is unverified when you sign in: choose Advanced, then continue, since it is your own app."
+    ]
+  },
+  "actions": [
+    {
+      "id": "read-range",
+      "title": "Read a range",
+      "summary": "Reads the cells of a range such as Sheet1!A1:D20 as rows.",
+      "method": "GET",
+      "path": "/spreadsheets/{spreadsheet_id}/values/{range}",
+      "input": {
+        "type": "object",
+        "properties": {
+          "spreadsheet_id": {
+            "type": "string",
+            "title": "Spreadsheet id (from its address)"
+          },
+          "range": {
+            "type": "string",
+            "title": "Range (A1 notation)"
+          }
+        },
+        "required": [
+          "spreadsheet_id",
+          "range"
+        ]
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/spreadsheets.readonly"
+      ],
+      "output": {
+        "extract": "values"
+      }
+    },
+    {
+      "id": "append-row",
+      "title": "Append a row",
+      "summary": "Adds one row after the last row of a table in the range.",
+      "method": "POST",
+      "path": "/spreadsheets/{spreadsheet_id}/values/{range}:append",
+      "query": {
+        "valueInputOption": "USER_ENTERED",
+        "insertDataOption": "INSERT_ROWS"
+      },
+      "body": {
+        "values": [
+          "{row}"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "spreadsheet_id": {
+            "type": "string",
+            "title": "Spreadsheet id"
+          },
+          "range": {
+            "type": "string",
+            "title": "Sheet or range (e.g. Sheet1)"
+          },
+          "row": {
+            "type": "array",
+            "title": "Cell values of the row"
+          }
+        },
+        "required": [
+          "spreadsheet_id",
+          "range",
+          "row"
+        ]
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/spreadsheets"
+      ],
+      "output": {
+        "extract": "updates.updatedRange"
+      }
+    },
+    {
+      "id": "update-range",
+      "title": "Update a range",
+      "summary": "Overwrites the cells of a range with the rows given.",
+      "method": "PUT",
+      "path": "/spreadsheets/{spreadsheet_id}/values/{range}",
+      "query": {
+        "valueInputOption": "USER_ENTERED"
+      },
+      "body": {
+        "range": "{range}",
+        "majorDimension": "ROWS",
+        "values": "{values}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "spreadsheet_id": {
+            "type": "string",
+            "title": "Spreadsheet id"
+          },
+          "range": {
+            "type": "string",
+            "title": "Range (A1 notation)"
+          },
+          "values": {
+            "type": "array",
+            "title": "Rows: a list of lists of cell values"
+          }
+        },
+        "required": [
+          "spreadsheet_id",
+          "range",
+          "values"
+        ]
+      },
+      "scopes": [
+        "https://www.googleapis.com/auth/spreadsheets"
+      ],
+      "output": {
+        "extract": {
+          "range": "updatedRange",
+          "cells": "updatedCells"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "polling",
+      "id": "new-row",
+      "title": "New row",
+      "summary": "Starts when a row is added to the sheet set in the connection settings; the first column is the row key and the latest rows are checked.",
+      "request": {
+        "path": "/spreadsheets/{watch_spreadsheet}/values/{watch_range}"
+      },
+      "itemsPath": "values",
+      "idPath": "[0]",
+      "tail": 100,
+      "scopes": [
+        "https://www.googleapis.com/auth/spreadsheets.readonly"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{"type":"init","timestamp":"2026-11-15T10:00:00.000Z","session_id":"5f1b7c3e-8a52-4d0e-9c1a-0b6d2f4e7a11","model":"gemini-4-argon"}
+{"type":"message","timestamp":"2026-11-15T10:00:00.100Z","role":"user","content":"Add a README line"}
+{"type":"message","timestamp":"2026-11-15T10:00:01.000Z","role":"assistant","content":"I will read ","delta":true}
+{"type":"message","timestamp":"2026-11-15T10:00:01.100Z","role":"assistant","content":"the file first.","delta":true}
+{"type":"tool_use","timestamp":"2026-11-15T10:00:01.200Z","tool_name":"read_file","tool_id":"read_file-1","parameters":{"file_path":"README.md"}}
+{"type":"tool_result","timestamp":"2026-11-15T10:00:01.300Z","tool_id":"read_file-1","status":"success","output":"# Title"}
+{"type":"tool_use","timestamp":"2026-11-15T10:00:02.000Z","tool_name":"replace","tool_id":"replace-2","parameters":{"file_path":"README.md","old_string":"# Title","new_string":"# Title\n\nHello"}}
+{"type":"tool_result","timestamp":"2026-11-15T10:00:02.100Z","tool_id":"replace-2","status":"error","output":"denied","error":{"type":"TOOL_EXECUTION_ERROR","message":"ERZA never lets an agent write to this place."}}
+{"type":"message","timestamp":"2026-11-15T10:00:03.000Z","role":"assistant","content":"The edit was refused.","delta":true}
+{"type":"error","timestamp":"2026-11-15T10:00:03.100Z","severity":"warning","message":"Loop detected"}
+{"type":"result","timestamp":"2026-11-15T10:00:03.200Z","status":"success","stats":{"total_tokens":1530,"input_tokens":1400,"output_tokens":130,"cached":900,"input":500,"duration_ms":3200,"tool_calls":2,"models":{"gemini-4-argon":{"total_tokens":1530,"input_tokens":1400,"output_tokens":130,"cached":900,"input":500}}}}

@@ -1,0 +1,12 @@
+{
+  "source": "docs",
+  "action": "delete-keys",
+  "request": {
+    "method": "RESP",
+    "path": "DEL a b"
+  },
+  "response": {
+    "status": 0,
+    "body": ":2"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "source": "docs",
+  "action": "scan-keys",
+  "request": {
+    "method": "RESP",
+    "path": "SCAN 0 MATCH user:* COUNT 500"
+  },
+  "response": {
+    "status": 0,
+    "body": [
+      "0",
+      [
+        "user:1",
+        "user:2"
+      ]
+    ]
+  }
+}

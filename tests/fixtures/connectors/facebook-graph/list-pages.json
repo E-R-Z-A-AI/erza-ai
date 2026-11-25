@@ -1,0 +1,23 @@
+{
+  "source": "docs",
+  "action": "list-pages",
+  "request": {
+    "method": "GET",
+    "path": "/v21.0/me/accounts"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "1001",
+          "name": "Sample Page",
+          "category": "Product/service",
+          "tasks": [
+            "CREATE_CONTENT"
+          ]
+        }
+      ]
+    }
+  }
+}

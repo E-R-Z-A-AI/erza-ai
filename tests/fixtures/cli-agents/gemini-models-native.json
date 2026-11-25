@@ -1,0 +1,10 @@
+{
+  "models": [
+    { "name": "models/gemini-4-argon", "version": "4", "displayName": "Gemini 4 Argon", "inputTokenLimit": 1048576, "outputTokenLimit": 65536, "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"], "thinking": true },
+    { "name": "models/gemini-5-future-flash", "version": "5", "displayName": "Gemini 5 Future Flash", "inputTokenLimit": 2097152, "outputTokenLimit": 65536, "supportedGenerationMethods": ["generateContent", "countTokens"], "thinking": true },
+    { "name": "models/gemini-3.8-flash-tts", "version": "3.8", "displayName": "Gemini 3.8 Flash TTS", "inputTokenLimit": 8192, "outputTokenLimit": 16384, "supportedGenerationMethods": ["generateContent"] },
+    { "name": "models/gemini-embedding-2", "version": "2", "displayName": "Gemini Embedding 2", "inputTokenLimit": 8192, "outputTokenLimit": 1, "supportedGenerationMethods": ["embedContent", "countTextTokens"] },
+    { "name": "models/imagen-4.0-generate", "version": "4", "displayName": "Imagen 4", "inputTokenLimit": 480, "outputTokenLimit": 8192, "supportedGenerationMethods": ["predict"] }
+  ],
+  "nextPageToken": "page-2"
+}

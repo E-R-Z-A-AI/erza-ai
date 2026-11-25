@@ -1,0 +1,249 @@
+{
+  "id": "gitlab",
+  "name": "GitLab",
+  "category": "developer",
+  "icon": "git-merge",
+  "brand": "gitlab",
+  "docs": "https://docs.gitlab.com/api/rest/",
+  "summary": "Create issues, comment and list merge requests with a personal access token.",
+  "baseUrl": "https://{host}/api/v4",
+  "settings": {
+    "host": {
+      "label": "GitLab host",
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9.-]{0,98}[A-Za-z0-9])?$",
+      "example": "gitlab.com"
+    }
+  },
+  "auth": {
+    "kind": "api_key",
+    "in": "header",
+    "name": "PRIVATE-TOKEN"
+  },
+  "setup": {
+    "console": "https://gitlab.com/-/user_settings/personal_access_tokens",
+    "steps": [
+      "Create a personal access token with the api scope (read_api is enough if you only list).",
+      "Paste it into the API key box below and enter your GitLab host (gitlab.com or your own server).",
+      "For webhooks: project Settings, Webhooks, add the address shown on the connection and a Secret token, and put the same token into the signing secret."
+    ]
+  },
+  "signingSecret": {
+    "label": "Secret token",
+    "help": "The Secret token typed when adding the webhook; GitLab sends it back in X-Gitlab-Token."
+  },
+  "check": {
+    "path": "/user"
+  },
+  "actions": [
+    {
+      "id": "create-issue",
+      "title": "Create an issue",
+      "summary": "Opens an issue in a project.",
+      "method": "POST",
+      "path": "/projects/{project}/issues",
+      "body": {
+        "title": "{title}",
+        "description": "{description}",
+        "labels": "{labels}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project id or path (group/name)"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "labels": {
+            "type": "string",
+            "title": "Labels, comma separated"
+          }
+        },
+        "required": [
+          "project",
+          "title"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "iid": "iid",
+          "url": "web_url"
+        }
+      }
+    },
+    {
+      "id": "comment-issue",
+      "title": "Comment on an issue",
+      "summary": "Adds a note to an issue by its number.",
+      "method": "POST",
+      "path": "/projects/{project}/issues/{issue_iid}/notes",
+      "body": {
+        "body": "{body}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project id or path"
+          },
+          "issue_iid": {
+            "type": "integer",
+            "title": "Issue number"
+          },
+          "body": {
+            "type": "string",
+            "title": "Comment"
+          }
+        },
+        "required": [
+          "project",
+          "issue_iid",
+          "body"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id"
+        }
+      }
+    },
+    {
+      "id": "comment-merge-request",
+      "title": "Comment on a merge request",
+      "summary": "Adds a note to a merge request by its number.",
+      "method": "POST",
+      "path": "/projects/{project}/merge_requests/{merge_request_iid}/notes",
+      "body": {
+        "body": "{body}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project id or path"
+          },
+          "merge_request_iid": {
+            "type": "integer",
+            "title": "Merge request number"
+          },
+          "body": {
+            "type": "string",
+            "title": "Comment"
+          }
+        },
+        "required": [
+          "project",
+          "merge_request_iid",
+          "body"
+        ]
+      },
+      "risky": "send",
+      "output": {
+        "extract": {
+          "id": "id"
+        }
+      }
+    },
+    {
+      "id": "list-merge-requests",
+      "title": "List merge requests",
+      "summary": "Lists the merge requests of a project.",
+      "method": "GET",
+      "path": "/projects/{project}/merge_requests",
+      "query": {
+        "state": "{state}",
+        "per_page": "{limit}"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project id or path"
+          },
+          "state": {
+            "type": "string",
+            "title": "State (opened, closed, merged, all)"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many"
+          }
+        },
+        "required": [
+          "project"
+        ]
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "kind": "webhook",
+      "id": "issue-event",
+      "title": "Issue opened or changed",
+      "summary": "Starts on a GitLab issue event.",
+      "event": {
+        "from": "header",
+        "name": "x-gitlab-event",
+        "equals": "Issue Hook"
+      },
+      "verify": {
+        "scheme": "token",
+        "header": "x-gitlab-token"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "x-gitlab-event-uuid"
+      }
+    },
+    {
+      "kind": "webhook",
+      "id": "merge-request-event",
+      "title": "Merge request opened or changed",
+      "summary": "Starts on a GitLab merge request event.",
+      "event": {
+        "from": "header",
+        "name": "x-gitlab-event",
+        "equals": "Merge Request Hook"
+      },
+      "verify": {
+        "scheme": "token",
+        "header": "x-gitlab-token"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "x-gitlab-event-uuid"
+      }
+    },
+    {
+      "kind": "webhook",
+      "id": "push-event",
+      "title": "Push",
+      "summary": "Starts when commits are pushed.",
+      "event": {
+        "from": "header",
+        "name": "x-gitlab-event",
+        "equals": "Push Hook"
+      },
+      "verify": {
+        "scheme": "token",
+        "header": "x-gitlab-token"
+      },
+      "deliveryId": {
+        "from": "header",
+        "name": "x-gitlab-event-uuid"
+      }
+    }
+  ]
+}

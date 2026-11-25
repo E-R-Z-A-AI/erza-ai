@@ -1,0 +1,8 @@
+{
+  "writes": ["{path glob}"],
+  "accept": [
+    "{a command that checks the goal itself: a test, a request, a query whose answer this task changes}",
+    "{the build, warnings as errors}"
+  ],
+  "updates_docs": []
+}

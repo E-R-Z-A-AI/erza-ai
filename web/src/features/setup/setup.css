@@ -1,0 +1,45 @@
+@property --setup-glow { syntax: '<color>'; inherits: true; initial-value: #cf1f3c; }
+
+/* ERZA's scene stays dark in both themes, as Home's does. */
+.setup-shell { display: flex; min-height: 100dvh; flex-direction: column; background: var(--ground); }
+.setup-main { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.setup-body { flex: 1; padding: 8px 20px 32px; }
+.setup-foot { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--rule); background: var(--ground); }
+
+.setup-stage { --setup-glow: var(--state-idle); position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--rail); color: var(--rail-ink); transition: --setup-glow 700ms var(--ease); }
+.setup-stage[data-state='thinking'] { --setup-glow: var(--state-thinking); }
+.setup-stage[data-state='speaking'] { --setup-glow: var(--state-speaking); }
+.setup-av { width: 48px; height: 48px; flex: none; overflow: hidden; border-radius: 50%; background: var(--rail-raised); box-shadow: 0 0 0 2px var(--rail), 0 0 0 4px color-mix(in srgb, var(--setup-glow) 70%, var(--rail)); }
+.setup-av img { width: 100%; height: 100%; object-fit: cover; }
+.setup-voice { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.setup-who { order: -1; display: flex; align-items: center; gap: 8px; margin: 0; color: var(--rail-muted); font-size: 12px; }
+.setup-who b { color: var(--rail-ink); font-weight: 600; }
+.setup-led { width: 7px; height: 7px; border-radius: 50%; background: var(--setup-glow); }
+.setup-say { margin: 0; color: var(--rail-ink); font-size: 13px; line-height: 1.5; }
+
+@media (min-width: 900px) {
+  .setup-shell { display: grid; grid-template-columns: minmax(340px, 38%) minmax(0, 1fr); height: 100dvh; }
+  .setup-main { height: 100dvh; overflow-y: auto; }
+  .setup-body { padding: 8px clamp(32px, 5vw, 72px) 40px; }
+  .setup-foot { padding-inline: clamp(32px, 5vw, 72px); }
+  .setup-stage { display: block; overflow: hidden; padding: 0; }
+  .setup-glow { position: absolute; inset: 0; background: radial-gradient(70% 55% at 45% 62%, color-mix(in srgb, var(--setup-glow) 30%, transparent), transparent 72%); }
+  .setup-figure { position: absolute; inset-inline: 0; bottom: 0; height: 76%; }
+  .setup-voice { position: absolute; inset: 0; z-index: 2; justify-content: space-between; padding: 40px 36px 28px; pointer-events: none; }
+  .setup-who { order: 0; }
+  .setup-say { position: relative; max-width: 300px; padding: 12px 16px; border-radius: 16px 16px 16px 4px; background: color-mix(in srgb, var(--rail-active) 94%, transparent); font-size: 14px; }
+  .setup-say:dir(rtl) { border-radius: 16px 16px 4px 16px; }
+}
+
+/* Phone: every control a person taps is at least 44px tall. */
+@media (max-width: 639px) {
+  .setup-shell :is(button, select, summary, input:not([type='checkbox'], [type='radio'])) { min-height: 44px; }
+  .setup-shell a { display: inline-flex; min-height: 44px; align-items: center; }
+}
+
+@keyframes setup-say-in { from { opacity: 0; translate: 0 6px; } }
+@keyframes setup-think { 50% { opacity: 1; } 0%, 100% { opacity: 0.6; } }
+@media (prefers-reduced-motion: no-preference) {
+  .setup-say { animation: setup-say-in var(--dur-arrive) var(--ease); }
+  .setup-stage[data-state='thinking'] :is(.setup-glow, .setup-led) { animation: setup-think 1.5s ease-in-out infinite; }
+}

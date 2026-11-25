@@ -1,0 +1,74 @@
+{
+  "domains": [
+    {
+      "id": "code",
+      "kinds": ["question", "plan", "change", "review", "research", "summary", "write"],
+      "words": ["code", "bug", "bugs", "function", "class", "api", "endpoint", "test", "tests", "compile", "build", "typescript", "javascript", "python", "refactor", "debug", "commit", "branch", "repo", "typecheck", "كود", "برمجة", "دالة", "خطأ", "اختبار", "مستودع"],
+      "sources": {
+        "card": "what the project is and where its code starts",
+        "entry-files": "the project's own entry files",
+        "index": "search the code and docs of the project before reading files by hand",
+        "memory": "decisions and conventions kept about this project"
+      }
+    },
+    {
+      "id": "documents",
+      "kinds": ["write", "summary", "review", "question", "plan"],
+      "words": ["document", "documents", "report", "proposal", "contract", "letter", "memo", "minutes", "pdf", "docx", "word", "presentation", "slides", "تقرير", "مستند", "وثيقة", "عقد", "رسالة", "عرض", "محضر"],
+      "sources": {
+        "documents": "the documents indexed for this project",
+        "card": "what the project is about, for the tone and facts",
+        "memory": "preferences kept about how you write"
+      }
+    },
+    {
+      "id": "research",
+      "kinds": ["research", "question", "summary", "plan"],
+      "words": ["research", "compare", "comparison", "alternatives", "market", "competitors", "sources", "literature", "benchmark", "study", "ابحث", "بحث", "قارن", "مقارنة", "منافسين", "مصادر", "دراسة"],
+      "sources": {
+        "index": "what the project already holds on the topic",
+        "documents": "papers and notes already indexed",
+        "memory": "earlier findings kept about this project"
+      }
+    },
+    {
+      "id": "data",
+      "kinds": ["research", "question", "summary", "change", "review"],
+      "words": ["data", "dataset", "csv", "excel", "spreadsheet", "sql", "query", "table", "chart", "statistics", "analyse", "analyze", "analysis", "dashboard", "بيانات", "جدول", "إكسل", "اكسل", "تحليل", "إحصائيات", "احصائيات", "استعلام"],
+      "sources": {
+        "documents": "spreadsheets and exports indexed for this project",
+        "index": "where the data is produced and used in the project",
+        "memory": "definitions and caveats kept about this data"
+      }
+    },
+    {
+      "id": "personal",
+      "kinds": ["question", "plan", "write", "summary"],
+      "words": ["my", "family", "trip", "travel", "holiday", "health", "appointment", "reminder", "birthday", "budget", "shopping", "home", "رحلة", "سفر", "عائلة", "موعد", "تذكير", "ميزانية", "منزل", "بيت", "صحة"],
+      "sources": {
+        "memory": "what is kept about you and your routines",
+        "card": "your personal space"
+      }
+    },
+    {
+      "id": "operations",
+      "kinds": ["plan", "change", "review", "question", "summary"],
+      "words": ["deploy", "server", "servers", "backup", "monitoring", "incident", "pipeline", "docker", "infrastructure", "uptime", "schedule", "process", "workflow", "checklist", "نشر", "خادم", "نسخة", "احتياطي", "مراقبة", "عملية", "إجراء"],
+      "sources": {
+        "card": "what runs where, from the project card",
+        "memory": "runbooks and decisions kept about this project",
+        "index": "scripts and configuration of the project"
+      }
+    },
+    {
+      "id": "marketing",
+      "kinds": ["write", "plan", "research", "review", "summary"],
+      "words": ["marketing", "campaign", "seo", "newsletter", "brand", "audience", "ads", "ad", "social", "landing", "copy", "headline", "keywords", "conversion", "حملة", "تسويق", "إعلان", "اعلان", "علامة", "جمهور", "محتوى"],
+      "sources": {
+        "documents": "briefs and brand notes indexed for this project",
+        "memory": "brand voice and past decisions kept about this project",
+        "card": "what the product is and who it is for"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "0001-hello-old",
+  "sessionId": "42347322-3e6e-4e78-8449-9bebec5bf95f",
+  "projectId": "105813940b57",
+  "goal": "hello old",
+  "state": {
+    "done": [
+      "1 turn, ended completed"
+    ],
+    "stoppedAt": "old answer to: [About the person, from their ERZA memory]\nThey asked you to remember:\n- fact, 2026-11-17: Uses PowerShell on Windows.\n- preference, 2026-11-17: Prefers short answers.\n[End of memory]\n\nhello old",
+    "next": null,
+    "at": "2026-11-17T20:04:13.170Z",
+    "turn": 1
+  },
+  "decisions": [],
+  "open": [],
+  "verify": [],
+  "archive": [],
+  "updatedAt": "2026-11-17T20:04:13.170Z"
+}

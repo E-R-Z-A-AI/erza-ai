@@ -30,6 +30,8 @@ export type ApprovalChoice = (typeof APPROVAL_DECISIONS)[number];
 // A bare "denied" reads as "stop and wait for me" to an agent nobody types to (an unattended run, or any workflow step),
 // and the run then stalls.
 export const UNATTENDED_DENIAL = 'Refused in ERZA. Nobody answers in this session, so do not stop or wait for an answer: carry on another way. Read, change and create files with the Read, Edit and Write tools, and run each command as one plain command with fixed arguments.';
+// A flagged request must not come back reworded: name the flag and hand that step to the owner.
+export const dangerDenial = (danger: string) => `Refused in ERZA. It was flagged: ${danger}. Do not run it again in any other form (other arguments, variables, files or scripts). Leave that step for the owner, say so in your final report, and carry on with the rest of the task.`;
 
 export interface TurnGate { unattended: boolean; servers: McpLaunch[]; signal: AbortSignal; open: () => boolean; runtime: { name: string; approvals: boolean }; policy: TurnPolicy }
 
@@ -274,7 +276,11 @@ export class ApprovalCoordinator {
       for (const key of pending.grant.keys) live.grants.add(key);
       this.settle(live, approvalId, true, `Allowed for this session in ERZA: ${pending.grant.covers}`, 'allowed', true, 'session', 'person');
     } else if (decision === 'allow') this.settle(live, approvalId, true, 'Allowed in ERZA.', 'allowed', true, 'once', 'person');
-    else this.settle(live, approvalId, false, approvalEvent(live, approvalId)?.plan ? 'The person wants more planning: stay in plan mode and ask what to change.' : live.record.unattended || live.record.origin === 'workflow' ? UNATTENDED_DENIAL : 'Denied in ERZA.', 'denied', true, undefined, 'person');
+    else {
+      const event = approvalEvent(live, approvalId);
+      const absent = live.record.unattended || live.record.origin === 'workflow';
+      this.settle(live, approvalId, false, event?.plan ? 'The person wants more planning: stay in plan mode and ask what to change.' : absent ? (event?.danger ? dangerDenial(event.danger) : UNATTENDED_DENIAL) : 'Denied in ERZA.', 'denied', true, undefined, 'person');
+    }
   }
 
   private validAnswers(questions: NonNullable<Approval['questions']>, answers: unknown): Record<string, string> {

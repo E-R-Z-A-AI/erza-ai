@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { blockedHooks, convertUserHook, powershellVersion, whyBlocked } from '../../server/src/features/sandbox/hooks.ts';
+import { blockedHooks, convertUserHook, isolatedProjectSettings, powershellVersion, whyBlocked } from '../../server/src/features/sandbox/hooks.ts';
 import { removeTree, tempDir } from '../support/fixture.ts';
 
 const LAUNCHER = 'C:\\Users\\me\\.claude\\skills\\x\\scripts\\tool';
@@ -74,5 +74,42 @@ describe('the PowerShell version ERZA suggests', () => {
   it('refuses a hook it cannot carry over', () => {
     const { claudeDir } = setup({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'cat x | grep y' }] }] } });
     expect(() => convertUserHook(claudeDir, 'Stop/0/0', 100_000, exists)).toThrow(/cannot write a PowerShell version/);
+  });
+});
+
+describe("the harness kit's hooks inside isolation", () => {
+  const kit = (name: string) => ({ type: 'command', command: 'git', args: ['-c', 'alias.harness-hook=!sh "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/run"', 'harness-hook', name] });
+  function kitProject(withScripts: boolean) {
+    const root = tempDir('kit-project');
+    dirs.push(root);
+    fs.mkdirSync(path.join(root, '.claude', 'hooks'), { recursive: true });
+    const settings = { permissions: { deny: ['Read(**/.env)'] }, hooks: { PreToolUse: [{ matcher: 'Edit|Write', hooks: [kit('guard-edits')] }], Stop: [{ hooks: [kit('completion-gate'), { type: 'command', command: 'node', args: ['x.js'] }] }] } };
+    fs.writeFileSync(path.join(root, '.claude', 'settings.json'), JSON.stringify(settings));
+    if (withScripts) for (const n of ['guard-edits', 'completion-gate']) fs.writeFileSync(path.join(root, '.claude', 'hooks', `${n}.ps1`), 'exit 0');
+    return root;
+  }
+
+  it('sees that a git alias starting with ! runs Git Bash, unless it is the kit launcher with its PowerShell twin', () => {
+    const root = kitProject(true);
+    expect(whyBlocked({ type: 'command', command: 'git', args: ['-c', 'alias.x=!sh run', 'x'] })).toMatch(/git alias/);
+    expect(whyBlocked(kit('guard-edits'), root)).toBeNull();
+    expect(whyBlocked(kit('guard-edits'))).toMatch(/git alias/);
+    expect(whyBlocked({ type: 'command', command: 'git', args: ['status'] })).toBeNull();
+  });
+
+  it('starts each kit hook with PowerShell and keeps every other setting the project wrote', () => {
+    const root = kitProject(true);
+    const got = isolatedProjectSettings(root, { program: 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe', windows: true }, 100_000) as { permissions: unknown; hooks: Record<string, { hooks: { command: string; args: string[] }[] }[]> };
+    expect(got.permissions).toEqual({ deny: ['Read(**/.env)'] });
+    expect(got.hooks.PreToolUse![0]!.hooks[0]).toEqual({ type: 'command', command: 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe', args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join('.claude', 'hooks', 'guard-edits.ps1')] });
+    expect(got.hooks.Stop![0]!.hooks[1]).toEqual({ type: 'command', command: 'node', args: ['x.js'] });
+    const seven = isolatedProjectSettings(root, { program: 'C:/pwsh/pwsh.exe', windows: false }, 100_000) as typeof got;
+    expect(seven.hooks.Stop![0]!.hooks[0]!.args).toEqual(['-NoProfile', '-NonInteractive', '-File', path.join('.claude', 'hooks', 'completion-gate.ps1')]);
+  });
+
+  it('changes nothing when the PowerShell scripts are missing, so the hook still counts as one that cannot run', () => {
+    const root = kitProject(false);
+    expect(isolatedProjectSettings(root, { program: 'p.exe', windows: true }, 100_000)).toBeNull();
+    expect(blockedHooks(tempDir('empty-home'), root, 100_000).map((h) => h.reason)).toEqual([expect.stringMatching(/git alias/), expect.stringMatching(/git alias/)]);
   });
 });

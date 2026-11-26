@@ -7,7 +7,7 @@ const fixtures = () => JSON.parse(fs.readFileSync(path.join(import.meta.dirname,
 
 type Json = Record<string, any>;
 
-async function mock(page: Page): Promise<string> {
+async function mock(page: Page, onlySteps = false): Promise<string> {
   const r = await page.request.post('/api/projects', { headers: signedIn(), data: { path: fixtures().rich } });
   const projectId = ((await r.json()) as { project: { id: string } }).project.id;
   const at = new Date().toISOString();
@@ -23,7 +23,7 @@ async function mock(page: Page): Promise<string> {
   const session = { ...base, id: 'dense', title: 'Survey the code', status: 'completed', providerSessionId: 'p-0123456789abcdef0123456789abcdef0123456789abcdef', mode: 'default', requestedModel: 'sonnet', observedModel: 'claude-sonnet-5-5', events };
   const { events: _e, ...summary } = session;
   const flow = { ...summary, id: 'flow', title: 'Workflow step prd', unattended: true, origin: 'workflow' };
-  await page.route(/\/api\/sessions\?projectId=/, (route) => route.fulfill({ json: { sessions: [summary, flow] } }));
+  await page.route(/\/api\/sessions\?projectId=/, (route) => route.fulfill({ json: { sessions: onlySteps ? [flow] : [summary, flow] } }));
   await page.route(/\/api\/sessions\/dense$/, async (route) => {
     const health = await (await route.fetch({ url: new URL('/api/health', route.request().url()).href })).json();
     await route.fulfill({ json: { session, provider: health.providers.find((p: Json) => p.id === 'claude') ?? null } });
@@ -70,4 +70,16 @@ test('a workflow-step session is labelled as coming from a workflow', async ({ p
   await page.goto(`/#/sessions/${id}`);
   await page.getByRole('button', { name: /^Workflow steps/ }).click();
   await expect(page.getByRole('button', { name: /Workflow step prd/ })).toContainText('from a workflow');
+});
+
+test('a project whose only chats are workflow steps still offers them, so the Chats count is never a dead end', async ({ page }) => {
+  await mock(page, true);
+  await page.goto('/#/sessions');
+  const show = page.getByRole('group', { name: 'Show' });
+  for (const f of [/^All/, /^Needs me/, /^Running/, /^Failed/, /^Workflow steps/]) await expect(show.getByRole('button', { name: f })).toBeVisible();
+  await show.getByRole('button', { name: /^Failed/ }).click();
+  await expect(page.getByText(/^No chat failed./)).toBeVisible();
+  await show.getByRole('button', { name: /^All/ }).click();
+  await page.getByRole('button', { name: /^Workflow steps/ }).click();
+  await expect(page.getByRole('button', { name: /Workflow step prd/ })).toBeVisible();
 });

@@ -36,6 +36,7 @@ import { presetConfig } from './presets.ts';
 import { ProblemList } from './ProblemList.tsx';
 import { RunPanel } from './RunPanel.tsx';
 import { isSystem } from './types.ts';
+import { ProjectChip } from './project-link/ProjectChip.tsx';
 import { TypeBadge } from './TypeBadge.tsx';
 import { useDraft } from './useDraft.ts';
 import { useRun } from './useRun.ts';
@@ -261,6 +262,7 @@ export function Builder({ projectId, workflowId, nodeId, onBack, onConnect }: { 
         <h1 className="display min-w-0 max-w-[40ch] basis-[55%] flex-1 truncate text-heading font-semibold sm:flex-none sm:basis-auto">{workflow.name}</h1>
         {sample.workflow(workflowId) && <SampleBadge />}
         <TypeBadge workflow={workflow} />
+        <ProjectChip projectId={doc.def.settings?.projectId} issues={d.issues} readOnly={!canChange} onChange={(id) => apply(setWorkflowSettings(doc, { projectId: id }), 'project')} />
         <span data-badge="state" className={cx('rounded-box px-2 py-0.5 text-note font-medium', isPublished ? 'bg-ok-soft text-ok' : 'bg-sunk text-muted')}>{stateText}</span>
         <span data-badge="runs-as" className="hidden text-note text-muted xl:inline">Runs as {caps?.actor.id ?? '…'}</span>
         {!system && <LiveSwitch workflowId={workflowId} live={workflow.active} published={publishedId !== null} canChange={may('change')} onChanged={d.setWorkflow} />}

@@ -8,12 +8,12 @@ import { networkEntry, type NetworkEntry } from '../../shared/net-guard/index.ts
 import type { McpLaunch, SandboxPrep, TurnSandbox } from '../sessions/index.ts';
 import { decide, gateMode, SandboxRefusal } from './decision.ts';
 import { windowsCommandLine, SandboxedProcess, type MxcModule } from './mxc-process.ts';
-import { blockedHooks } from './hooks.ts';
-import { codexProfile, mxcFilesystem, mxcNetwork, otherProjectPaths, sandboxDenyPaths } from './policy.ts';
+import { blockedHooks, isolatedProjectSettings } from './hooks.ts';
+import { codexProfile, linkedGitPaths, openGit, mxcFilesystem, mxcNetwork, otherProjectPaths, sandboxDenyPaths } from './policy.ts';
 import { nugetHoldsSecrets } from './nuget.ts';
 import { registeredPythons, STORE_APPS, toolchainReadPaths } from './toolchains.ts';
 
-type Settings = Pick<Config, 'homeSecretPaths' | 'agentSandbox' | 'agentSandboxScope' | 'agentSandboxUnattendedOptOut' | 'agentSandboxUnattendedRequiredFrom' | 'agentSandboxPwshDir' | 'agentSandboxReadPaths' | 'agentSandboxWritePaths' | 'agentSandboxDenyPaths' | 'agentSandboxDenyTools' | 'agentSandboxPrivateNetwork' | 'agentSandboxProbeMs' | 'agentSandboxClaudeDir' | 'agentSandboxDockerPaths' | 'agentSandboxToolchains' | 'agentSandboxRegistryMs' | 'agentSandboxRegistryKeepMs' | 'agentSandboxNugetDir' | 'codexWorkspaceNetwork' | 'executorReadOnlyModes' | 'fileLimitChars' | 'port' | 'runnerAdminPort' | 'browserLiveDir' | 'browserProfilesDir'>;
+type Settings = Pick<Config, 'homeSecretPaths' | 'agentSandbox' | 'agentSandboxScope' | 'agentSandboxUnattendedOptOut' | 'agentSandboxUnattendedRequiredFrom' | 'agentSandboxPwshDir' | 'agentSandboxWindowsPowerShell' | 'agentSandboxReadPaths' | 'agentSandboxWritePaths' | 'agentSandboxDenyPaths' | 'agentSandboxDenyTools' | 'agentSandboxPrivateNetwork' | 'agentSandboxProbeMs' | 'agentSandboxClaudeDir' | 'agentSandboxDockerPaths' | 'agentSandboxToolchains' | 'agentSandboxRegistryMs' | 'agentSandboxRegistryKeepMs' | 'agentSandboxNugetDir' | 'codexWorkspaceNetwork' | 'executorReadOnlyModes' | 'fileLimitChars' | 'port' | 'runnerAdminPort' | 'browserLiveDir' | 'browserProfilesDir'>;
 export interface ProjectReach { id: string; path: string; isolation?: ProjectIsolation }
 export interface SandboxDeps { dataDir: string; appRoot: string; load: () => Promise<MxcModule | null>; codex: () => Promise<RuntimeSandbox>; platform?: NodeJS.Platform; now?: () => number; exists?: (file: string) => boolean; projects?: () => ProjectReach[]; pythons?: () => Promise<string[]> }
 
@@ -50,11 +50,12 @@ export class AgentSandbox {
   // others: the other registered projects, denied again in case one sits inside a folder this project opened.
   private requestParts(input: { root: string; files: string[]; mcpServers: McpLaunch[]; isolation?: ProjectIsolation; others?: string[]; toolchains?: string[]; proxyOnly?: boolean }) {
     const iso = input.isolation;
-    const write = [...this.cfg.agentSandboxWritePaths, ...(iso?.writePaths ?? [])];
+    const git = linkedGitPaths(input.root, (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } });
+    const write = [...this.cfg.agentSandboxWritePaths, ...(iso?.writePaths ?? []), ...git.write];
     const files = mxcFilesystem({
       root: input.root, dataDir: this.deps.dataDir, files: input.files, mcpServers: input.mcpServers,
-      read: [...this.cfg.agentSandboxReadPaths.filter((p) => !this.nugetLocked(p)), ...(input.toolchains ?? []), this.deps.appRoot, ...(iso?.readPaths ?? [])], write,
-      deny: [...this.denyPaths(write, true), ...(input.others ?? [])], privateNetwork: this.cfg.agentSandboxPrivateNetwork,
+      read: [...this.cfg.agentSandboxReadPaths.filter((p) => !this.nugetLocked(p)), ...(input.toolchains ?? []), this.deps.appRoot, ...(iso?.readPaths ?? []), ...git.read], write,
+      deny: [...this.denyPaths(write, true), ...openGit(input.others ?? [], git.read[0], (dir) => { try { return fs.readdirSync(dir); } catch { return []; } })], privateNetwork: this.cfg.agentSandboxPrivateNetwork,
     });
     const { enumeratePaths, ...filesystem } = files;
     // A pipe or socket has no drive to enumerate, so it joins after the enumerated roots are taken.
@@ -170,13 +171,32 @@ export class AgentSandbox {
     const exists = this.deps.exists ?? fs.existsSync;
     const pwsh = exists(path.join(this.cfg.agentSandboxPwshDir, 'pwsh.exe')) ? this.cfg.agentSandboxPwshDir : null;
     const noBash = this.cfg.agentSandboxDenyTools.includes('Bash');
-    const instructions = `This session runs inside an OS sandbox: you can write only in this project and cannot read ERZA's data folder. ${noBash ? 'The Bash tool is unavailable; use the PowerShell tool for commands' + (pwsh ? ' (PowerShell 7).' : ' (Windows PowerShell 5.1 syntax).') : ''}`.trim();
+    // shortcut: the PowerShell tool reports exit code 5 after every command inside the container (seen 2026-11-26, Claude Code
+    // 2.1.322; the wrapper itself exits 0 there), so the agent is told to read the real code; drop this once that is fixed.
+    const plainNote = noBash ? ' Read files with the Read, Grep and Glob tools, and keep each command one plain command with fixed arguments: ERZA cannot read a command built from variables or loops, and refuses it in a run nobody watches.' : '';
+    // shortcut: parallel MSBuild workers stop silently at restore inside the container (seen 2026-11-26, .NET SDK 10.0.401); drop once that is understood.
+    const dotnetNote = noBash ? ' Run dotnet build and dotnet test with -m:1: parallel MSBuild workers stop silently at restore in this sandbox.' : '';
+    const exitNote = noBash ? ' Inside this sandbox the tool shows "Exit code 5" even after a command that worked, so judge a command by its output, and when the exit code matters end the command with ; "EXIT=$LASTEXITCODE" and read that line.' : '';
+    const instructions = `This session runs inside an OS sandbox: you can write only in this project and cannot read ERZA's data folder. ${noBash ? 'The Bash tool is unavailable; use the PowerShell tool for commands' + (pwsh ? ' (PowerShell 7).' : ' (Windows PowerShell 5.1 syntax).') + plainNote + dotnetNote + exitNote : ''}`.trim();
     const pythons = await this.pythons();
-    return { stamp: verdict.stamp, claude: { instructions, disallowedTools: this.cfg.agentSandboxDenyTools, spawn: (options, hooks) => this.start(mxc, options, { root, mcpServers, files: hooks.files, pwsh, isolation, others: this.otherProjects(root, projectId), pythons, proxyOnly: !!egress }, hooks) }, ...(egress ? { direct: this.direct(isolation) } : {}) } satisfies TurnSandbox;
+    const powershell = pwsh ? { program: path.join(pwsh, 'pwsh.exe'), windows: false } : { program: this.cfg.agentSandboxWindowsPowerShell, windows: true };
+    const projectSettings = isolatedProjectSettings(root, powershell, this.cfg.fileLimitChars, exists);
+    return { stamp: verdict.stamp, claude: { instructions, disallowedTools: this.cfg.agentSandboxDenyTools, projectSettings, spawn: (options, hooks) => this.start(mxc, options, { root, mcpServers, files: hooks.files, pwsh, isolation, others: this.otherProjects(root, projectId), pythons, proxyOnly: !!egress }, hooks) }, ...(egress ? { direct: this.direct(isolation) } : {}) } satisfies TurnSandbox;
   };
 
   private start(mxc: MxcModule, options: SpawnOptions, input: { root: string; mcpServers: McpLaunch[]; files: string[]; pwsh: string | null; isolation?: ProjectIsolation; others: string[]; pythons: string[]; proxyOnly: boolean }, hooks: { onStderr: (text: string) => void; onPid: (pid: number) => void }): SpawnedProcess {
     const environment = Object.fromEntries(Object.entries(options.env).filter((e): e is [string, string] => e[1] !== undefined));
+    // Claude Code turns its PowerShell tool off along with Bash unless told otherwise, which would leave no shell at all.
+    if (this.cfg.agentSandboxDenyTools.includes('Bash')) environment.CLAUDE_CODE_USE_POWERSHELL_TOOL = '1';
+    // Its shell tools record the working folder in their temp folder after each command, and the host's temp is shut here;
+    // Claude Code's own folder is writable inside, and it makes the folder itself.
+    environment.CLAUDE_CODE_TMPDIR = path.join(this.cfg.agentSandboxClaudeDir, 'tmp');
+    // Inside the container .NET resolves NuGet's caches to the container's own folder, which it may not write: point them
+    // at the host caches the sandbox opens, or restore fails on its vulnerability check (NU1900, seen 2026-11-26).
+    const opened = (dir: string) => this.cfg.agentSandboxWritePaths.find((p) => p.toLowerCase().endsWith(`${path.sep}nuget${path.sep}${dir}`));
+    const http = opened('v3-cache'), plugins = opened('plugins-cache');
+    if (http) environment.NUGET_HTTP_CACHE_PATH ??= http;
+    if (plugins) environment.NUGET_PLUGINS_CACHE_PATH ??= plugins;
     const search = Object.keys(environment).find((k) => k.toLowerCase() === 'path');
     if (search) environment[search] = [...(input.pwsh ? [input.pwsh] : []), ...environment[search].split(path.delimiter).filter((p) => !STORE_APPS.test(p))].join(path.delimiter);
     const toolchains = toolchainReadPaths({ env: search ? environment : process.env, tools: this.cfg.agentSandboxToolchains, home: os.homedir(), registered: input.pythons, exists: this.deps.exists });

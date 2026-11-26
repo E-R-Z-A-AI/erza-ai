@@ -168,6 +168,28 @@ describe('the process the Claude SDK is handed', () => {
     expect(proc.killed).toBe(true);
   });
 
+  it('ignores a stop that comes after the container ended, so a late abort cannot take the server down', async () => {
+    const child = fakeChild();
+    let disposed = false;
+    child.dispose = () => { disposed = true; };
+    child.kill = () => { if (disposed) throw new Error('sandbox process has been disposed'); };
+    const proc = new SandboxedProcess(Promise.resolve(child));
+    await new Promise((r) => proc.once('spawn', r));
+    child.finish(0);
+    await new Promise((r) => proc.on('exit', r));
+    expect(() => proc.kill()).not.toThrow();
+    expect(proc.kill()).toBe(false);
+  });
+
+  it('does not throw when the container refuses a stop while running', async () => {
+    const child = fakeChild();
+    child.kill = () => { throw new Error('busy'); };
+    const proc = new SandboxedProcess(Promise.resolve(child));
+    await new Promise((r) => proc.once('spawn', r));
+    expect(() => proc.kill()).not.toThrow();
+    child.finish(0);
+  });
+
   it('reports a container that could not start as an error and an exit, never silently', async () => {
     const proc = new SandboxedProcess(Promise.reject(new Error('no container')));
     const seen: string[] = [];
@@ -215,7 +237,7 @@ describe('preparing a turn', () => {
     expect(request.filesystem.deniedPaths.some((p) => p.endsWith('.credentials.json'))).toBe(false);
     expect(request.filesystem.readwritePaths[0]).toBe('D:/work/project');
     expect(request.filesystem.readonlyPaths).toContain('C:/Users/me/AppData/Local/agent-command-center/mcp-config/one.json');
-    expect(request.environment).toEqual({ PATH: 'C:\\Windows;C:\\Program Files\\Git\\cmd', KEEP: '1' });
+    expect(request.environment).toEqual({ PATH: 'C:\\Windows;C:\\Program Files\\Git\\cmd', KEEP: '1', CLAUDE_CODE_USE_POWERSHELL_TOOL: '1', CLAUDE_CODE_TMPDIR: expect.stringMatching(/[\\/]tmp$/) });
     expect(request.inheritDefaultEnvironment).toBe(true);
     expect(pids).toEqual([4242]);
   });

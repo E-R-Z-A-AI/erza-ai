@@ -89,5 +89,6 @@ export type NewCard = Pick<BoardCard, 'title'> & Partial<Pick<BoardCard, 'descri
 export type BoardCardPatch = Partial<Omit<NewCard, 'status' | 'kind'>> & { version: number; status?: Exclude<CardStatus, 'done' | 'in_progress'> };
 // branch: the card's own; from: the parent's branch it starts from; prBase: where its pull request goes (null: the project's default branch).
 export interface CardStartPlan { branch: string; from: string | null; prBase: string | null; uncommitted: number; routing?: RoutingDecision }
-export interface ReadyPlan { start: string[]; skipped: { id: string; reason: string }[]; max: number; uncommitted: number; routing?: Record<string, RoutingDecision> }
+// more: ready cards held back only because no more start at once.
+export interface ReadyPlan { start: string[]; skipped: { id: string; reason: string }[]; max: number; more: number; uncommitted: number; routing?: Record<string, RoutingDecision> }
 export interface BoardCardDetail { prBase: string | null; card: BoardCard; kit: KitLink | null; subtasks: BoardCardRow[]; blockers: BoardCardRow[]; runs: BoardRun[]; activity: BoardActivity[]; activityNext: string | null }

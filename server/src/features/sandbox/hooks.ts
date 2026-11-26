@@ -21,11 +21,47 @@ function readJson(file: string, limitChars: number): Loose | null {
   } catch { return null; }
 }
 
-// Claude Code runs a command hook through Git Bash unless it names PowerShell or runs a program directly (args).
-export function whyBlocked(hook: Loose): string | null {
+const GIT_PROGRAM = /(^|[\\/])git(\.exe)?$/i;
+const SHELL_ALIAS = /^alias\.[^=]+=!/;
+const KIT_ALIAS = /^alias\.harness-hook=!sh\s/;
+const HOOK_NAME = /^[\w-]+$/;
+export const kitScript = (name: string) => path.join('.claude', 'hooks', `${name}.ps1`);
+
+// The harness kit's launcher: git runs its alias through Git Bash, and the hook it names ships a PowerShell twin.
+export function kitHook(hook: Loose): string | null {
+  if (hook.type !== 'command' || typeof hook.command !== 'string' || !Array.isArray(hook.args) || !GIT_PROGRAM.test(hook.command.trim())) return null;
+  const args = hook.args.map(String);
+  const name = args[args.indexOf('harness-hook') + 1];
+  return args.some((a) => KIT_ALIAS.test(a)) && args.includes('harness-hook') && name && HOOK_NAME.test(name) ? name : null;
+}
+
+// Claude Code runs a command hook through Git Bash unless it names PowerShell or runs a program directly (args); a git
+// alias that starts with ! runs through Git Bash as well. root: a kit hook whose PowerShell twin is there runs inside.
+export function whyBlocked(hook: Loose, root?: string, exists: (f: string) => boolean = fs.existsSync): string | null {
   if (hook.type !== 'command' || typeof hook.command !== 'string') return null;
-  if (Array.isArray(hook.args)) return SHELL_PROGRAM.test(hook.command.trim()) ? 'It starts a Unix shell, and Windows isolation cannot start Git Bash or WSL.' : null;
+  if (Array.isArray(hook.args)) {
+    if (SHELL_PROGRAM.test(hook.command.trim())) return 'It starts a Unix shell, and Windows isolation cannot start Git Bash or WSL.';
+    if (!GIT_PROGRAM.test(hook.command.trim()) || !hook.args.some((a) => SHELL_ALIAS.test(String(a)))) return null;
+    const name = kitHook(hook);
+    return name && root && exists(path.join(root, kitScript(name))) ? null : 'It runs a git alias through Git Bash, and Windows isolation cannot start Git Bash.';
+  }
   return hook.shell === 'powershell' ? null : NO_GIT_BASH;
+}
+
+// The project's settings with each kit launcher hook started by PowerShell instead, for a session inside isolation; null
+// when no hook needs it. Only the launcher is replaced: the script it runs, and every other setting, stay the project's.
+export function isolatedProjectSettings(root: string, powershell: { program: string; windows: boolean }, limitChars: number, exists: (f: string) => boolean = fs.existsSync): Loose | null {
+  const json = readJson(path.join(root, PROJECT_FILES[0]!), limitChars);
+  if (!json) return null;
+  let changed = false;
+  for (const { hook } of commandHooks(json)) {
+    const name = kitHook(hook);
+    if (!name || !exists(path.join(root, kitScript(name)))) continue;
+    hook.command = powershell.program;
+    hook.args = ['-NoProfile', '-NonInteractive', ...(powershell.windows ? ['-ExecutionPolicy', 'Bypass'] : []), '-File', kitScript(name)];
+    changed = true;
+  }
+  return changed ? json : null;
 }
 
 // A program PowerShell can start for a bash-quoted path: itself when Windows runs it, else a sibling launcher that exists.
@@ -71,7 +107,7 @@ export function blockedHooks(claudeDir: string, root: string, limitChars: number
     const json = readJson(file, limitChars);
     if (!json) return [];
     return [...commandHooks(json)].flatMap(({ ref, event, hook }) => {
-      const reason = whyBlocked(hook);
+      const reason = whyBlocked(hook, source === 'project' ? root : undefined, exists);
       if (!reason) return [];
       const command = [hook.command as string, ...(Array.isArray(hook.args) ? hook.args.map(String) : [])].join(' ');
       return [{ ref, event, command: redactSecrets(command).text, source, file, reason, powershell: source === 'user' && !Array.isArray(hook.args) ? powershellVersion(hook.command as string, exists) : null }];

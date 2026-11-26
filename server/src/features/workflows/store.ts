@@ -45,9 +45,9 @@ const STARTER: WorkflowDefinition = {
   edges: [{ from: 'start', fromPort: 'next', to: 'end', toPort: 'in' }],
 };
 
-interface WorkflowRow { client_name?: string | null; team?: WorkflowSummary['team'] | null; id: string; name: string; scope_kind: WorkflowScopeKind; scope_id: string; owner_id: string; visibility: WorkflowSummary['visibility']; published_version_id: string | null; active?: boolean; updated_at: string }
+interface WorkflowRow { client_name?: string | null; team?: WorkflowSummary['team'] | null; project_id?: string | null; id: string; name: string; scope_kind: WorkflowScopeKind; scope_id: string; owner_id: string; visibility: WorkflowSummary['visibility']; published_version_id: string | null; active?: boolean; updated_at: string }
 interface VersionRow { id: string; workflow_id: string; number: number; content_hash: string; definition: unknown; pins: unknown; published_at: string; published_by: string }
-const summary = (r: WorkflowRow): WorkflowSummary => ({ id: r.id, name: r.name, scope: { kind: r.scope_kind, id: r.scope_id }, ...(r.client_name ? { clientName: r.client_name } : {}), ownerId: r.owner_id, visibility: r.visibility, publishedVersionId: r.published_version_id, active: r.active !== false, updatedAt: r.updated_at, ...(r.team ? { team: r.team } : {}) });
+const summary = (r: WorkflowRow): WorkflowSummary => ({ id: r.id, name: r.name, scope: { kind: r.scope_kind, id: r.scope_id }, ...(r.client_name ? { clientName: r.client_name } : {}), ownerId: r.owner_id, visibility: r.visibility, publishedVersionId: r.published_version_id, active: r.active !== false, updatedAt: r.updated_at, ...(r.team ? { team: r.team } : {}), ...(r.project_id ? { projectId: r.project_id } : {}) });
 const version = (r: VersionRow): WorkflowVersion => ({ id: r.id, workflowId: r.workflow_id, number: Number(r.number), contentHash: r.content_hash, definition: json(r.definition), pins: json(r.pins), publishedAt: r.published_at, publishedBy: r.published_by });
 
 interface Deps {
@@ -95,7 +95,7 @@ export class WorkflowStore {
   async list(projectId?: string): Promise<WorkflowSummary[]> {
     if (!this.deps.databases.exists()) return [];
     const joined = projectId ? "JOIN workflow_draft d ON d.workflow_id = w.id AND (d.definition->'settings'->>'projectId' IS NULL OR d.definition->'settings'->>'projectId' = $1)" : '';
-    return (await (await this.db()).query<WorkflowRow>(`SELECT w.*, c.name AS client_name, (SELECT t.definition->'settings'->>'team' FROM workflow_draft t WHERE t.workflow_id = w.id) AS team FROM workflow w LEFT JOIN workflow_client c ON w.scope_kind = 'client' AND c.id = w.scope_id ${joined} ORDER BY w.updated_at DESC`, projectId ? [projectId] : [])).map(summary);
+    return (await (await this.db()).query<WorkflowRow>(`SELECT w.*, c.name AS client_name, (SELECT t.definition->'settings'->>'team' FROM workflow_draft t WHERE t.workflow_id = w.id) AS team, (SELECT t.definition->'settings'->>'projectId' FROM workflow_draft t WHERE t.workflow_id = w.id) AS project_id FROM workflow w LEFT JOIN workflow_client c ON w.scope_kind = 'client' AND c.id = w.scope_id ${joined} ORDER BY w.updated_at DESC`, projectId ? [projectId] : [])).map(summary);
   }
 
   async teams(): Promise<WorkflowTeam[]> {

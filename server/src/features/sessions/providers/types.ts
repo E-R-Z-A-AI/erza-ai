@@ -44,7 +44,8 @@ export interface ModelList { models: ModelChoice[]; problem: string | null }
 // Claude: how to start its CLI inside the container, and the tools that cannot run there. Codex: the permission profile its thread takes in place of a sandbox mode.
 export interface TurnSandbox {
   stamp: SandboxStamp;
-  claude?: { instructions: string; spawn: (options: SpawnOptions, hooks: { files: string[]; onStderr: (text: string) => void; onPid: (pid: number) => void }) => SpawnedProcess; disallowedTools: string[] };
+  // projectSettings: the project's settings with the kit's hooks started by PowerShell, loaded instead of the project's own file.
+  claude?: { instructions: string; spawn: (options: SpawnOptions, hooks: { files: string[]; onStderr: (text: string) => void; onPid: (pid: number) => void }) => SpawnedProcess; disallowedTools: string[]; projectSettings?: Record<string, unknown> | null };
   codex?: { config: Record<string, unknown> };
   // Under a network policy: what the sandbox still lets the runtime reach without ERZA's proxy, in plain words.
   direct?: string[];

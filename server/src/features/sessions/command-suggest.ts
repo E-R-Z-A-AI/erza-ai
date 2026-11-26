@@ -9,7 +9,7 @@ export interface Tally { times: number; sessions: Set<string>; denied: boolean; 
 
 // The person's own answers as the approval log records them: "shell · Bash: <command> · <reason>". A danger note after
 // the reason, or a command clipped with "…", leaves the row out.
-const PERSON = /^shell · (?:Bash|PowerShell|command): (.*) · (Allowed in ERZA\.|Denied in ERZA\.|Allowed for this session in ERZA: .*)$/;
+const PERSON = /^shell · (?:Bash|PowerShell|command): (.*) · (Allowed in ERZA\.|Denied in ERZA\.|Refused in ERZA\. .*|Allowed for this session in ERZA: .*)$/;
 
 export const isAnswer = (r: AuditRow): boolean => r.actor === 'person' && r.action === 'approval decided' && Boolean(r.sessionId);
 
@@ -25,7 +25,7 @@ export function tallyAnswers(rows: AuditRow[], since: number, fits: (exact: stri
     const key = patternText(commandKind(words));
     const t = out.get(key) ?? { times: 0, sessions: new Set<string>(), denied: false, unfit: false };
     if (!fits(patternText({ words, tail: '' }))) t.unfit = true;
-    if (m[2] === 'Denied in ERZA.') t.denied = true;
+    if (m[2] === 'Denied in ERZA.' || m[2].startsWith('Refused in ERZA.')) t.denied = true;
     else { t.times++; t.sessions.add(r.sessionId); }
     out.set(key, t);
   }

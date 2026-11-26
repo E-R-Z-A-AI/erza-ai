@@ -27,6 +27,10 @@ export const APPROVAL_DECISIONS = ['allow', 'allow-session', 'allow-always', 'de
 export type ApprovalChoice = (typeof APPROVAL_DECISIONS)[number];
 
 // One turn as the approval checks see it; open turns false once the turn has settled.
+// A bare "denied" reads as "stop and wait for me" to an agent nobody types to (an unattended run, or any workflow step),
+// and the run then stalls.
+export const UNATTENDED_DENIAL = 'Refused in ERZA. Nobody answers in this session, so do not stop or wait for an answer: carry on another way. Read, change and create files with the Read, Edit and Write tools, and run each command as one plain command with fixed arguments.';
+
 export interface TurnGate { unattended: boolean; servers: McpLaunch[]; signal: AbortSignal; open: () => boolean; runtime: { name: string; approvals: boolean }; policy: TurnPolicy }
 
 interface Deps {
@@ -270,7 +274,7 @@ export class ApprovalCoordinator {
       for (const key of pending.grant.keys) live.grants.add(key);
       this.settle(live, approvalId, true, `Allowed for this session in ERZA: ${pending.grant.covers}`, 'allowed', true, 'session', 'person');
     } else if (decision === 'allow') this.settle(live, approvalId, true, 'Allowed in ERZA.', 'allowed', true, 'once', 'person');
-    else this.settle(live, approvalId, false, approvalEvent(live, approvalId)?.plan ? 'The person wants more planning: stay in plan mode and ask what to change.' : 'Denied in ERZA.', 'denied', true, undefined, 'person');
+    else this.settle(live, approvalId, false, approvalEvent(live, approvalId)?.plan ? 'The person wants more planning: stay in plan mode and ask what to change.' : live.record.unattended || live.record.origin === 'workflow' ? UNATTENDED_DENIAL : 'Denied in ERZA.', 'denied', true, undefined, 'person');
   }
 
   private validAnswers(questions: NonNullable<Approval['questions']>, answers: unknown): Record<string, string> {

@@ -96,7 +96,7 @@ export interface WorkflowToolsResponse {
 }
 
 export type WorkflowScopeKind = 'personal' | 'organisation' | 'client' | 'system';
-export interface WorkflowSummary { id: string; name: string; scope: { kind: WorkflowScopeKind; id: string }; clientName?: string; ownerId: string; visibility: 'private' | 'scope' | 'shared'; publishedVersionId: string | null; active: boolean; updatedAt: string; team?: TeamPattern }
+export interface WorkflowSummary { id: string; name: string; scope: { kind: WorkflowScopeKind; id: string }; clientName?: string; ownerId: string; visibility: 'private' | 'scope' | 'shared'; publishedVersionId: string | null; active: boolean; updatedAt: string; team?: TeamPattern; projectId?: string }
 export interface WorkflowDraft { workflowId: string; revision: number; definition: unknown; layout: CanvasLayout; updatedAt: string }
 export interface WorkflowPin { kind: 'workflow' | 'persona' | 'spec' | 'rule' | 'tool'; id: string; versionOrHash: string }
 export interface WorkflowVersion { id: string; workflowId: string; number: number; contentHash: string; definition: WorkflowDefinition; pins: WorkflowPin[]; publishedAt: string; publishedBy: string }
@@ -177,7 +177,9 @@ export interface ActionDescriptorDto { id: string; title: string; summary: strin
 // exposeEnabled: whether actions may be offered to ERZA's MCP tool server at all (ACC_ACTION_EXPOSE_ENABLED).
 export interface ActionsResponse { actions: ActionDescriptorDto[]; exposeEnabled?: boolean }
 
-export interface ProjectWorkflow { id: string; name: string; chatStart: boolean; openRunId: string | null }
+// cards: goes over the board's ready cards; items: goes over other items; per-item: started by a loop for each item; once: one run.
+export type ProjectWorkflowRole = 'cards' | 'items' | 'per-item' | 'once';
+export interface ProjectWorkflow { id: string; name: string; chatStart: boolean; openRunId: string | null; role: ProjectWorkflowRole; partOf: string | null; steps: string[]; lastRun: { status: string; at: string } | null }
 export interface ProjectWorkflowsResponse { workflows: ProjectWorkflow[] }
 export type RunItemStatus = 'done' | 'failed' | 'cancelled' | 'blocked' | 'skipped' | 'running';
 export interface RunItem { index: number; label: string | null; status: RunItemStatus; runId: string | null; costUsd: number | null; error: string | null; cardId: string | null; attempts?: number }

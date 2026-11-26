@@ -87,7 +87,7 @@ export function Bay({ title, count, children, empty, action, tiles, columns, sub
 }) {
   return (
     <section className="space-y-2">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
           <h2 className="flex items-baseline gap-2 text-heading font-semibold text-ink">
             {title}{count !== undefined && <span className="text-body font-normal text-faint">{count}</span>}

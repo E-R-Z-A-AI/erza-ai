@@ -22,3 +22,10 @@ export async function openCardRun(runs: Pick<RunStore, 'database'>, cardId: stri
   const row = (await db.query<{ id: string }>(`SELECT id FROM run WHERE item->>'cardId' = $1 AND state NOT IN (${ENDED}) LIMIT 1`, [cardId]))[0];
   return row?.id ?? null;
 }
+
+// The latest root run of this workflow in this project, dated by when it ended, or started while it still goes.
+export async function lastRootRun(runs: Pick<RunStore, 'database'>, workflowId: string, projectId: string): Promise<{ status: string; at: string } | null> {
+  const db = await runs.database();
+  const row = (await db.query<{ state: string; started_at: string; finished_at: string | null }>('SELECT state, started_at, finished_at FROM run WHERE workflow_id = $1 AND parent_run_id IS NULL AND project_id = $2 ORDER BY started_at DESC, id DESC LIMIT 1', [workflowId, projectId]))[0];
+  return row ? { status: row.state, at: row.finished_at ?? row.started_at } : null;
+}

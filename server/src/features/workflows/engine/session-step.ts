@@ -27,7 +27,12 @@ export interface SessionStepDeps {
   // A writing item's own copy, shared by the item's steps (no id or release when reused); absent, parallel writing items are refused.
   copy?: (r: { runId: string; project: ProjectRecord; item: RunItemFacts; name: string }) => Promise<{ cwd: string; id?: string; release?: () => Promise<void> }>;
   // A read-only step of a run that merges items: a throwaway copy of the run's branch, so it checks what was merged; null before any item copy.
-  runCopy?: (r: { runId: string; project: ProjectRecord }) => Promise<{ cwd: string; release: () => Promise<void> } | null>;
+  // discard: the copy is removed with whatever was written in it, as a runtime that cannot be kept from writing needs.
+  runCopy?: (r: { runId: string; project: ProjectRecord; discard?: boolean }) => Promise<{ cwd: string; release: () => Promise<void> } | null>;
+  // A copy to write into and throw away: of the item's own copy when it has one, else of the project.
+  throwaway?: (r: { runId: string; project: ProjectRecord; item: boolean }) => Promise<{ cwd: string; release: () => Promise<void> }>;
+  // Whether this agent can be kept read-only only by running in such a copy.
+  copyOnly?: (profileId: string, denies: SessionPersona['denies']) => boolean;
   scopeHolds?: (profileId: string) => boolean;
   // A session of a card's run started: the card goes In progress.
   working?: (projectId: string, cardId: string, sessionId: string, runId: string) => Promise<void>;
@@ -43,7 +48,7 @@ const costOf = (s: SessionRecord): number | null => {
 };
 
 // A runtime step is an ordinary session, started through the session manager so every guard that applies to a chat applies to it.
-export function sessionStep({ sessions, projects, personas, pollMs, slotWaitMs = 0, labelChars, audit, spend, retry, pick, team, copy, runCopy, scopeHolds, working }: SessionStepDeps): RuntimeBindings['runtime'] {
+export function sessionStep({ sessions, projects, personas, pollMs, slotWaitMs = 0, labelChars, audit, spend, retry, pick, team, copy, runCopy, throwaway, copyOnly, scopeHolds, working }: SessionStepDeps): RuntimeBindings['runtime'] {
   const step = async (req: Parameters<RuntimeBindings['runtime']>[0], viewing: { release?: () => Promise<void> }): ReturnType<RuntimeBindings['runtime']> => {
     // Every session slot taken (a 429 from the manager): wait for one to free, then fail with the reason.
     const slotted = async (start: () => SessionRecord | Promise<SessionRecord>): Promise<SessionRecord> => {
@@ -87,10 +92,15 @@ export function sessionStep({ sessions, projects, personas, pollMs, slotWaitMs =
     const picked = pick ? await pick({ personaId: persona.session.id, profileId: persona.profileId, projectId: project.id, text: prompt, attended: req.attended === true }).catch(() => null) : null;
     const scope = req.item?.writes?.length ? req.item.writes : null;
     if (scope && !scopeHolds?.(picked?.profileId ?? persona.profileId)) throw new Error('This item may change only some files, and the agent of its persona edits files without asking ERZA, so that scope cannot be held. Choose a persona on an agent that asks.');
-    const viewed = !req.item && !writing && !teamed && runCopy ? await runCopy({ runId: req.runId, project }) : null;
+    const reader = !writing && !teamed;
+    const discard = reader && !!copyOnly?.(picked?.profileId ?? persona.profileId, persona.session.denies);
+    const owned = !!req.item && (req.item.parallel || !!req.item.cardId) && !!copy;
+    const viewed = discard
+      ? (!req.item && runCopy ? await runCopy({ runId: req.runId, project, discard: true }) : null) ?? (throwaway ? await throwaway({ runId: req.runId, project, item: !!req.item }) : null)
+      : reader && !req.item && runCopy ? await runCopy({ runId: req.runId, project }) : null;
     viewing.release = viewed?.release;
-    const place = isolate && req.item ? await copy!({ runId: req.runId, project, item: req.item, name: title }) : viewed && { cwd: viewed.cwd };
-    const base = { persona: persona.session, ceiling: within(0), personaInstructions: persona.text, unattended: req.attended !== true, origin: 'workflow' as const, actor: 'app' as const, ...(req.approvalWaitMs ? { approvalWaitMs: req.approvalWaitMs } : {}), title, ...(place ? { cwd: place.cwd } : {}), ...(scope ? { teamWrites: scope } : {}) };
+    const place = req.item && (isolate || (reader && owned && !discard)) ? await copy!({ runId: req.runId, project, item: req.item, name: title }) : viewed && { cwd: viewed.cwd };
+    const base = { persona: persona.session, ceiling: within(0), personaInstructions: persona.text, unattended: req.attended !== true, origin: 'workflow' as const, actor: 'app' as const, ...(req.approvalWaitMs ? { approvalWaitMs: req.approvalWaitMs } : {}), title, ...(place ? { cwd: place.cwd } : {}), ...(discard && viewed ? { throwaway: true } : {}), ...(scope ? { teamWrites: scope } : {}) };
     const more = { ...base, ...(place?.id ? { id: place.id } : {}), ...(picked ? { routing: picked.routing, ...(picked.effort ? { effort: { profile: picked.effort } } : {}) } : {}) };
     const tasks = workers.length && team ? Math.min(req.dispatch?.maxTasks ?? team.maxTasks, team.maxTasks) : 0;
     const lead: TeamSettings | null = teamed && team ? {

@@ -1,8 +1,22 @@
-import type { PersonaDeniable, ProviderDescriptor } from '../../../../contracts/api.ts';
+import type { PersonaDeniable, PersonaEnforcement, ProviderDescriptor } from '../../../../contracts/api.ts';
+
+const COPYABLE: readonly PersonaDeniable[] = ['write', 'shell'];
+
+// A runtime that never asks ERZA cannot be refused anything, but a read-only run in a throwaway copy of the project cannot change the project.
+// The deny must include write (a copy that is thrown away would lose a writer's work) and name nothing a copy cannot contain.
+export const copyEnforced = (d: ProviderDescriptor, denies: readonly PersonaDeniable[]): boolean =>
+  !d.capabilities.approvals && denies.includes('write') && denies.every((t) => COPYABLE.includes(t));
+
+export function enforcementOf(d: ProviderDescriptor, denies: readonly PersonaDeniable[]): PersonaEnforcement | null {
+  if (!denies.length) return null;
+  return personaRefusal(d, denies) === null ? 'approvals' : copyEnforced(d, denies) ? 'copy' : null;
+}
 
 // A restriction holds only where every call beyond reading comes to ERZA; elsewhere it would be prompt text, so it is refused.
-export function personaRefusal(d: ProviderDescriptor, denies: readonly PersonaDeniable[]): string | null {
+// throwaway: the caller runs the session in a disposable copy, which holds a write restriction where approvals cannot.
+export function personaRefusal(d: ProviderDescriptor, denies: readonly PersonaDeniable[], throwaway = false): string | null {
   if (!denies.length) return null;
+  if (throwaway && copyEnforced(d, denies)) return null;
   if (!d.capabilities.approvals) return `${d.name} does not send its tool calls to ERZA for approval, so it cannot be kept from ${denies.join(', ')}. Choose a profile on Claude Code or Codex (app-server), or lift the restriction.`;
   if (!d.modes.some((m) => m.asks)) return `${d.name} has no mode that asks before acting, so it cannot be kept from ${denies.join(', ')}.`;
   if (!guarding(d, denies).length) return `${d.name} runs read-only commands itself without asking, so it cannot be kept from the shell. Choose a profile on Claude Code, or lift the shell restriction.`;

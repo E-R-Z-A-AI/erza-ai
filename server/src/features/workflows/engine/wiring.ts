@@ -70,8 +70,9 @@ export interface WiringDeps {
   pick?: SessionStepDeps['pick'];
   team?: SessionStepDeps['team'];
   // Phase 2: item copies and the write-scope check; absent, parallel writing items are refused.
-  isolation?: Pick<Isolation, 'prepare' | 'release' | 'runCopy'>;
+  isolation?: Pick<Isolation, 'prepare' | 'release' | 'runCopy' | 'throwaway'>;
   scopeHolds?: SessionStepDeps['scopeHolds'];
+  copyOnly?: SessionStepDeps['copyOnly'];
   routeProfile?: AgentStepDeps['routeProfile'];
   profiles: { resolve(id: string): ResolvedProfile | null };
   emit: (event: AppEvent) => void;
@@ -181,7 +182,8 @@ export function createWorkflowRuns(d: WiringDeps): WorkflowRuns {
   const project = d.project ? projectBindings({ ...d.project, db: () => runs.database(), audit: d.audit, children: async (id) => (await runs.childrenOf(id)).map((c) => c.id), cardOf: async (id) => (await runs.get(id))?.item?.cardId ?? null, runBranch: (id) => runBranchName(config.boardBranchPrefix, config.workflowRunBranchSegment, id) }) : undefined;
   const copy = d.isolation ? itemCopy({ runs, isolation: d.isolation, prefix: config.boardBranchPrefix, segment: config.workflowRunBranchSegment, audit: d.audit }) : undefined;
   const iso = d.isolation;
-  const runCopy = iso ? ({ runId, project }: { runId: string; project: ProjectRecord }) => iso.runCopy(project, runBranchName(config.boardBranchPrefix, config.workflowRunBranchSegment, runId)) : undefined;
+  const runCopy = iso ? ({ runId, project, discard }: { runId: string; project: ProjectRecord; discard?: boolean }) => iso.runCopy(project, runBranchName(config.boardBranchPrefix, config.workflowRunBranchSegment, runId), discard) : undefined;
+  const throwaway = iso ? async ({ runId, project, item }: { runId: string; project: ProjectRecord; item: boolean }) => iso.throwaway(project, item ? (await runs.get(runId))?.item?.rootRunId ?? runId : undefined) : undefined;
   const service: RunService = new RunService({
     runs, engine, grants, audit: d.audit, eventPage: config.workflowEventPage, engines: WORKFLOW_ENGINES, retention: { days: config.workflowRunRetentionDays, batch: config.workflowRetentionBatch, everyMs: config.workflowRetentionEveryMs },
     versions: { workflow: async (id) => (await d.workflows.get(id)).workflow, version: (workflowId, versionId) => d.workflows.version(workflowId, versionId) },
@@ -191,7 +193,7 @@ export function createWorkflowRuns(d: WiringDeps): WorkflowRuns {
       lang,
       ...(d.files ? { files: d.files } : {}),
       transformRefused: (r) => d.audit({ actor: 'app', area: 'workflows', action: 'transform.refused', detail: `run ${r.runId}, step ${r.nodeId}: ${r.failure}, ${r.ms} ms, ${r.inputBytes} bytes in`, outcome: 'refused' }),
-      runtime: sessionStep({ sessions: d.sessions, projects: d.projects, personas: d.personas, pollMs: config.workflowSessionPollMs, slotWaitMs: config.workflowSessionSlotWaitMs, labelChars: config.untrustedLabelChars, audit: d.audit, spend: { budget: budget.grant, release: budget.release, attended: config.attendedCeiling, unattended: config.unattendedCeiling }, ...(d.retry ? { retry: d.retry } : {}), ...(d.pick ? { pick: d.pick } : {}), ...(d.team ? { team: d.team } : {}), ...(copy ? { copy } : {}), ...(runCopy ? { runCopy } : {}), ...(d.scopeHolds ? { scopeHolds: d.scopeHolds } : {}), ...(project?.working ? { working: async (p, c, s, runId) => project.working!(p, c, s, await runs.sessionIds(runId)) } : {}) }),
+      runtime: sessionStep({ sessions: d.sessions, projects: d.projects, personas: d.personas, pollMs: config.workflowSessionPollMs, slotWaitMs: config.workflowSessionSlotWaitMs, labelChars: config.untrustedLabelChars, audit: d.audit, spend: { budget: budget.grant, release: budget.release, attended: config.attendedCeiling, unattended: config.unattendedCeiling }, ...(d.retry ? { retry: d.retry } : {}), ...(d.pick ? { pick: d.pick } : {}), ...(d.team ? { team: d.team } : {}), ...(copy ? { copy } : {}), ...(runCopy ? { runCopy } : {}), ...(throwaway ? { throwaway } : {}), ...(d.copyOnly ? { copyOnly: d.copyOnly } : {}), ...(d.scopeHolds ? { scopeHolds: d.scopeHolds } : {}), ...(project?.working ? { working: async (p, c, s, runId) => project.working!(p, c, s, await runs.sessionIds(runId)) } : {}) }),
       model: modelBinding,
       doneWhen: (r) => checkDoneWhen({ doneWhen: r.doneWhen, output: r.output, req: r.request, deps: { model: modelBinding, gate, profileId: config.workflowDoneWhenProfile || r.profileId || '', prompt: config.workflowDoneWhenPrompt, maxUsd: config.workflowDoneWhenMaxUsd, timeoutMs: config.workflowDoneWhenTimeoutMs, outputChars: config.workflowDoneWhenOutputChars } }),
       decide: decideStep({ service: d.decisions, threshold: config.workflowDecideThreshold }),

@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { PersonaDeniable, PersonaNotesResponse, PersonaPresetsResponse, PersonaResponse, PersonasResponse, PersonaV2, PersonaV2Fields } from '../../../../contracts/api.ts';
+import type { PersonaDeniable, PersonaEnforcement, PersonaNotesResponse, PersonaPresetsResponse, PersonaResponse, PersonasResponse, PersonaV2, PersonaV2Fields } from '../../../../contracts/api.ts';
 import type { Audit } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
 import { HttpError, readBody } from '../../shared/http.ts';
@@ -15,6 +15,8 @@ export interface PersonaRouteDeps {
   config: Config; personas: PersonaStore; directory: PersonaDirectory; tests: PersonaTestStore; placements: PersonaPlacements; known: (projectId: string) => void; audit?: Audit;
   // Why this profile cannot carry these restrictions, or null: the sessions feature knows which runtimes route approvals here.
   refusal: (profileId: string, denies: PersonaDeniable[]) => string | null;
+  // How the restrictions of a persona on this profile are kept; null when it has none.
+  enforcement: (profileId: string, denies: PersonaDeniable[]) => PersonaEnforcement | null;
   spend: (personaId: string) => { usd: number; sessions: number };
 }
 
@@ -39,7 +41,7 @@ export function changedFields(before: PersonaV2Fields, after: PersonaV2Fields): 
   return [...top, ...personality, ...limits];
 }
 
-export function personaRoutes({ config, personas, directory, tests, placements, known, audit = () => {}, refusal, spend }: PersonaRouteDeps): Hono {
+export function personaRoutes({ config, personas, directory, tests, placements, known, audit = () => {}, refusal, enforcement, spend }: PersonaRouteDeps): Hono {
   const app = new Hono();
   const checked = async (raw: Record<string, unknown>, id: string | null = null) => {
     const fields = fieldsOfBody(raw, config);
@@ -49,21 +51,21 @@ export function personaRoutes({ config, personas, directory, tests, placements, 
     if (why) throw new HttpError(why, 409);
     return fields;
   };
-  const note = (action: string, name: string, denies: PersonaDeniable[], changed: string[] = []) =>
-    audit({ actor: 'person', area: 'agents', action, detail: `${name}${denies.length ? `, may not use ${denies.join(', ')}` : ''}${changed.length ? `, changed ${changed.join(', ')}` : ''}`, outcome: action });
+  const note = (action: string, name: string, denies: PersonaDeniable[], changed: string[] = [], profileId = '') =>
+    audit({ actor: 'person', area: 'agents', action, detail: `${name}${denies.length ? `, may not use ${denies.join(', ')}${enforcement(profileId, denies) === 'copy' ? ' (kept by a throwaway copy)' : ''}` : ''}${changed.length ? `, changed ${changed.join(', ')}` : ''}`, outcome: action });
 
   app.get('/api/personas', (c) => {
     const project = c.req.query('project');
     if (project) known(project);
     const shown = personas.list().filter((p) => !project || placements.placed(p.id, project));
-    return c.json({ personas: shown.map((p) => { const s = spend(p.id); return { ...p, monthSpendUsd: s.usd, sessions: s.sessions, placement: placements.placement(p.id) }; }), flagged: personas.flaggedList(), ...(placements.recovered ? { placementsUnread: true } : {}) } satisfies PersonasResponse);
+    return c.json({ personas: shown.map((p) => { const s = spend(p.id); return { ...p, monthSpendUsd: s.usd, sessions: s.sessions, placement: placements.placement(p.id), enforcedBy: enforcement(p.profileId, p.denies) }; }), flagged: personas.flaggedList(), ...(placements.recovered ? { placementsUnread: true } : {}) } satisfies PersonasResponse);
   });
 
   app.get('/api/persona-presets', (c) => c.json({ presets: PERSONA_PRESETS } satisfies PersonaPresetsResponse));
 
   app.post('/api/personas', async (c) => {
     const persona = personas.create(await checked(await readBody(c)));
-    note('persona created', persona.name, persona.denies);
+    note('persona created', persona.name, persona.denies, [], persona.profileId);
     if (placements.recovered) placements.setProjects(persona.id, null);
     return c.json({ persona } satisfies PersonaResponse, 201);
   });
@@ -72,7 +74,7 @@ export function personaRoutes({ config, personas, directory, tests, placements, 
     const id = c.req.param('id');
     const before = personas.get(id);
     const persona = personas.update(id, await checked(await readBody(c), id));
-    note('persona changed', persona.name, persona.denies, before ? changedFields(fieldsOf(before), fieldsOf(persona)) : []);
+    note('persona changed', persona.name, persona.denies, before ? changedFields(fieldsOf(before), fieldsOf(persona)) : [], persona.profileId);
     return c.json({ persona } satisfies PersonaResponse);
   });
 

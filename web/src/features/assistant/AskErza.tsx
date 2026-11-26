@@ -5,7 +5,7 @@ import { api } from '../../shared/api.ts';
 import { focusNext, openSessionNext } from '../../shared/draft.ts';
 import { settings } from '../../shared/settings.ts';
 import { Bidi, Button, INPUT, Notice, cx } from '../../shared/ui.tsx';
-import { ConversationToggle, firstTime, formatShortcut, isNo, isYes, onVoiceText, parseShortcut, speak, speakAnswers, SpeakControls, useErzaHold, useErzaState, VoiceInput } from '../voice/index.ts';
+import { ConversationToggle, firstTime, formatShortcut, isNo, isYes, offerSpeakHint, onVoiceText, parseShortcut, speak, speakAnswers, SpeakControls, useErzaHold, useErzaState, VoiceInput } from '../voice/index.ts';
 import { Citations } from './Citations.tsx';
 import { HeroComposer } from './HeroComposer.tsx';
 import { PersonalSources } from './PersonalSources.tsx';
@@ -86,6 +86,7 @@ export function AskErza({ projectId, onGo, initial = '', onDone, className, voic
     let speech: Promise<void> = Promise.resolve();
     const spoken = opts.voice ?? false;
     lastQuestion.current = q;
+    if (!spoken) offerSpeakHint();
     window.clearTimeout(typingTimer.current); setTyping(false);
     setBusy('ask'); setError(null); setNoModel(false); setResult(null); setSpokenNote(null); setByVoice(spoken);
     if (hero) { setSent({ text: q, waiting: true }); setText(''); }

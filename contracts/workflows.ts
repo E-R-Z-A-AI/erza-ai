@@ -157,7 +157,8 @@ export interface WorkflowTemplateInfo { id: string; title: string; summary: stri
 export interface WorkflowTemplatesResponse { templates: WorkflowTemplateInfo[] }
 
 // review: a marked place an import could not convert, todo.nN, which the person replaces.
-export interface WorkflowNeed { kind: 'profile' | 'connection' | 'secret' | 'review'; label: string; service?: string; nodeId?: string; pointer: string }
+// persona: a step names a persona this computer does not have; service is its id.
+export interface WorkflowNeed { kind: 'profile' | 'connection' | 'secret' | 'review' | 'persona'; label: string; service?: string; nodeId?: string; pointer: string }
 export interface WorkflowDraftCost { calls: number; promptChars: number; replyChars: number; cloud: boolean }
 export interface DraftFromPromptResponse extends WorkflowResponse { needs: WorkflowNeed[]; explanation: string; attempts: number; cost: WorkflowDraftCost }
 // starts: a message to it starts a run of a project loop instead of a conversation.

@@ -73,7 +73,7 @@ export class VersionWatch {
       value.catch(() => { if (this.last?.value === value) this.last = null; });
     }
     const release = this.release;
-    return release ? this.last.value.then((s) => release.overlay(s)) : this.last.value;
+    return release ? this.last.value.then((s) => ({ ...release.overlay(s), desktopApp: true })) : this.last.value;
   }
 
   private async read(): Promise<VersionStatus> {

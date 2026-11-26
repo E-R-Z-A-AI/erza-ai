@@ -54,7 +54,7 @@ import { SessionSearch, sessionSearchRoutes, sessionSearchSource } from './featu
 import { newChatDefaults, SettingsService, settingsRoutes, projectValuesRoutes, type ModesOf } from './features/settings/index.ts';
 import { runtimeRoutes, type Toolchain } from './features/runtimes/index.ts';
 import { LaunchReview, runsRoutes } from './features/what-runs/index.ts';
-import { autoHandoff, CommandRules, commandRuleRoutes, permissionsOf, permissionsRoutes, isProtected, personaMode, personaRefusal, screenRequest, sessionRoutes, SessionManager, startSession, StartGuard, type ProviderAdapter, HandoffRecords, renderRecord } from './features/sessions/index.ts';
+import { autoHandoff, copyEnforced, enforcementOf, CommandRules, commandRuleRoutes, permissionsOf, permissionsRoutes, isProtected, personaMode, personaRefusal, screenRequest, sessionRoutes, SessionManager, startSession, StartGuard, type ProviderAdapter, HandoffRecords, renderRecord } from './features/sessions/index.ts';
 import { MergeDrafts, reviseSkill, SavedSkillSets, skillChangeRefusal, SkillGrowDismissed, SkillIntent, SkillLibrary, SkillPins, SkillSources, projectSkills, skillHealth, skillRoutes, skillText } from './features/skills/index.ts';
 import { kitSource, readTaskDetails, TaskInstructions, taskRoutes } from './features/tasks/index.ts';
 import { streamRoutes, streamsAfterSession } from './features/streams/index.ts';
@@ -392,7 +392,7 @@ export function createServices(config: Config, store: Store, providers: Provider
       doneWhenProfile: config.workflowDoneWhenProfile || undefined,
     },
   });
-  const workflows = new WorkflowStore({ manifests, databases, lang: workflowCel(config), nameChars: config.workflowNameChars, errorsShown: config.workflowPublishErrorsShown, published: (workflowId, versionId) => events.emit({ name: 'workflow-published', workflowId, versionId }), refs: { profile: (id) => agents.resolve(id) !== null, model: (id) => modelProblem(agents, id), document: documentExists, service: (c) => serviceConnections.calls.problem(c.connection, c.service, c.action), decisions: () => models.decisions() !== null, triggers: triggerGate(config, registry), formMaxFields: config.formMaxFields, approvalWaitMaxMs: config.workflowApprovalWaitMaxMs, mapRolling: config.workflowMapRolling, roundsMax: config.workflowTeamRoundsMax, mapConcurrency: { default: config.workflowMapConcurrency, max: config.workflowMapConcurrencyMax }, advisor: (id) => { const p = personas.get(id); const d = p ? sessions.descriptorFor(p.profileId) : null; if (!p || !d) return `There is no persona "${id}" on an agent ERZA knows, so it cannot be asked.`; const why = personaRefusal(d, [...new Set([...p.denies, ...ADVISOR_DENIES])]); return why && `${p.name} cannot be asked: an asked persona only reads, and ${why}`; }, persona: (id) => { const p = personas.get(id); return p ? { name: p.name, denies: p.denies } : null; }, member: (id, denies) => { const p = personas.get(id); const d = p ? sessions.descriptorFor(p.profileId) : null; return d ? personaRefusal(d, denies) : 'its agent is not known.'; }, readPaths: (paths, projectId) => { const r = checkReadPaths(config, paths, projectId ? codeReadAllowed(config, registry.get(projectId)?.path ?? null) : null); return 'refusal' in r ? r.refusal : null; } } });
+  const workflows = new WorkflowStore({ manifests, databases, lang: workflowCel(config), nameChars: config.workflowNameChars, errorsShown: config.workflowPublishErrorsShown, published: (workflowId, versionId) => events.emit({ name: 'workflow-published', workflowId, versionId }), refs: { profile: (id) => agents.resolve(id) !== null, model: (id) => modelProblem(agents, id), document: documentExists, service: (c) => serviceConnections.calls.problem(c.connection, c.service, c.action), decisions: () => models.decisions() !== null, triggers: triggerGate(config, registry), formMaxFields: config.formMaxFields, approvalWaitMaxMs: config.workflowApprovalWaitMaxMs, mapRolling: config.workflowMapRolling, roundsMax: config.workflowTeamRoundsMax, mapConcurrency: { default: config.workflowMapConcurrency, max: config.workflowMapConcurrencyMax }, advisor: (id) => { const p = personas.get(id); const d = p ? sessions.descriptorFor(p.profileId) : null; if (!p || !d) return `There is no persona "${id}" on an agent ERZA knows, so it cannot be asked.`; const why = personaRefusal(d, [...new Set([...p.denies, ...ADVISOR_DENIES])]); return why && `${p.name} cannot be asked: an asked persona only reads, and ${why}`; }, persona: (id) => { const p = personas.get(id); if (!p) return null; const d = sessions.descriptorFor(p.profileId); return { name: p.name, denies: p.denies, enforcedBy: d ? enforcementOf(d, p.denies) : null }; }, member: (id, denies) => { const p = personas.get(id); const d = p ? sessions.descriptorFor(p.profileId) : null; return d ? personaRefusal(d, denies) : 'its agent is not known.'; }, readPaths: (paths, projectId) => { const r = checkReadPaths(config, paths, projectId ? codeReadAllowed(config, registry.get(projectId)?.path ?? null) : null); return 'refusal' in r ? r.refusal : null; } } });
   const connections = new McpConnections(config, store, projects, () => resolveExecutable(config.codexPath, 'codex'), erzaToolsSpec(config, (id) => isPersonal(registry.get(id))), mcpSignIn, new SecretVault(new KeyVault(config, store, undefined, undefined, 'mcp-secret-keys.json')), outbound);
   const workflowSecrets = new SecretVault(new KeyVault(config, store, undefined, undefined, 'workflow-secret-keys.json'));
   const screenMcp = (call: { projectId: string | null; server: string; tool: string; arguments: unknown }) => {
@@ -426,6 +426,7 @@ export function createServices(config: Config, store: Store, providers: Provider
   const workflowRuns = createWorkflowRuns({
     scope: PERSONAL_SCOPE,
     isolation, scopeHolds: (profileId) => scopeHolds(sessions.descriptorFor(profileId), undefined),
+    copyOnly: (profileId, denies) => { const d = sessions.descriptorFor(profileId); return d !== null && copyEnforced(d, denies); },
     browser: (req, signal) => browser.readPage(req, signal),
     team: {
       start: (...a) => { if (!stepTeam.start) throw new Error('Team steps are not ready yet.'); return stepTeam.start(...a); },
@@ -730,10 +731,11 @@ export function createApp(deps: AppDeps): Hono {
   const personaChat = personaModel({ chat: () => deps.models.chat(), decisions: () => deps.models.decisions(), config });
   app.route('/', tryRoutes({ config, personas: deps.personas, directory: deps.personaDirectory, model: personaChat, audit }));
   app.route('/', testRoutes({ config, personas: deps.personas, directory: deps.personaDirectory, tests: deps.personaTests, model: personaChat, audit }));
-  const refusal = (profileId: string, denies: PersonaDeniable[]) => { const d = sessions.descriptorFor(profileId); return d ? personaRefusal(d, denies) : 'No such agent profile.'; };
+  const refusal = (profileId: string, denies: PersonaDeniable[]) => { const d = sessions.descriptorFor(profileId); return d ? personaRefusal(d, denies, true) : 'No such agent profile.'; };
+  const enforcement = (profileId: string, denies: PersonaDeniable[]) => { const d = sessions.descriptorFor(profileId); return d ? enforcementOf(d, denies) : null; };
   app.route('/', personaRoutes({
     config, personas: deps.personas, directory: deps.personaDirectory, tests: deps.personaTests, placements: deps.personaDirectory.placements, known: (id) => { registry.known(id); }, audit, spend: (id) => sessions.personaSpend(id),
-    refusal,
+    refusal, enforcement,
   }));
   app.route('/', placementRoutes({ config, personas: deps.personas, placements: deps.personaDirectory.placements, known: (id) => { registry.known(id); }, refusal, emit: (e) => deps.events.emit(e), audit }));
   app.route('/', routingRoutes({
@@ -1175,7 +1177,7 @@ export function createApp(deps: AppDeps): Hono {
     settings: { attempts: config.workflowDraftAttempts, timeoutMs: config.workflowDraftTimeoutMs, maxTokens: config.workflowDraftMaxTokens, schemaDepth: config.workflowDraftSchemaDepth, promptChars: config.workflowDraftPromptChars, nameChars: config.workflowNameChars },
   }));
   app.route('/', deliveryRoutes({ service: deps.delivery, feedbackBytes: config.deliveryFeedbackBytes, feedbackTimeoutMs: config.workflowWebhookBodyTimeoutMs }));
-  app.route('/', exportRoutes({ ...deps.workflowExport, nameChars: config.workflowNameChars, zipBytes: config.workflowImportZipBytes, maxDocuments: config.deliveryPackMaxDocuments, maxEvals: config.deliveryEvalMaxCases }));
+  app.route('/', exportRoutes({ ...deps.workflowExport, nameChars: config.workflowNameChars, zipBytes: config.workflowImportZipBytes, maxDocuments: config.deliveryPackMaxDocuments, maxEvals: config.deliveryEvalMaxCases, hasPersona: (id) => deps.personas.get(id) !== undefined }));
   app.route('/', externalImportRoutes({ imports: deps.externalImports, enabled: config.externalImport, bytes: config.externalImportBytes, ms: config.externalImportMs }));
   app.route('/', backgroundRoutes(deps.background));
   app.route('/', eventRoutes({ events: deps.events, pingMs: config.streamPingMs }));

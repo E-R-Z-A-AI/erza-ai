@@ -1,4 +1,4 @@
-import type { Persona, PersonaDeniable } from './personas.ts';
+import type { Persona, PersonaDeniable, PersonaEnforcement } from './personas.ts';
 import type { PersonaPlacement } from './scopes.ts';
 
 export const PERSONA_TRAITS = ['direct', 'careful', 'curious', 'skeptical', 'pragmatic', 'thorough', 'concise', 'patient', 'bold', 'methodical'] as const;
@@ -53,7 +53,7 @@ export type PersonaV2Fields = Omit<PersonaV2, 'id' | 'schemaVersion' | 'revision
 
 // What the API sends: the v2 record plus the v1 fields every earlier reader still uses, for one release.
 export type PersonaV2Wire = PersonaV2 & Pick<Persona, 'name' | 'instructions' | 'denies' | 'budgetUsdPerMonth'>;
-export interface PersonaV2ListItem extends PersonaV2Wire { monthSpendUsd: number; sessions: number; placement: PersonaPlacement }
+export interface PersonaV2ListItem extends PersonaV2Wire { monthSpendUsd: number; sessions: number; placement: PersonaPlacement; enforcedBy: PersonaEnforcement | null }
 // A saved persona that no longer passes validation: kept, never started, shown so the person can rebuild or remove it.
 export interface FlaggedPersona { id: string; name: string; reason: string }
 export interface PersonasResponse { personas: PersonaV2ListItem[]; flagged: FlaggedPersona[]; placementsUnread?: true }

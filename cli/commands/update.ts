@@ -1,6 +1,7 @@
 import type { UpdateKind, UpdateProgress, UpdateStep, VersionStatus } from '../../contracts/api.ts';
 import { lastOutcome } from '../../server/src/features/lifecycle/local.ts';
 import { CliError, EXIT, type Api } from '../api.ts';
+import { appRefusal, ownership } from '../app-guard.ts';
 import type { Command } from '../context.ts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -27,6 +28,8 @@ async function newBridge(api: Api, before: string, until: number): Promise<Versi
 
 const follow = (kind: UpdateKind): Command => async ({ api, opts, emit }) => {
   const before = await api.get<VersionStatus>('/api/lifecycle/version?fresh=1');
+  const refusal = appRefusal(kind, ownership(before, api.config.dataDir));
+  if (refusal) throw new CliError(refusal);
   let p = await api.post<UpdateProgress>(`/api/lifecycle/${kind}`, { force: opts.force === true });
   if (p.outcome === 'nothing') { emit(p, 'ERZA already runs the code in its folder; there is nothing to update.'); return EXIT.ok; }
   if (!opts.json) console.log(kind === 'update' ? `Updating ERZA: ${before.summary}` : 'Restarting ERZA.');
@@ -52,6 +55,10 @@ const follow = (kind: UpdateKind): Command => async ({ api, opts, emit }) => {
     throw new CliError(`ERZA did not answer again in time. ${last && !last.ok ? last.detail : `See ${p.logFile}; to start it by hand, run npm start in the ERZA folder.`}`, EXIT.notRunning);
   }
   const commit = after.running.commit ? `${after.running.commit.slice(0, 7)}${after.running.subject ? ` (${after.running.subject})` : ''}` : 'the code in its folder';
+  if (after.desktopApp) {
+    emit({ progress: p, version: after }, `ERZA was restarted inside the installed app at http://127.0.0.1:${api.config.port}; it stays in the app.`);
+    return EXIT.ok;
+  }
   emit({ progress: p, version: after }, [
     `ERZA was ${kind === 'update' ? 'updated' : 'restarted'}: it runs ${commit} at http://127.0.0.1:${api.config.port}.`,
     `It now runs in the background, not in a terminal; its output goes to ${p.outputFile}. Stop it with npm run erza -- stop.`,

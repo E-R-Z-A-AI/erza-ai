@@ -15,6 +15,7 @@ import { gitRunner, ok, readGitdir, said, worktreeGit, type Git } from './git.ts
 import { IsolationRecords } from './records.ts';
 import { readReview } from './review.ts';
 import { carryUncommitted } from './uncommitted.ts';
+import { runBranchCopy, throwawayCopy, type CopyPlace, type DisposableCopy } from './throwaway.ts';
 import { branchWords, cwdIn, type CardBranch } from './names.ts';
 
 export { branchWords, type CardBranch } from './names.ts';
@@ -86,21 +87,21 @@ export class Isolation {
     return { sessionId, cwd: cwdIn(repo, folder, project.path) };
   }
 
-  // A throwaway copy detached at a workflow run's branch, for a step that checks what was merged there; null while the branch does not exist.
-  async runCopy(project: ProjectRecord, branch: string): Promise<{ cwd: string; release: () => Promise<void> } | null> {
+  // A detached copy at a workflow run's branch, for a step that checks what was merged there; null while the branch does not exist.
+  async runCopy(project: ProjectRecord, branch: string, discard = false): Promise<DisposableCopy | null> {
     if (!branch.startsWith(`${this.config.boardBranchPrefix}/`)) throw new HttpError(`${branch} is not a card branch name.`, 400);
+    return runBranchCopy(await this.place(project), branch, discard);
+  }
+
+  // A copy for a read-only step on a runtime that cannot be kept from writing; with a runId, a copy of that workflow item's own copy.
+  async throwaway(project: ProjectRecord, runId?: string): Promise<DisposableCopy> {
+    const held = runId ? this.records.all().find((w) => w.runId === runId && w.projectId === project.id && w.state === 'active') : undefined;
+    return throwawayCopy(await this.place(project), held);
+  }
+
+  private async place(project: ProjectRecord): Promise<CopyPlace> {
     const { dir, repo } = await this.repoFor(project);
-    const tip = await this.git(repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}^{commit}`]);
-    if (!ok(tip)) return null;
-    const folder = path.join(dir, `${slug(project.name, this.config.isolationSlugChars) || 'project'}-check-${randomUUID().slice(0, 8)}`);
-    fs.mkdirSync(dir, { recursive: true });
-    const add = await this.git(repo, ['worktree', 'add', '--detach', folder, tip.stdout.trim()]);
-    if (!ok(add)) throw new HttpError(`git could not make a copy of ${branch}: ${said(add)}`, 500);
-    this.note('app', 'run copy created', project.id, undefined, `${branch} at ${tip.stdout.trim().slice(0, 12)}`, 'created');
-    const release = async () => {
-      if (!ok(await this.git(repo, ['worktree', 'remove', folder]))) this.note('app', 'run copy left', project.id, undefined, `${folder} holds changes, so it is listed under orphaned copies`, 'left');
-    };
-    return { cwd: cwdIn(repo, folder, project.path), release };
+    return { config: this.config, git: this.git, audit: this.audit, dir, repo, projectId: project.id, projectName: project.name, projectPath: project.path };
   }
 
   private async repoFor(project: ProjectRecord): Promise<{ dir: string; repo: string }> {

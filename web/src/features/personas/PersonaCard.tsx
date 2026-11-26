@@ -23,6 +23,7 @@ export function PersonaCard({ p, runsOn, next, project, projects, onGo, onEdit, 
         {p.denies.length === 0 && <li className="rounded-full bg-bubble px-2.5 text-label text-muted">No limits</li>}
         {p.denies.map((t) => <li key={t} className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2.5 text-label font-medium text-warn"><ShieldCheck aria-hidden className="size-3" />{BADGE[t]}</li>)}
       </ul>
+      {p.enforcedBy && <p className="text-meta text-muted">{p.enforcedBy === 'copy' ? 'Kept by a throwaway copy: it works on a copy of the project and what it writes there is discarded.' : 'Kept by approvals: it asks ERZA before acting.'}</p>}
       <p className="text-meta text-muted tabular-nums">
         <span className={cx(over && 'font-medium text-bad')}>${p.monthSpendUsd.toFixed(2)}{p.budgetUsdPerMonth !== null && ` of $${p.budgetUsdPerMonth}`}</span> this month · {p.sessions} {p.sessions === 1 ? 'run' : 'runs'}
       </p>

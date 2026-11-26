@@ -1145,7 +1145,7 @@
   "ACC_SERVICE_<NAME>_CMD": "The program to start for that service.",
   "ACC_SERVICE_<NAME>_ARGS": {"text": "Its arguments, separated by spaces; put double quotes around one that holds spaces.", "hidden": "Program arguments can carry a key, so they are not shown."},
   "ACC_SERVICE_<NAME>_CWD": "The folder it starts in.",
-  "ACC_SERVICE_<NAME>_HEALTH_URL": "The http address that answers once it is up. If something already answers there, ERZA does not start it.",
+  "ACC_SERVICE_<NAME>_HEALTH_URL": "The http address that answers once it is up. If something already answers there, ERZA does not start it. Taken from --host and --port in the arguments when unset; a service with neither is skipped.",
   "ACC_SERVICE_START_TIMEOUT_MS": {"text": "How long to wait for a service to answer after starting it.", "atStart": true, "internal": true},
   "ACC_SERVICE_HEALTH_POLL_MS": {"text": "How often its health address is checked while it starts.", "atStart": true, "internal": true},
   "ACC_SERVICE_BACKOFF_MS": {"text": "Wait before restarting a crashed service; it grows after each crash.", "atStart": true, "internal": true},

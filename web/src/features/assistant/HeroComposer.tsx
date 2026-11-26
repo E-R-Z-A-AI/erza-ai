@@ -3,6 +3,7 @@ import { useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useToastClearance } from '../../shared/toast.tsx';
 import { cx } from '../../shared/ui.tsx';
 import { ConversationToggle, SpeakControls, VoiceInput } from '../voice/index.ts';
+import { ChatModelControl } from './ChatModelControl.tsx';
 import './conversation.css';
 
 interface Props {
@@ -27,6 +28,7 @@ export function HeroComposer({ value, onChange, onDictated, onSend, busy, placeh
       <textarea id="ask-erza" ref={boxRef} value={value} rows={1} dir="auto" onChange={(e) => onChange(e.target.value)} onKeyDown={key} placeholder={placeholder}
         className="bidi block max-h-35 min-h-6 w-full resize-none bg-transparent pt-[3px] text-body text-ink outline-none placeholder:text-faint" />
       <div className="mt-1 flex items-center justify-end gap-1">
+        <ChatModelControl onGo={onGo} />
         <SpeakControls compact />
         <span role="img" dir="ltr" aria-label="Dictation language: automatic, English and Arabic" title="Dictation language: automatic, English and Arabic" className="inline-flex h-8.5 items-center rounded-full px-2.5 text-label font-medium text-muted">EN · ع</span>
         <VoiceInput compact onText={onDictated} onGo={onGo} />

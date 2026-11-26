@@ -1,5 +1,5 @@
 import { coreConfig, type CoreConfig } from './config/core.ts';
-import { recordNotes, type ConfigKey } from './config/parse.ts';
+import { recordNotes, type ConfigContext, type ConfigKey } from './config/parse.ts';
 import { agentsConfig, type AgentsConfig } from './config/agents.ts';
 import { sandboxConfig, type SandboxConfig } from './config/sandbox.ts';
 import { personasConfig, type PersonasConfig } from './config/personas.ts';
@@ -61,12 +61,13 @@ import { deliveryConfig, type DeliveryConfig } from './config/delivery.ts';
 import { workflowExportConfig, type WorkflowExportConfig } from './config/workflow-export.ts';
 import { browserConfig, type BrowserConfig } from './config/browser.ts';
 import { desktopConfig, type DesktopConfig } from './config/desktop.ts';
+import keyTable from './config-keys.json' with { type: 'json' };
 
 export type { ConfigKey } from './config/parse.ts';
 export { WORD_KINDS, type WordKind } from './config/assistant.ts';
 export { CODE_EMBEDDINGS, type CodeEmbedding } from './config/knowledge.ts';
 export { BUNDLED_KIT_DIR } from './config/sessions.ts';
-export { splitArgs, type ManagedServiceSpec } from './config/platform.ts';
+export { splitArgs, type ManagedServiceSpec, type SkippedService } from './config/services.ts';
 export { dataDirOf } from './config/core.ts';
 
 export type Config = CoreConfig &
@@ -157,6 +158,10 @@ export function configKeys(env: NodeJS.ProcessEnv = process.env): ConfigKey[] {
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const { core, ctx } = coreConfig(env);
+  return featureConfigs(env, core, ctx);
+}
+
+function featureConfigs(env: NodeJS.ProcessEnv, core: CoreConfig, ctx: ConfigContext) {
   return {
     ...core,
     ...agentsConfig(env, ctx),

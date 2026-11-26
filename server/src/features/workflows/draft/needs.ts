@@ -27,3 +27,18 @@ export function needsOf(definition: unknown): WorkflowNeed[] {
   (def?.edges ?? []).forEach((e, i) => { if (e.when) walk(e.when, `/edges/${i}/when`, e.from); });
   return needs;
 }
+
+const personaIdsOf = (config: unknown): string[] => {
+  const c = config as { personaId?: unknown; asks?: unknown; members?: unknown } | null;
+  const text = (v: unknown): string[] => (typeof v === 'string' && v ? [v] : []);
+  const members = Array.isArray(c?.members) ? c.members.flatMap((m) => text((m as { personaId?: unknown } | null)?.personaId)) : [];
+  return [...text(c?.personaId), ...(Array.isArray(c?.asks) ? c.asks.flatMap(text) : []), ...members];
+};
+
+// The personas a definition's steps name that this computer does not have, so an import says what to create or choose instead.
+export function personaNeedsOf(definition: unknown, exists: (id: string) => boolean): WorkflowNeed[] {
+  const nodes = (definition as { nodes?: { id?: string; config?: unknown }[] } | null)?.nodes ?? [];
+  return nodes.flatMap((n, i) => [...new Set(personaIdsOf(n.config))].filter((id) => !exists(id)).map((id): WorkflowNeed => ({
+    kind: 'persona', label: `needs: the persona "${id}", which this computer does not have; create a persona with this id, or open the step and choose one of yours`, service: id, pointer: `/nodes/${i}/config`, ...(n.id ? { nodeId: n.id } : {}),
+  })));
+}

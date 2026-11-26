@@ -53,7 +53,7 @@ export type { DoneWhenVerdict } from './engine/port.ts';
 export { templates, template, templateInfo, type WorkflowTemplate } from './templates.ts';
 export { draftRoutes } from './draft/routes.ts';
 export { knowledgeSourceRoutes } from './knowledge-routes.ts';
-export { needsOf, PROFILE_PLACEHOLDER, reviewPlaceholder } from './draft/needs.ts';
+export { needsOf, personaNeedsOf, PROFILE_PLACEHOLDER, reviewPlaceholder } from './draft/needs.ts';
 export { manifestHash } from './permissions/store.ts';
 export { connectionPlaceholder } from './connection-need.ts';
 export { runTrace, traceStepPage } from './engine/trace.ts';

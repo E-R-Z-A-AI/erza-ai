@@ -23,3 +23,20 @@ export function firstTime(key: string): boolean {
   write(k, '1');
   return true;
 }
+
+const HINT_KEY = 'acc-told-speak-hint';
+let hintOn = false;
+const notify = () => watchers.forEach((w) => w());
+const subscribe = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w); }; };
+
+export function offerSpeakHint(): void {
+  if (speakOn || hintOn || read(HINT_KEY)) return;
+  hintOn = true;
+  notify();
+}
+export function dismissSpeakHint(): void {
+  hintOn = false;
+  write(HINT_KEY, '1');
+  notify();
+}
+export const useSpeakHint = (): boolean => useSyncExternalStore(subscribe, () => hintOn && !speakOn);

@@ -18,7 +18,7 @@ export function LimitsFields({ draft: d, id, personas, onChange }: { draft: Draf
             <input type="checkbox" checked={d.limits.denies.includes(t)} onChange={() => flip(t)} className="size-4 accent-live" />{MAY_NOT[t]}
           </label>
         ))}
-        <p className="max-w-[72ch] text-note text-muted">ERZA refuses these even where the project allows them. It needs Claude Code or Codex, which ask ERZA before acting.</p>
+        <p className="max-w-[72ch] text-note text-muted">ERZA refuses these even where the project allows them. Claude Code and Codex ask ERZA before acting, so the limits are kept by approvals. An agent that does not ask, such as Antigravity, can be kept from changing files and running commands only by working in a throwaway copy of the project, in a workflow step.</p>
       </fieldset>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-label font-medium text-faint">Then hand the work to

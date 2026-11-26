@@ -24,6 +24,7 @@ export interface WorkflowProjectConfig {
   workflowFileBatchMs: number;
   workflowFileBatchMax: number;
   workflowMapRolling: boolean;
+  workflowAnswerNudges: number;
 }
 
 export function workflowProjectConfig(env: NodeJS.ProcessEnv): WorkflowProjectConfig {
@@ -49,5 +50,6 @@ export function workflowProjectConfig(env: NodeJS.ProcessEnv): WorkflowProjectCo
     workflowFileBatchMs: int(env, 'ACC_WORKFLOW_FILE_BATCH_MS', 5_000),
     workflowFileBatchMax: int(env, 'ACC_WORKFLOW_FILE_BATCH_MAX', 200),
     workflowMapRolling: flag(env, 'ACC_WORKFLOW_MAP_ROLLING', false),
+    workflowAnswerNudges: int(env, 'ACC_WORKFLOW_ANSWER_NUDGES', 2, 0),
   };
 }

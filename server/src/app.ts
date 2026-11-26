@@ -92,7 +92,7 @@ import { ExportService, Importer, exportRoutes, workflowExportOf } from './featu
 import { externalImportOf, externalImportRoutes, type ExternalImports } from './features/external-import/index.ts';
 import { DeliveryService, DeliveryStore, deliveryRoutes } from './features/delivery/index.ts';
 import { type SessionStepTeam, approvalCards, approvalItems, workflowCel, chatHookRoutes, chatRoutes, draftRoutes, knowledgeSourceRoutes, resumeRoutes, createWorkflowRuns, runRoutes, projectWorkflowRoutes, toolRoutes, webhookRoutes, workflowAgentRoutes, workflowRoutes, workflowTeamRoutes, workflowLoopRoutes, checkDoneWhen, KitStore, Manifests, modelProblem, PublishGate, workflowTestRoutes, WorkflowRemoval, WorkflowStore, WorkflowTestStore, type ApprovalLook, type WorkflowRuns } from './features/workflows/index.ts';
-import { actionRoutes, catalogueDeps, egressRefusal, ExposureStore, formRoutesFor, inboundV2, workflowExposure, placementRefusal, placementSentence, runTrace, traceStepPage } from './features/workflows/index.ts';
+import { actionRoutes, settlesAtEnd, catalogueDeps, egressRefusal, ExposureStore, formRoutesFor, inboundV2, workflowExposure, placementRefusal, placementSentence, runTrace, traceStepPage } from './features/workflows/index.ts';
 import { scopeHolds, sessionUse } from './features/sessions/index.ts';
 
 export interface AppDeps {
@@ -457,13 +457,17 @@ export function createServices(config: Config, store: Store, providers: Provider
         },
         ended: async (projectId: string, cardId: string, to: 'in_review' | 'blocked' | 'todo', reason: string | null, own: string[]) => {
           const card = await board.cards.get(PERSONAL_SCOPE, projectId, cardId);
-          const last = card?.sessionIds.at(-1);
-          if (!card || card.status === 'done' || (to === 'in_review' && card.kind === 'epic') || (last && !own.includes(last))) return false;
+          if (!card || !settlesAtEnd(card, to, own)) return false;
           await board.cards.settle(PERSONAL_SCOPE, projectId, cardId, to, reason, card.status);
           return true;
         },
         freeSlots: () => Math.max(0, config.maxRunningSessions - sessions.activeCount()),
         freeCopies: () => Math.max(0, config.isolationWorktreeLimit - isolation.active().length),
+        dropEmpty: async (runId: string) => {
+          let dropped = 0;
+          for (const copy of isolation.ofRuns([runId]).filter((c) => c.state === 'active')) if (await isolation.untouched(copy)) { await isolation.discard(copy.sessionId); dropped++; }
+          return dropped;
+        },
         undeclared: config.workflowUndeclaredWrites, copies: (runIds: string[]) => isolation.ofRuns(runIds), integrate, merged: integratedIn(config), lockMs: config.workflowIntegrateLockMs,
       },
     } } : {}),

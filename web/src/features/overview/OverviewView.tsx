@@ -1,5 +1,5 @@
 import { ArrowRight, Play, RefreshCw, Square } from 'lucide-react';
-import { ProjectWorkflows } from '../workflows/project-run/index.ts';
+import { ProjectLinks } from '../workflows/project-run/index.ts';
 import { ProjectCardPanel } from './ProjectCardPanel.tsx';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { claimsDone, type Attention, type Operation, type OperationName, type OverviewResponse, type Status } from '../../../../contracts/api.ts';
@@ -145,6 +145,8 @@ export function OverviewView({ projectId, name, onNavigate, onChanged }: { proje
       {data.reportError && <Notice tone="bad" title="The harness report could not be read" onRetry={() => void loadReport()}>{data.reportError}</Notice>}
       {loadingReport && !report && <div className="text-body text-muted" role="status">Reading the harness report…</div>}
 
+      <ProjectLinks projectId={projectId} />
+
       {harness.layout !== 'none' && (
         <section aria-label="Status" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           {cells.map((cell) => (
@@ -225,7 +227,6 @@ export function OverviewView({ projectId, name, onNavigate, onChanged }: { proje
         </Bay></div>
       )}
 
-      <ProjectWorkflows projectId={projectId} />
       <ProjectCardPanel projectId={projectId} />
 
       <section aria-label="Project work" className="flex flex-wrap items-center gap-x-5 gap-y-2 surface rounded-panel px-4 py-3 text-body text-muted">

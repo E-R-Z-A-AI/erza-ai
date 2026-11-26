@@ -13,7 +13,7 @@ test('the project screen runs the loop, fills the items table and cancels one it
   ];
   let open: string | null = null;
   const cancelled: string[] = [];
-  await page.route(`**/api/projects/${id}/workflows`, (r) => r.fulfill({ json: { workflows: [{ id: 'wf-loop', name: 'Project review loop', chatStart: true, openRunId: open }] } }));
+  await page.route(`**/api/projects/${id}/workflows`, (r) => r.fulfill({ json: { workflows: [{ id: 'wf-loop', name: 'Project review loop', chatStart: true, openRunId: open, role: 'items', partOf: null, steps: [], lastRun: null }] } }));
   await page.route('**/api/workflows/wf-loop/runs', (r) => { open = 'run-1'; return r.fulfill({ status: 201, json: { runId: 'run-1' } }); });
   await page.route('**/api/workflow-runs/run-1', (r) => r.fulfill({ json: { run: { id: 'run-1', workflowId: 'wf-loop', versionId: 'v1', status: 'running', failure: null, startedAt: new Date().toISOString(), finishedAt: null, input: {}, output: null, values: {} } } }));
   await page.route('**/api/workflows/wf-loop/versions/v1', (r) => r.fulfill({ json: { version: { definition: { nodes: [{ id: 'each', type: 'flow.map', config: {} }] } } } }));
@@ -21,7 +21,7 @@ test('the project screen runs the loop, fills the items table and cancels one it
   await page.route('**/api/workflow-runs/r2/cancel', (r) => { cancelled.push('r2'); return r.fulfill({ json: {} }); });
 
   await page.goto(`/#/overview/${id}`);
-  await page.getByRole('button', { name: 'Run workflow' }).click();
+  await page.getByRole('button', { name: 'Run Project review loop' }).click();
   const table = page.getByRole('region', { name: 'Items' });
   await expect(table.getByRole('row')).toHaveCount(4);
   await expect(table.locator('[data-item="2"]')).toContainText('Skipped');
@@ -34,6 +34,35 @@ test('the project screen runs the loop, fills the items table and cancels one it
   await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
   await expect(table.locator('[data-item="0"]')).toBeVisible();
 
+  fs.rmSync(dir, { recursive: true, force: true });
+  await unregisterUnder(request, dir);
+});
+
+test('the project screen says what each workflow does, what is ready and who starts the per-card one', async ({ page, request }) => {
+  const { id, dir } = await loopProject(page, 'roles');
+  const at = new Date(Date.now() - 5 * 60_000).toISOString();
+  await page.route(`**/api/projects/${id}/workflows`, (r) => r.fulfill({ json: { workflows: [
+    { id: 'wf-item', name: 'Card item', chatStart: false, openRunId: null, role: 'per-item', partOf: 'Card loop', steps: [], lastRun: null },
+    { id: 'wf-cards', name: 'Card loop', chatStart: false, openRunId: null, role: 'cards', partOf: null, steps: ['build', 'review', 'fix'], lastRun: { status: 'cancelled', at } },
+  ] } }));
+  await page.route(`**/api/projects/${id}/board/start-ready**`, (r) => r.fulfill({ json: { start: ['c1', 'c2'], skipped: [], max: 2, more: 1, uncommitted: 0 } }));
+  await page.goto(`/#/overview/${id}`);
+  const section = page.locator('[data-project-links]');
+  await expect(section).toContainText('Put cards in To do, press Run on the loop, and each card comes back In review for you to merge.');
+  const loop = section.locator('[data-linked-workflow="wf-cards"]');
+  await expect(loop).toContainText('build → review → fix');
+  await expect(loop).toContainText('3 cards ready now.');
+  await expect(loop).toContainText(/Last run was cancelled 5 min/);
+  await expect(loop.getByRole('button', { name: 'Run Card loop' })).toBeEnabled();
+  const item = section.locator('[data-linked-workflow="wf-item"]');
+  await expect(item).toContainText('Card loop starts it for each card, so you do not run it here.');
+  await expect(item.getByRole('button', { name: /^Run/ })).toHaveCount(0);
+  await expect(section.locator('li').first()).toHaveAttribute('data-role', 'cards');
+
+  await page.route(`**/api/projects/${id}/board/start-ready**`, (r) => r.fulfill({ json: { start: [], skipped: [], max: 2, more: 0, uncommitted: 0 } }));
+  await page.reload();
+  await expect(loop).toContainText('No card is ready.');
+  await expect(loop.getByRole('button', { name: 'Run Card loop' })).toBeDisabled();
   fs.rmSync(dir, { recursive: true, force: true });
   await unregisterUnder(request, dir);
 });

@@ -4,7 +4,7 @@ import type { ProjectListItem } from '../../../../contracts/api.ts';
 import { api } from '../../shared/api.ts';
 import { plural } from '../../shared/format.ts';
 import { Bay, Bidi, Button, INPUT, Notice, PageHeader, TEXTAREA, When, cx } from '../../shared/ui.tsx';
-import { ProjectWorkflows } from '../workflows/project-run/index.ts';
+import { ProjectLinks } from '../workflows/project-run/index.ts';
 import { KitPanel, ProjectCardPanel } from '../overview/index.ts';
 
 // The home of a general project: what it is for, what is still open, and where to go next. No git, no harness.
@@ -78,7 +78,7 @@ export function ProjectBrief({ project, onNavigate, onChanged }: { project: Proj
         </Bay>
       )}
 
-      <ProjectWorkflows projectId={project.id} />
+      <ProjectLinks projectId={project.id} />
       <ProjectCardPanel projectId={project.id} />
 
       <section aria-label="Next" className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-rule pt-4 text-body text-muted">

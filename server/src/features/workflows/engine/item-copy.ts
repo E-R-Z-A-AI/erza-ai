@@ -6,9 +6,10 @@ import type { SessionStepDeps } from './session-step.ts';
 
 // The copy's folder and branch come from the run's own rows, never from state or inputs.
 // A run started on a card has no parent: it works on its own run branch, made from the project's head.
-export function itemCopy(d: { runs: Pick<RunStore, 'get'>; isolation: Pick<Isolation, 'prepare' | 'release'>; prefix: string; segment: string; audit: Audit }): NonNullable<SessionStepDeps['copy']> {
-  return async ({ runId, project, item, name }) => {
+export function itemCopy(d: { runs: Pick<RunStore, 'get'>; isolation: Pick<Isolation, 'prepare' | 'release' | 'ofRuns'>; prefix: string; segment: string; audit: Audit }): NonNullable<SessionStepDeps['copy']> {
+  return async ({ runId, project, item, name, existing }) => {
     const itemRun = (await d.runs.get(runId))?.item?.rootRunId ?? runId;
+    if (existing && !d.isolation.ofRuns([itemRun]).length) return null;
     const run = await d.runs.get(itemRun);
     const parent = run?.parentRunId;
     if (!parent && !run?.item?.cardId) throw new Error('An item copy needs the run that started the item.');

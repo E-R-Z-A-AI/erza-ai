@@ -70,7 +70,7 @@ export interface WiringDeps {
   pick?: SessionStepDeps['pick'];
   team?: SessionStepDeps['team'];
   // Phase 2: item copies and the write-scope check; absent, parallel writing items are refused.
-  isolation?: Pick<Isolation, 'prepare' | 'release' | 'runCopy' | 'throwaway'>;
+  isolation?: Pick<Isolation, 'prepare' | 'release' | 'runCopy' | 'throwaway' | 'ofRuns'>;
   scopeHolds?: SessionStepDeps['scopeHolds'];
   copyOnly?: SessionStepDeps['copyOnly'];
   routeProfile?: AgentStepDeps['routeProfile'];
@@ -193,7 +193,7 @@ export function createWorkflowRuns(d: WiringDeps): WorkflowRuns {
       lang,
       ...(d.files ? { files: d.files } : {}),
       transformRefused: (r) => d.audit({ actor: 'app', area: 'workflows', action: 'transform.refused', detail: `run ${r.runId}, step ${r.nodeId}: ${r.failure}, ${r.ms} ms, ${r.inputBytes} bytes in`, outcome: 'refused' }),
-      runtime: sessionStep({ sessions: d.sessions, projects: d.projects, personas: d.personas, pollMs: config.workflowSessionPollMs, slotWaitMs: config.workflowSessionSlotWaitMs, labelChars: config.untrustedLabelChars, audit: d.audit, spend: { budget: budget.grant, release: budget.release, attended: config.attendedCeiling, unattended: config.unattendedCeiling }, ...(d.retry ? { retry: d.retry } : {}), ...(d.pick ? { pick: d.pick } : {}), ...(d.team ? { team: d.team } : {}), ...(copy ? { copy } : {}), ...(runCopy ? { runCopy } : {}), ...(throwaway ? { throwaway } : {}), ...(d.copyOnly ? { copyOnly: d.copyOnly } : {}), ...(d.scopeHolds ? { scopeHolds: d.scopeHolds } : {}), ...(project?.working ? { working: async (p, c, s, runId) => project.working!(p, c, s, await runs.sessionIds(runId)) } : {}) }),
+      runtime: sessionStep({ sessions: d.sessions, projects: d.projects, personas: d.personas, pollMs: config.workflowSessionPollMs, slotWaitMs: config.workflowSessionSlotWaitMs, answerNudges: config.workflowAnswerNudges, labelChars: config.untrustedLabelChars, audit: d.audit, spend: { budget: budget.grant, release: budget.release, attended: config.attendedCeiling, unattended: config.unattendedCeiling }, ...(d.retry ? { retry: d.retry } : {}), ...(d.pick ? { pick: d.pick } : {}), ...(d.team ? { team: d.team } : {}), ...(copy ? { copy } : {}), ...(runCopy ? { runCopy } : {}), ...(throwaway ? { throwaway } : {}), ...(d.copyOnly ? { copyOnly: d.copyOnly } : {}), ...(d.scopeHolds ? { scopeHolds: d.scopeHolds } : {}), ...(project?.working ? { working: async (p, c, s, runId) => project.working!(p, c, s, await runs.sessionIds(runId)) } : {}) }),
       model: modelBinding,
       doneWhen: (r) => checkDoneWhen({ doneWhen: r.doneWhen, output: r.output, req: r.request, deps: { model: modelBinding, gate, profileId: config.workflowDoneWhenProfile || r.profileId || '', prompt: config.workflowDoneWhenPrompt, maxUsd: config.workflowDoneWhenMaxUsd, timeoutMs: config.workflowDoneWhenTimeoutMs, outputChars: config.workflowDoneWhenOutputChars } }),
       decide: decideStep({ service: d.decisions, threshold: config.workflowDecideThreshold }),

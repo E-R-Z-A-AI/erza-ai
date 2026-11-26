@@ -1,12 +1,13 @@
 import { Hono, type Context } from 'hono';
-import type { ProjectWorkflowsResponse, RunItemsResponse } from '../../../../../contracts/workflows.ts';
+import type { ProjectWorkflowsResponse, RunItemsResponse, WorkflowDefinition } from '../../../../../contracts/workflows.ts';
 import type { Audit } from '../../../shared/audit.ts';
 import { HttpError } from '../../../shared/http.ts';
 import type { Scope } from '../../access/index.ts';
 import type { WorkflowStore } from '../store.ts';
 import type { itemRetry } from './item-retry.ts';
 import { runItemOf } from './map-items.ts';
-import { openRootRun } from './open-runs.ts';
+import { lastRootRun, openRootRun } from './open-runs.ts';
+import { itemSteps, workflowRole } from './project-roles.ts';
 import type { RunStore } from './run-store.ts';
 import type { RunService } from './service.ts';
 
@@ -21,12 +22,18 @@ export function projectWorkflowRoutes({ scope, service, runs, workflows, itemsPa
 
   app.get('/api/projects/:id/workflows', async (c) => {
     const projectId = c.req.param('id');
-    const out: ProjectWorkflowsResponse['workflows'] = [];
+    const published = new Map<string, { id: string; name: string; def: WorkflowDefinition }>();
     for (const w of await workflows.list()) {
       if (!w.publishedVersionId || w.active === false || w.scope.kind !== scope.kind || w.scope.id !== scope.id) continue;
-      const settings = (await workflows.version(w.id, w.publishedVersionId)).definition.settings;
-      if (settings?.projectId !== projectId) continue;
-      out.push({ id: w.id, name: w.name, chatStart: settings.chatStart === true, openRunId: await openRootRun(runs, w.id, projectId) });
+      published.set(w.id, { id: w.id, name: w.name, def: (await workflows.version(w.id, w.publishedVersionId)).definition });
+    }
+    const linked = [...published.values()].filter((w) => w.def.settings?.projectId === projectId);
+    const out: ProjectWorkflowsResponse['workflows'] = [];
+    for (const w of linked) {
+      out.push({
+        id: w.id, name: w.name, chatStart: w.def.settings?.chatStart === true, openRunId: await openRootRun(runs, w.id, projectId),
+        ...workflowRole(w.id, w.def, linked), steps: itemSteps(w.def, (id) => published.get(id)?.def ?? null), lastRun: await lastRootRun(runs, w.id, projectId),
+      });
     }
     return c.json({ workflows: out } satisfies ProjectWorkflowsResponse);
   });

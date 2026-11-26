@@ -8,6 +8,7 @@ import { tallyAnswers } from '../../server/src/features/sessions/command-suggest
 import { loadConfig } from '../../server/src/shared/config.ts';
 import { Store } from '../../server/src/shared/store.ts';
 import { tempDir } from '../support/fixture.ts';
+import { UNATTENDED_DENIAL } from '../../server/src/features/sessions/approval-coordinator.ts';
 
 const parsed = (text: string) => parsePattern(text) as CommandPattern;
 const words = (command: string) => command.split(' ');
@@ -145,6 +146,7 @@ describe('suggesting a rule from what the person keeps allowing', () => {
 
   it('is cancelled by a single denial, and leaves out old answers', () => {
     expect(fresh([...allows(9, 'npm test'), row(99, 's3', 'npm test', 'Denied in ERZA.')]).rules.suggestions('p', os.tmpdir())).toEqual([]);
+    expect(fresh([...allows(9, 'npm test'), row(99, 's3', 'npm test', UNATTENDED_DENIAL)]).rules.suggestions('p', os.tmpdir())).toEqual([]);
     const old = allows(6, 'npm test').map((r) => ({ ...r, at: new Date(Date.now() - 31 * 86_400_000).toISOString() }));
     expect(fresh(old).rules.suggestions('p', os.tmpdir())).toEqual([]);
   });

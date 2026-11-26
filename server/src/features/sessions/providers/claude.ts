@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { query, type HookCallback, type PermissionResult, type PermissionRuleValue, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { query, type HookCallback, type PermissionResult, type PermissionRuleValue, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { killProcesses, listDescendants } from '../../../shared/process.ts';
 import type { AskQuestion, ProviderDescriptor, SessionEventBody } from '../../../../../contracts/api.ts';
 import { clip, summarize, type EventLimits } from '../events.ts';
@@ -201,7 +201,14 @@ export function claudeSessionRule(toolName: string, input: unknown, summaryChars
   return { rule: { toolName }, grant: { keys: [toolName], covers: `every ${toolName} call for the rest of this session, whatever its input` } };
 }
 
-interface ClaudeOptions { executable: () => string | null; studyTools?: string[]; model: string | null; fallbackModels?: string[]; limits: EventLimits; agentEnv: AgentEnv; listTimeoutMs: number; stopGraceMs: number; inheritEndpoint?: boolean; effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null; settingSources?: ('user' | 'project' | 'local')[] | null; unattendedSettingSources?: ('user' | 'project' | 'local')[] | null; blockCompact?: boolean; mcpConfigDir?: string }
+// A session nobody types to cannot use Claude Code's background commands or its own wake-ups: it would end its answer
+// and wait open for a wake-up nobody needs, and reading a background command's output from its temp folder is refused.
+export const CLAUDE_NO_SELF_SCHEDULING = { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', CLAUDE_CODE_DISABLE_CRON: '1' } as const;
+
+// What Claude Code loads when it is given no setting sources (seen 2026-11-26: project hooks ran with none given).
+const ALL_SOURCES: ('user' | 'project' | 'local')[] = ['user', 'project', 'local'];
+
+interface ClaudeOptions { afterResultMs?: number; executable: () => string | null; studyTools?: string[]; model: string | null; fallbackModels?: string[]; limits: EventLimits; agentEnv: AgentEnv; listTimeoutMs: number; stopGraceMs: number; inheritEndpoint?: boolean; effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null; settingSources?: ('user' | 'project' | 'local')[] | null; unattendedSettingSources?: ('user' | 'project' | 'local')[] | null; blockCompact?: boolean; mcpConfigDir?: string }
 
 // Another Anthropic-compatible endpoint (an LLM gateway) through Claude Code's own variables. Only the key the profile
 // names is sent there: the person's Anthropic key and token are left out, so they never reach another host.
@@ -313,10 +320,15 @@ async function runTurn(ctx: TurnContext, options: ClaudeOptions): Promise<void> 
   // The SDK replaces the environment when given one: the endpoint's (or the inherited) one first, the identity on top.
   const env = { ...claudeSessionEnv(ctx.launch, { ...options.agentEnv('claude', [ctx.launch?.keyEnv]), ...ctx.env }, options.inheritEndpoint ?? false), ...ctx.env };
   // Denied tools are removed from the model's context by the runtime; allowed ones still pass the approval path, so they are logged.
-  const sources = ctx.unattended ? unattendedSources(options.unattendedSettingSources, ctx) : options.settingSources;
+  const sandbox = ctx.sandbox?.claude;
+  const chosen = ctx.unattended ? unattendedSources(options.unattendedSettingSources, ctx) : options.settingSources;
+  // Inside isolation the kit's hooks start through PowerShell: that copy of the project's settings loads in place of its file.
+  const swapped = !ctx.study && sandbox?.projectSettings && (chosen ?? ALL_SOURCES).includes('project') ? sandbox.projectSettings : null;
+  const sources = swapped ? (chosen ?? ALL_SOURCES).filter((s) => s !== 'project') : chosen;
+  if (swapped) ctx.emit({ kind: 'log', text: "The harness kit's hooks start through PowerShell here: Git Bash, their usual launcher, cannot start inside isolation." });
+  const flag = swapped || ctx.networkEnv ? { ...swapped, ...(ctx.networkEnv ? { env: { ...(swapped?.env as Record<string, string> | undefined), ...ctx.networkEnv } } : {}) } : null;
   const denied = ctx.mcpServers.flatMap((s) => [...(s.hides ?? []), ...Object.entries(s.toolRules ?? {}).flatMap(([tool, rule]) => (rule === 'deny' ? [claudeMcpToolName(s.name, tool)] : []))]);
   const mcpFile = ctx.mcpServers.length ? writeMcpConfig(options.mcpConfigDir ?? os.tmpdir(), ctx) : null;
-  const sandbox = ctx.sandbox?.claude;
   let hookFailure: string | null = null;
   const floored = failClosed(ctx, () => hookFailure);
   // The folder each call runs in, which only the hook is told; canUseTool takes it by the call's id.
@@ -335,7 +347,7 @@ async function runTurn(ctx: TurnContext, options: ClaudeOptions): Promise<void> 
         // Settings from the user only, and an allowlist of tools rather than a list of writing ones to deny, so a tool added later stays out.
         ...(ctx.study ? { settingSources: ['user' as const], tools: options.studyTools ?? [] } : sources ? { settingSources: sources } : {}),
         // Flag settings outrank the project's and the user's, so their env cannot point the CLI past ERZA's proxy.
-        ...(ctx.networkEnv ? { settings: { env: ctx.networkEnv } } : {}),
+        ...(flag ? { settings: flag } : {}),
         ...(ctx.resume ? { resume: ctx.resume } : {}),
         ...(model ? { model } : {}),
         ...(ctx.ceiling?.turns ? { maxTurns: ctx.ceiling.turns } : {}),
@@ -377,7 +389,21 @@ async function runTurn(ctx: TurnContext, options: ClaudeOptions): Promise<void> 
       },
     });
     let used: number | null = null;
-    for await (const message of q) {
+    const messages = q[Symbol.asyncIterator]();
+    let answered = false;
+    for (;;) {
+      const next = messages.next();
+      // After a final answer Claude Code normally ends the turn; one a Stop hook reopened can stay silent and open forever.
+      const quiet = options.afterResultMs;
+      const got: IteratorResult<SDKMessage> | null = answered && quiet ? await Promise.race([next, new Promise<null>((r) => setTimeout(() => r(null), quiet).unref())]) : await next;
+      if (got === null) {
+        ctx.emit({ kind: 'log', text: `Claude Code sent nothing for ${Math.round(quiet! / 1000)} seconds after its final answer, so ERZA closed the turn and kept that answer.` });
+        void messages.return?.(undefined);
+        break;
+      }
+      if (got.done) break;
+      const message: SDKMessage = got.value;
+      answered = message.type === 'result';
       const now = claudeContextUsed(message);
       if (now !== null && now !== used) ctx.emit({ kind: 'context', used: now, window: 0 });
       used = now ?? used;

@@ -16,6 +16,8 @@ export interface SandboxConfig {
   agentSandboxDenyTools: string[];
   agentSandboxPrivateNetwork: boolean;
   agentSandboxProbeMs: number;
+  agentSandboxThreadpool: number;
+  agentSandboxWindowsPowerShell: string;
   agentSandboxClaudeDir: string;
   agentSandboxDockerPaths: string[];
   agentSandboxToolchains: string[];
@@ -52,7 +54,7 @@ function defaultWritePaths(env: NodeJS.ProcessEnv, home: (...parts: string[]) =>
   const local = env.LOCALAPPDATA, roaming = env.APPDATA;
   const caches = [home('.templateengine'), home('.nuget', 'packages'), home('.npm'), home('.cargo', 'registry'), home('.cargo', 'git'), home('go', 'pkg', 'mod')];
   const platform = win
-    ? [local && path.join(local, 'npm-cache'), roaming && path.join(roaming, 'npm-cache'), local && path.join(local, 'pip', 'Cache'), local && path.join(local, 'pnpm', 'store'), local && path.join(local, 'pnpm-cache'), local && path.join(local, 'Yarn', 'Cache'), local && path.join(local, 'Yarn', 'Berry', 'cache')]
+    ? [local && path.join(local, 'NuGet', 'v3-cache'), local && path.join(local, 'NuGet', 'plugins-cache'), local && path.join(local, 'npm-cache'), roaming && path.join(roaming, 'npm-cache'), local && path.join(local, 'pip', 'Cache'), local && path.join(local, 'pnpm', 'store'), local && path.join(local, 'pnpm-cache'), local && path.join(local, 'Yarn', 'Cache'), local && path.join(local, 'Yarn', 'Berry', 'cache')]
     : [home('.cache', 'pip'), home('.cache', 'yarn'), home('.local', 'share', 'pnpm', 'store')];
   return [home('.claude'), ...present([...caches, ...platform])];
 }
@@ -70,12 +72,14 @@ export function sandboxConfig(env: NodeJS.ProcessEnv): SandboxConfig {
     agentSandboxUnattendedOptOut: flag(env, 'ACC_AGENT_SANDBOX_UNATTENDED_OPTOUT', false),
     agentSandboxUnattendedRequiredFrom: day(env, 'ACC_AGENT_SANDBOX_UNATTENDED_REQUIRED_FROM', '2026-12-06'),
     agentSandboxPwshDir: env.ACC_AGENT_SANDBOX_PWSH_DIR ?? path.join(env.ProgramFiles ?? 'C:/Program Files', 'PowerShell', '7'),
+    agentSandboxWindowsPowerShell: env.ACC_AGENT_SANDBOX_WINDOWS_POWERSHELL ?? path.join(env.SystemRoot ?? 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     agentSandboxReadPaths: extra('ACC_AGENT_SANDBOX_READ_PATHS', defaultReadPaths(env, home)),
     agentSandboxWritePaths: extra('ACC_AGENT_SANDBOX_WRITE_PATHS', defaultWritePaths(env, home)),
     agentSandboxDenyPaths: extra('ACC_AGENT_SANDBOX_DENY_PATHS', []),
     agentSandboxDenyTools: env.ACC_AGENT_SANDBOX_DENY_TOOLS === undefined ? (win ? ['Bash'] : []) : list(env.ACC_AGENT_SANDBOX_DENY_TOOLS),
     agentSandboxPrivateNetwork: flag(env, 'ACC_AGENT_SANDBOX_PRIVATE_NETWORK', false),
     agentSandboxProbeMs: int(env, 'ACC_AGENT_SANDBOX_PROBE_MS', 60_000),
+    agentSandboxThreadpool: Math.min(int(env, 'ACC_AGENT_SANDBOX_THREADPOOL', 128, 4), 1024),
     agentSandboxClaudeDir: env.ACC_CLAUDE_USER_DIR || env.CLAUDE_CONFIG_DIR || home('.claude'),
     // Granted only to a project the person opened Docker for.
     agentSandboxDockerPaths: env.ACC_AGENT_SANDBOX_DOCKER_PATHS === undefined ? [win ? String.raw`\\.\pipe\docker_engine` : '/var/run/docker.sock'] : list(env.ACC_AGENT_SANDBOX_DOCKER_PATHS),

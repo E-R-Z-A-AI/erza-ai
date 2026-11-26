@@ -94,6 +94,10 @@ export class ProposalStore {
 
   private async expire(projectId: string): Promise<void> {
     const cutoff = new Date(Date.now() - this.cfg.boardProposalTtlDays * DAY_MS).toISOString();
-    await (await this.db.open()).run("UPDATE board_proposal SET state = 'expired', decided_at = $3 WHERE project_id = $1 AND state = 'open' AND created_at < $2", [projectId, cutoff, new Date().toISOString()]);
+    const db = await this.db.open();
+    await db.run("UPDATE board_proposal SET state = 'expired', decided_at = $3 WHERE project_id = $1 AND state = 'open' AND created_at < $2", [projectId, cutoff, new Date().toISOString()]);
+    // A proposal about a card that has since changed or gone no longer holds, so it leaves the list instead of waiting for a click.
+    await db.run(`UPDATE board_proposal SET state = 'stale', decided_at = $2 WHERE project_id = $1 AND state = 'open' AND card_id IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM board_card c WHERE c.id = board_proposal.card_id AND (board_proposal.basis_version IS NULL OR c.version = board_proposal.basis_version))`, [projectId, new Date().toISOString()]);
   }
 }

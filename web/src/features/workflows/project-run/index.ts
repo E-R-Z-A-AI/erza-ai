@@ -1,2 +1,2 @@
 export { CardWorkflowStart } from './CardWorkflowStart.tsx';
-export { ProjectWorkflows } from './ProjectWorkflows.tsx';
+export { ProjectLinks } from '../project-link/ProjectLinks.tsx';

@@ -15,6 +15,7 @@ import { waitedOf, type Live, type TurnPolicy } from './live.ts';
 import { SessionBudget } from './session-budget.ts';
 import { SessionError } from './session-error.ts';
 import { harnessIdentityEnv } from './identity.ts';
+import { CLAUDE_NO_SELF_SCHEDULING } from './providers/claude.ts';
 import { ModeMismatchError } from './providers/codex-effective-mode.ts';
 import { redactSecrets } from '../../shared/redact.ts';
 import { STORED_KEY_ENV, type ApprovalDecision, type McpLaunch, type ProfileLaunch, type ProviderAdapter, type SandboxPrep, type SessionGrant, type SessionSkill, type TurnContext, type TurnSandbox } from './providers/types.ts';
@@ -761,7 +762,7 @@ export class SessionManager {
       ...(unattended ? { unattended: true } : {}),
       ...(unattended && this.settingsReviewed(r.projectId) ? { projectSettings: true } : {}),
       ...(hasCeiling(ceiling) ? { ceiling } : {}),
-      env: { ...harnessIdentityEnv(r), ...egress?.env, ...(secret ? { [STORED_KEY_ENV]: secret } : {}) },
+      env: { ...harnessIdentityEnv(r), ...(unattended || r.origin === 'workflow' ? CLAUDE_NO_SELF_SCHEDULING : {}), ...egress?.env, ...(secret ? { [STORED_KEY_ENV]: secret } : {}) },
       ...(egress ? { networkEnv: egress.env } : {}),
       signal: abort.signal,
       recordText: () => this.recordText(r.id),

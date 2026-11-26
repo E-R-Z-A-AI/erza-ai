@@ -89,3 +89,20 @@ export function codexProfile(input: { mode: string; deny: string[]; network: boo
   const domains = input.domains ? Object.fromEntries([...(input.domains.allow ?? []).flatMap(rule).map((h) => [h, 'allow']), ...input.domains.deny.flatMap(rule).map((h) => [h, 'deny'])]) : null;
   return { default_permissions: 'erza', permissions: { erza: { filesystem, ...(input.network ? { network: { enabled: true, ...(domains ? { domains, allow_upstream_proxy: true } : {}) } } : {}) } } };
 }
+
+// A linked worktree keeps its git data in the main clone, outside the project, so a commit needs it opened: only what a commit
+// writes is writable; config and hooks stay read-only, because git outside the sandbox would run what they name.
+export function linkedGitPaths(root: string, read: (file: string) => string | null): { read: string[]; write: string[] } {
+  const pointer = /^gitdir:\s*(.+?)\s*$/m.exec(read(path.join(root, '.git')) ?? '')?.[1];
+  if (!pointer) return { read: [], write: [] };
+  const admin = path.resolve(root, pointer);
+  const common = path.resolve(admin, (read(path.join(admin, 'commondir')) ?? '.').trim() || '.');
+  if (within(admin, root) && within(common, root)) return { read: [], write: [] };
+  return { read: [common], write: unique([admin, ...['objects', 'refs', 'logs'].map((d) => path.join(common, d))]) };
+}
+
+// A denied project that holds this worktree's clone stays denied but for its .git, which is this project's own repository.
+// shortcut: only a clone whose .git sits at the denied project's top level is opened; a deeper one stays denied.
+export function openGit(others: string[], common: string | undefined, list: (dir: string) => string[]): string[] {
+  return others.flatMap((o) => (common && within(common, o) ? list(o).filter((name) => !same(path.join(o, name), common)).map((name) => path.join(o, name)) : [o]));
+}

@@ -14,6 +14,8 @@ export interface ProjectWork {
   ended(projectId: string, cardId: string, to: 'in_review' | 'blocked' | 'todo', reason: string | null, sessions: string[]): Promise<boolean>;
   freeSlots(): number;
   freeCopies(): number;
+  // Discards the run's copies that hold no commit and no change; a copy with work stays for the person. The number dropped.
+  dropEmpty(runId: string): Promise<number>;
   undeclared: 'alone' | 'parallel';
   copies(runIds: string[]): { runId?: string; branch: string }[];
   integrate(root: string, into: string, branch: string, mode: IntegrateMode): Promise<Integrated>;
@@ -33,6 +35,22 @@ export interface ProjectSources {
 }
 
 const ENDS = { finished: 'in_review', failed: 'blocked', cancelled: 'todo' } as const;
+
+export function settlesAtEnd(card: Pick<BoardCard, 'status' | 'kind' | 'sessionIds'>, to: 'in_review' | 'blocked' | 'todo', own: string[]): boolean {
+  const last = card.sessionIds.at(-1);
+  return !(card.status === 'done' || (to === 'in_review' && card.kind === 'epic') || (last && !own.includes(last)));
+}
+
+// Cards a run moved with its own card step; at that run's end the move stands and the outcome does not overwrite it.
+// shortcut: held in this process, so a restart mid-run forgets it and the run's end moves the card as before.
+const movedByRun = new Map<string, Set<string>>();
+const markMoved = (runId: string, cardId: string) => { const set = movedByRun.get(runId) ?? new Set<string>(); set.add(cardId); movedByRun.set(runId, set); };
+const takeMoved = (runId: string, cardId: string): boolean => {
+  const set = movedByRun.get(runId);
+  const had = !!set?.delete(cardId);
+  if (set && !set.size) movedByRun.delete(runId);
+  return had;
+};
 
 // shortcut: one process holds the lock; a second ERZA on the same project would need a lock in the database.
 const held = new Map<string, Promise<void>>();
@@ -114,7 +132,7 @@ export function projectBindings(s: Wired & { db: () => Promise<Database> }): Pro
     changeCard: async (r) => {
       rootOf(r.projectId);
       if (!(await s.board.get(r.projectId, r.cardId))) throw new Error('No such card in this project.');
-      if (r.status) await s.board.settle(r.projectId, r.cardId, r.status, r.reason === undefined ? null : cut(r.reason, s.limits.commentChars));
+      if (r.status) { await s.board.settle(r.projectId, r.cardId, r.status, r.reason === undefined ? null : cut(r.reason, s.limits.commentChars)); markMoved(r.runId, r.cardId); }
       if (r.comment) await s.board.comment(r.projectId, r.cardId, cut(r.comment, s.limits.commentChars), { kind: 'app' });
       s.audit({ actor: 'app', area: 'workflows', action: 'card changed by workflow', projectId: r.projectId, detail: `run ${r.runId}: card ${r.cardId}${r.status ? ` to ${r.status}` : ''}${r.comment ? ', with a comment' : ''}`, outcome: 'changed' });
     },
@@ -139,6 +157,11 @@ function phaseTwo(s: Wired, w: ProjectWork, rootOf: (projectId: string) => strin
       const cards = new Map((await s.board.list(r.projectId)).map((c) => [c.id, c]));
       const writesOf = (c: BoardCard | undefined) => (c?.links.task ? s.kit.find(r.projectId, c.links.task)?.writes ?? [] : []);
       const cap = Math.max(0, Math.min(r.max ?? Infinity, w.freeSlots(), w.freeCopies()));
+      // With nothing of this run going, an empty pick would end the loop as if all work were done: say what is in the way.
+      if (ids.length && !cap && !running.length) {
+        const why = w.freeCopies() <= 0 ? 'every separate copy is in use: discard the copies you no longer need on the Projects page, or raise ACC_ISOLATION_WORKTREE_LIMIT' : 'every session slot is taken: wait for running sessions to end';
+        throw new Error(`${ids.length === 1 ? '1 card is' : `${ids.length} cards are`} ready, but none can start: ${why}.`);
+      }
       const alone = (r.undeclared ?? w.undeclared) === 'alone';
       if (alone && running.some((id) => !writesOf(cards.get(id)).length)) return [];
       const out: ReadyItem[] = [];
@@ -167,6 +190,9 @@ function phaseTwo(s: Wired, w: ProjectWork, rootOf: (projectId: string) => strin
     admit: (projectId, cardId) => { rootOf(projectId); return w.admit(projectId, cardId); },
     working: (projectId, cardId, sessionId, own) => w.working(projectId, cardId, sessionId, own),
     ended: async (r) => {
+      // A cancelled or failed item would otherwise hold its copy, and the copy limit, until someone discards it by hand.
+      if (r.outcome !== 'finished') await w.dropEmpty(r.runId).catch((e: unknown) => s.audit({ actor: 'app', area: 'workflows', action: 'empty copy not released', projectId: r.projectId, detail: `run ${r.runId}: ${e instanceof Error ? e.message : String(e)}`, outcome: 'failed' }));
+      if (takeMoved(r.runId, r.cardId) && r.outcome === 'finished') return;
       const to = ENDS[r.outcome];
       if (!await w.ended(r.projectId, r.cardId, to, to === 'blocked' && r.reason ? cut(redactSecrets(r.reason).text, s.limits.commentChars) : null, r.sessions)) return;
       s.audit({ actor: 'app', area: 'workflows', action: 'card changed by workflow', projectId: r.projectId, detail: `run ${r.runId}: card ${r.cardId} to ${to} at the run's end`, outcome: 'changed' });

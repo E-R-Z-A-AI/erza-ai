@@ -58,6 +58,18 @@ describe('ERZA proposals on the board', () => {
     } finally { await off.close(); }
   }, 60_000);
 
+  it('leaves the open list once its card has changed, so a next-card hint for a card that moved on is not shown', async () => {
+    const w = boardWorld();
+    try {
+      const c = await w.add('soon done');
+      const p = (await propose<'suggest-next'>(w, { cardId: c.id, kind: 'suggest-next', payload: { why: 'ready' }, reason: 'r', evidence: [], dedupeKey: `next:${c.id}:${c.version}`, basis: { cardVersion: c.version } }))!;
+      expect((await w.call(`/cards/${c.id}`, 'PATCH', { version: c.version, title: 'soon done, renamed' })).status).toBe(200);
+      const open = (await w.call<{ proposals: BoardProposal[] }>('/proposals?state=open')).body.proposals;
+      expect(open.map((x) => x.id)).not.toContain(p.id);
+      expect((await w.call<{ proposals: BoardProposal[] }>('/proposals?state=stale')).body.proposals.map((x) => x.id)).toEqual([p.id]);
+    } finally { await w.close(); }
+  }, 60_000);
+
   it('refuses a stale proposal, a bad edit and an unknown id, writing nothing (AC-28)', async () => {
     const w = boardWorld();
     try {

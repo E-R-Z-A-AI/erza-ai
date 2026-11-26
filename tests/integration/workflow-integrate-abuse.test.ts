@@ -35,7 +35,7 @@ describe('git.integrate abuse', () => {
     const asked: unknown[] = [];
     const copy = itemCopy({
       runs: { get: async (id: string) => (id === 'item' ? { parentRunId: 'parent-run', input: { cwd: 'C:/elsewhere' }, vars: { copy: '/tmp/x' } } : { parentRunId: null }) as never },
-      isolation: { prepare: async (...a: unknown[]) => { asked.push(a.slice(2)); return { sessionId: 's1', cwd: 'D:/copies/p-1' }; }, release: async () => {} },
+      isolation: { prepare: async (...a: unknown[]) => { asked.push(a.slice(2)); return { sessionId: 's1', cwd: 'D:/copies/p-1' }; }, release: async () => {}, ofRuns: () => [] },
       prefix: 'card', segment: 'run', audit: () => {},
     });
     const project = { id: 'p', name: 'p', path: w.repo } as never;

@@ -110,7 +110,7 @@ export class CardStarts {
     const query = (status: BoardCard['status'][], blocked?: boolean) => cards.list(PERSONAL_SCOPE, projectId, { status, sort: 'position', limit: boardPage, ...(blocked === undefined ? {} : { blocked }) });
     const writesOf = (c: BoardCardRow): string[] => (c.links.task ? this.d.kit.find(projectId, c.links.task)?.writes ?? [] : []);
     const claimed = (await query(['in_progress'])).cards.map((c) => ({ c, writes: writesOf(c) }));
-    const out: ReadyPlan = { start: [], skipped: [], max, uncommitted: 0 };
+    const out: ReadyPlan = { start: [], skipped: [], max, more: 0, uncommitted: 0 };
     const planned = { count: 0, usd: 0 };
     for (const c of (await query(['todo', 'backlog'], met ? undefined : false)).cards) {
       if (c.kind === 'epic') continue;
@@ -130,7 +130,7 @@ export class CardStarts {
       if (clash) { out.skipped.push({ id: c.id, reason: `${this.label(projectId, c.number)} writes to the same files as ${this.label(projectId, clash.c.number)}` }); continue; }
       const decision = await this.d.capacity.check(projectId, c.budgetUsd, planned);
       if (!decision.ok) { out.skipped.push({ id: c.id, reason: `${this.label(projectId, c.number)}: ${decision.reason}` }); continue; }
-      if (out.start.length >= max) { out.skipped.push({ id: c.id, reason: `only ${max} start at once` }); continue; }
+      if (out.start.length >= max) { out.more++; out.skipped.push({ id: c.id, reason: `only ${max} start at once` }); continue; }
       out.start.push(c.id);
       planned.count++; planned.usd += c.budgetUsd ?? 0;
       claimed.push({ c, writes });

@@ -22,9 +22,9 @@ const NEW = 'new';
 
 // One click to the conversations that want something: a decision, a watch, or a look at what went wrong.
 const QUICK = {
-  needs: { label: 'Needs me', test: (s: SessionSummary) => isWaitingSession(s) },
-  running: { label: 'Running', test: (s: SessionSummary) => isRunningSession(s) },
-  failed: { label: 'Failed', test: (s: SessionSummary) => Boolean(s.failure) || s.status === 'failed' },
+  needs: { label: 'Needs me', empty: 'Nothing is waiting for you.', test: (s: SessionSummary) => isWaitingSession(s) },
+  running: { label: 'Running', empty: 'No chat is running.', test: (s: SessionSummary) => isRunningSession(s) },
+  failed: { label: 'Failed', empty: 'No chat failed.', test: (s: SessionSummary) => Boolean(s.failure) || s.status === 'failed' },
 } as const;
 type Quick = keyof typeof QUICK;
 
@@ -61,7 +61,7 @@ export function SessionsView({ project, projects, health, healthError, onChanged
   const kept = everyone && (withSteps ? everyone : everyone.filter((s) => !isQuietStep(s) || s.id === selected));
   const current = (selected && !leaving.has(selected) ? selected : null) ?? kept?.[0]?.id ?? (kept ? NEW : null);
   const needle = query.trim().toLocaleLowerCase();
-  const quick = only && kept?.some(QUICK[only].test) ? only : null;
+  const quick = only;
   const listed = kept?.filter((s) => (!needle || s.title.toLocaleLowerCase().includes(needle)) && (!quick || QUICK[quick].test(s))) ?? null;
   const groups = listed ? groupConversations(listed, pinned, new Date()) : [];
   const order = groups.flatMap((g) => g.sessions);
@@ -97,7 +97,7 @@ export function SessionsView({ project, projects, health, healthError, onChanged
   }, [order, current]);
 
   // With nothing to list, the new chat has the whole width; the list column appears with the first conversation.
-  const hasList = Boolean(kept?.length || needle || error);
+  const hasList = Boolean(kept?.length || steps || needle || error);
   return (
     <PersonalSpace value={project.personal === true}>
     <div className={cx('grid min-h-[calc(100dvh-var(--topbar-h)-var(--dock-b)-3rem)] grid-rows-[auto_1fr] gap-x-8 gap-y-3 lg:min-h-[calc(100dvh-4rem)]',
@@ -123,24 +123,21 @@ export function SessionsView({ project, projects, health, healthError, onChanged
           <div id="conversation-list" className={cx('space-y-4', !listOpen && 'hidden xl:block')}>
             {error && <Notice tone="bad" title="Could not load chats">{error}</Notice>}
             {kept && (kept.length > settings.conversationSearchFrom || needle) && <div className="flex px-1"><SearchInput value={query} onChange={setQuery} placeholder="Find a chat" label="Find a chat" /></div>}
-            {kept && (Object.keys(QUICK) as Quick[]).some((k) => kept.some(QUICK[k].test)) && (
+            {kept && (
               <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5 px-1">
-                {([null, ...(Object.keys(QUICK) as Quick[]).filter((k) => kept.some(QUICK[k].test))] as (Quick | null)[]).map((k) => (
+                {([null, ...(Object.keys(QUICK) as Quick[])] as (Quick | null)[]).map((k) => (
                   <button key={k ?? 'all'} type="button" aria-pressed={quick === k} onClick={() => setOnly(k)}
                     className={cx('inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-note font-medium transition-colors', quick === k ? 'bg-bubble-press text-ink' : 'bg-bubble text-muted hover:bg-bubble-hi hover:text-ink')}>
                     {k ? QUICK[k].label : 'All'}<span className="font-normal text-faint">{k ? kept.filter(QUICK[k].test).length : kept.length}</span>
                   </button>
                 ))}
-              </div>
-            )}
-            {steps > 0 && (
-              <div className="px-1">
                 <button type="button" aria-pressed={withSteps} onClick={() => setWithSteps((on) => !on)}
                   className={cx('inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-note font-medium transition-colors', withSteps ? 'bg-bubble-press text-ink' : 'bg-bubble text-muted hover:bg-bubble-hi hover:text-ink')}>
                   Workflow steps<span className="font-normal text-faint">{steps}</span>
                 </button>
               </div>
             )}
+            {quick && !needle && listed?.length === 0 && <p role="status" className="px-3 text-note text-muted">{QUICK[quick].empty}{!withSteps && steps > 0 ? ' Workflow steps are hidden; turn them on to include them.' : ''}</p>}
             {groups.length > 0 && <ConversationList groups={groups} current={current} pinned={pinned} nameOf={nameOf} onSelect={open} onPin={pin} />}
             {needle && listed?.length === 0 && <p role="status" className="px-3 text-note text-muted">No chat title has “{query.trim()}”.</p>}
             {needle && <MessageSearch query={query} projectId={project.id} />}

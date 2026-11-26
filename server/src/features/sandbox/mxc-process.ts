@@ -40,12 +40,13 @@ export class SandboxedProcess extends EventEmitter {
     this.child = child;
     this.pid = child.id || undefined;
     this.emit('spawn');
-    if (this.killed) child.kill();
+    if (this.killed) this.stop();
     if (child.standardInput) this.stdin.pipe(child.standardInput);
     child.standardOutput?.pipe(this.stdout);
     child.standardError?.pipe(this.stderr);
     child.wait().then((result) => {
       this.exitCode = result.exitCode;
+      this.child = null;
       child.dispose();
       this.emit('exit', result.exitCode, null);
     }, (error: unknown) => this.fail(error));
@@ -57,9 +58,15 @@ export class SandboxedProcess extends EventEmitter {
     this.emit('exit', 1, null);
   }
 
+  // A stop that comes after the container ended (the session's abort fires late) is a no-op: the SDK throws on a disposed
+  // process, and an exception thrown from an abort listener would take the whole server down.
   kill(): boolean {
     this.killed = true;
-    this.child?.kill();
-    return true;
+    return this.stop();
+  }
+
+  private stop(): boolean {
+    if (!this.child || this.exitCode !== null) return false;
+    try { this.child.kill(); return true; } catch { return false; }
   }
 }

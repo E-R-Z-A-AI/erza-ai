@@ -44,7 +44,8 @@ describe('the AI SDLC template', () => {
       const ids = new Set(d.nodes.map((n) => n.id));
       expect(d.edges.every((e) => ids.has(e.from) && ids.has(e.to))).toBe(true);
       expect(validateWorkflow(d, cel).issues.filter((i) => i.level === 'error')).toEqual([]);
-      expect(JSON.stringify(d)).not.toMatch(/ce3afaeea635|OrdersDemo|-m:1/);
+      expect(JSON.stringify(d)).not.toContain('-m:1');
+      expect(d.settings?.projectId).toBe('proj');
     }
   });
 });

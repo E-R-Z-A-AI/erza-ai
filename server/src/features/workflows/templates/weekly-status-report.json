@@ -1,0 +1,104 @@
+{
+  "id": "weekly-status-report",
+  "title": "Weekly status report",
+  "summary": "Writes a weekly project status from your raw progress notes and asks you to approve it before it is shared.",
+  "category": "ops-monitoring",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object",
+      "required": [
+        "progress"
+      ],
+      "properties": {
+        "progress": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "status": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.manual",
+        "config": {}
+      },
+      {
+        "id": "write",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Write a weekly project status from the progress notes in the inputs: overall health (green, amber or red), done this week, planned next week, risks and blockers. Keep it under 200 words.",
+          "output": "status"
+        }
+      },
+      {
+        "id": "approve",
+        "type": "human.approval",
+        "config": {
+          "message": "Share this weekly status?"
+        }
+      },
+      {
+        "id": "tell",
+        "type": "notify",
+        "config": {
+          "title": "Weekly status report",
+          "message": {
+            "lang": "cel",
+            "src": "state.status"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "write",
+        "toPort": "in"
+      },
+      {
+        "from": "write",
+        "fromPort": "next",
+        "to": "approve",
+        "toPort": "in"
+      },
+      {
+        "from": "approve",
+        "fromPort": "approved",
+        "to": "tell",
+        "toPort": "in"
+      },
+      {
+        "from": "approve",
+        "fromPort": "rejected",
+        "to": "end",
+        "toPort": "in"
+      },
+      {
+        "from": "tell",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

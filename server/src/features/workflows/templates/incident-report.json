@@ -1,0 +1,104 @@
+{
+  "id": "incident-report",
+  "title": "Incident report draft",
+  "summary": "Drafts a blameless incident report from your timeline notes and asks you to approve it before it goes out.",
+  "category": "ops-monitoring",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object",
+      "required": [
+        "timeline"
+      ],
+      "properties": {
+        "timeline": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "report": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.manual",
+        "config": {}
+      },
+      {
+        "id": "draft",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Write a blameless incident report from the timeline in the inputs: summary, impact, timeline, root cause, what went well, and follow-up actions. Do not invent facts that are not in the notes.",
+          "output": "report"
+        }
+      },
+      {
+        "id": "approve",
+        "type": "human.approval",
+        "config": {
+          "message": "Is this incident report accurate and ready to share?"
+        }
+      },
+      {
+        "id": "tell",
+        "type": "notify",
+        "config": {
+          "title": "Incident report approved",
+          "message": {
+            "lang": "cel",
+            "src": "state.report"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "draft",
+        "toPort": "in"
+      },
+      {
+        "from": "draft",
+        "fromPort": "next",
+        "to": "approve",
+        "toPort": "in"
+      },
+      {
+        "from": "approve",
+        "fromPort": "approved",
+        "to": "tell",
+        "toPort": "in"
+      },
+      {
+        "from": "approve",
+        "fromPort": "rejected",
+        "to": "end",
+        "toPort": "in"
+      },
+      {
+        "from": "tell",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

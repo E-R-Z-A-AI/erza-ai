@@ -153,7 +153,7 @@ export interface WorkflowImportResponse { importId: string; workflowId: string; 
 
 export type TemplateCategory = 'business-ops' | 'software-delivery' | 'content-research' | 'ops-monitoring' | 'persona-team';
 // team: a team template, used through POST /api/workflows/from-team with the personas the person picks.
-export interface WorkflowTemplateInfo { id: string; title: string; summary: string; category: TemplateCategory; steps: number; needs: string[]; team?: { pattern: TeamPattern; minPersonas: number; maxPersonas: number }; loop?: true }
+export interface WorkflowTemplateInfo { id: string; title: string; summary: string; category: TemplateCategory; steps: number; needs: string[]; team?: { pattern: TeamPattern; minPersonas: number; maxPersonas: number }; loop?: true; sdlc?: true }
 export interface WorkflowTemplatesResponse { templates: WorkflowTemplateInfo[] }
 
 // review: a marked place an import could not convert, todo.nN, which the person replaces.

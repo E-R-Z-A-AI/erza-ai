@@ -249,7 +249,7 @@ describe('templates', () => {
   it('every built-in template validates, covers the four areas, and holds only placeholders', () => {
     const all = templates();
     expect(all.length).toBeGreaterThanOrEqual(6);
-    expect(all.length).toBeLessThanOrEqual(9);
+    expect(all.length).toBeLessThanOrEqual(20);
     expect(new Set(all.map((t) => t.category))).toEqual(new Set(['business-ops', 'software-delivery', 'content-research', 'ops-monitoring']));
     expect(new Set(all.map((t) => t.id)).size).toBe(all.length);
     for (const t of all) {
@@ -269,7 +269,7 @@ describe('templates', () => {
   it('lists them and makes a personal draft from one, leaving the template as it was', async () => {
     const app = makeApp();
     const listed = (await app.json<WorkflowTemplatesResponse>('/api/workflow-templates')).body.templates;
-    expect(listed.filter((t) => !t.team && !t.loop).map((t) => t.id)).toEqual(templates().map((t) => t.id));
+    expect(listed.filter((t) => !t.team && !t.loop && !t.sdlc).map((t) => t.id)).toEqual(templates().map((t) => t.id));
     expect(listed.find((t) => t.id === 'team-review-loop')).toMatchObject({ title: 'Doer and reviewer', category: 'persona-team', team: { pattern: 'review-loop', minPersonas: 2, maxPersonas: 2 } });
     expect(listed.find((t) => t.id === 'team-pipeline')?.team?.maxPersonas).toBe(8);
     expect(listed.find((t) => t.id === 'project-loop')).toMatchObject({ title: 'Project review loop', category: 'software-delivery', loop: true });

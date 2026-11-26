@@ -1,0 +1,85 @@
+{
+  "id": "content-repurposing",
+  "title": "Content repurposing",
+  "summary": "Turns one article into a short summary, three social posts and a newsletter blurb, ready to review.",
+  "category": "content-research",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object",
+      "required": [
+        "article"
+      ],
+      "properties": {
+        "article": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "pack": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.manual",
+        "config": {}
+      },
+      {
+        "id": "repurpose",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "From the article in the inputs write: a three-sentence summary, three short social posts with different angles, and a two-sentence newsletter blurb. Keep the author's facts; add none.",
+          "output": "pack"
+        }
+      },
+      {
+        "id": "tell",
+        "type": "notify",
+        "config": {
+          "title": "Your repurposed content is ready",
+          "message": {
+            "lang": "cel",
+            "src": "state.pack"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "repurpose",
+        "toPort": "in"
+      },
+      {
+        "from": "repurpose",
+        "fromPort": "next",
+        "to": "tell",
+        "toPort": "in"
+      },
+      {
+        "from": "tell",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

@@ -49,3 +49,14 @@ export function readText(root: string, file: string, limitChars: number): string
   const text = fs.readFileSync(real, 'utf8');
   return text.length > limitChars ? text.slice(0, limitChars) : text;
 }
+
+const outside = (resolved: string, root: string) => `Only paths inside the project are allowed: ${resolved} is outside ${root}. Copy the file into the project first.`;
+
+// Why a path given to one of ERZA's file tools leaves the session's folder, through its spelling or a link, or null when it stays inside.
+export function outsideFolder(root: string, relative: string): string | null {
+  const joined = path.resolve(root, relative.trim().replace(/\\/g, '/'));
+  if (!isWithin(root, joined)) return outside(joined, root);
+  if (!fs.existsSync(joined)) return null;
+  const real = fs.realpathSync.native(joined);
+  return isWithin(fs.realpathSync.native(root), real) ? null : outside(real, root);
+}

@@ -1,0 +1,85 @@
+{
+  "id": "meeting-actions",
+  "title": "Meeting notes to action items",
+  "summary": "Turns raw meeting notes into decisions and an owner-by-owner action list, then tells you.",
+  "category": "business-ops",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object",
+      "required": [
+        "notes"
+      ],
+      "properties": {
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "actions": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.manual",
+        "config": {}
+      },
+      {
+        "id": "extract",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "From the meeting notes in the inputs, list the decisions made and every action item with its owner and due date if stated. Mark anything unclear as \"needs owner\".",
+          "output": "actions"
+        }
+      },
+      {
+        "id": "tell",
+        "type": "notify",
+        "config": {
+          "title": "Action items from your meeting",
+          "message": {
+            "lang": "cel",
+            "src": "state.actions"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "extract",
+        "toPort": "in"
+      },
+      {
+        "from": "extract",
+        "fromPort": "next",
+        "to": "tell",
+        "toPort": "in"
+      },
+      {
+        "from": "tell",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

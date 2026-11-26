@@ -10,7 +10,7 @@ import type { WorkflowRemoval } from './engine/removal.ts';
 import { definitionHash, type WorkflowStore } from './store.ts';
 import type { PublishGate } from './tests/gate.ts';
 import { manifestRoutes } from './permissions/index.ts';
-import { loopTemplateInfo, teamTemplateInfos, template, templateInfo, templates } from './templates.ts';
+import { loopTemplateInfo, sdlcTemplateInfo, teamTemplateInfos, template, templateInfo, templates } from './templates.ts';
 
 const inProjectOf = (d: WorkflowDefinition, projectId: string): WorkflowDefinition => ({ ...d, settings: { ...d.settings, projectId } });
 
@@ -36,7 +36,7 @@ export function workflowRoutes({ store, removal, notes, noteChars, gate, audit, 
     const client = body.clientId === undefined && body.clientName !== undefined ? await store.createClient(body.clientName) : await store.requireClient(body.clientId);
     return c.json(withIssues(await inProject(await store.create(body.name, { kind: 'client', id: client.id }, who(c)))), 201);
   });
-  app.get('/api/workflow-templates', (c) => c.json({ templates: [...templates().map(templateInfo), ...teamTemplateInfos(teamMembers), loopTemplateInfo()] } satisfies WorkflowTemplatesResponse));
+  app.get('/api/workflow-templates', (c) => c.json({ templates: [...templates().map(templateInfo), ...teamTemplateInfos(teamMembers), loopTemplateInfo(), sdlcTemplateInfo()] } satisfies WorkflowTemplatesResponse));
   app.post('/api/workflow-templates/:id/use', async (c) => {
     const t = template(c.req.param('id'));
     if (!t) throw new HttpError('No such template.', 404);

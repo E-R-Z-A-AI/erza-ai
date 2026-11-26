@@ -14,6 +14,7 @@ export { placementRefusal, placementSentence } from './permissions/connection-pl
 export { Manifests, manifestOf, diffManifests, PROTECTED_PATHS, touchesProtected, type ManifestResolvers } from './permissions/index.ts';
 export { workflowTeamRoutes } from './team-routes.ts';
 export { workflowLoopRoutes } from './loop-routes.ts';
+export { workflowSdlcRoutes } from './sdlc-routes.ts';
 export { canonical, SYSTEM_SCOPE, WORKFLOW_MIGRATIONS, WorkflowStore } from './store.ts';
 export { validateWorkflow } from './validate.ts';
 export { modelProblem } from './model-problem.ts';

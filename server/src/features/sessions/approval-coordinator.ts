@@ -4,7 +4,7 @@ import type { Audit } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
 import { approvalRequiredFor, bareToolName } from '../access/index.ts';
 import { ERZA_BROWSER_ASK, ERZA_BROWSER_TOOLS, ERZA_FILE_TOOLS, ERZA_READ_ONLY_TOOLS } from '../../../../contracts/agent-tools.ts';
-import { outsideFolder } from '../agent-tools/index.ts';
+import { outsideFolder } from '../../shared/paths.ts';
 import type { CommandRules } from './command-rules.ts';
 import { COMMAND_TOOLS, type Danger } from './danger.ts';
 import { waitedOf, type Live, type TurnPolicy } from './live.ts';

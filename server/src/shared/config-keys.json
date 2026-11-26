@@ -1092,6 +1092,14 @@
     "text": "The project folder the project loop templates start from.",
     "internal": true
   },
+  "ACC_WORKFLOW_SDLC_PARALLEL": {
+    "text": "How many ready cards the AI SDLC template builds at the same time, at most 16.",
+    "internal": true
+  },
+  "ACC_WORKFLOW_SDLC_NOTES_CHARS": {
+    "text": "The longest project notes the AI SDLC template passes to its builder.",
+    "internal": true
+  },
   "ACC_WORKFLOW_SPECS_EXCLUDE": {
     "text": "Files of the specs folder the project loop templates leave out, such as the readme, the index and the spec template; comma-separated file names or patterns, any case.",
     "internal": true

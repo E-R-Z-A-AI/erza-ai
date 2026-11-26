@@ -1,0 +1,85 @@
+{
+  "id": "standup-summary",
+  "title": "Daily standup summary",
+  "summary": "Condenses the team's raw updates into done, doing and blocked, so the standup takes two minutes.",
+  "category": "software-delivery",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object",
+      "required": [
+        "updates"
+      ],
+      "properties": {
+        "updates": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "summary": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.manual",
+        "config": {}
+      },
+      {
+        "id": "summarise",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Group the team updates in the inputs under Done, Doing and Blocked. Name who is blocked and on what. Be brief.",
+          "output": "summary"
+        }
+      },
+      {
+        "id": "tell",
+        "type": "notify",
+        "config": {
+          "title": "Standup summary",
+          "message": {
+            "lang": "cel",
+            "src": "state.summary"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "summarise",
+        "toPort": "in"
+      },
+      {
+        "from": "summarise",
+        "fromPort": "next",
+        "to": "tell",
+        "toPort": "in"
+      },
+      {
+        "from": "tell",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

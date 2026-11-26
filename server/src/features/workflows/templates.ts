@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { TemplateCategory, WorkflowDefinition, WorkflowTemplateInfo } from '../../../../contracts/workflows.ts';
 import { LOOP_TEMPLATE } from './templates/loop.ts';
+import { SDLC_TEMPLATE } from './templates/sdlc.ts';
 import { TEAM_TEMPLATES, teamDefinition } from './templates/team.ts';
 
 export interface WorkflowTemplate { id: string; title: string; summary: string; category: TemplateCategory; definition: WorkflowDefinition }
@@ -37,3 +38,6 @@ export function teamTemplateInfos(members: number): WorkflowTemplateInfo[] {
 
 // Used through POST /api/workflows/from-loop with the project and personas the person picks.
 export const loopTemplateInfo = (): WorkflowTemplateInfo => ({ ...LOOP_TEMPLATE, category: 'software-delivery', needs: [], steps: 6, loop: true });
+
+// Used through POST /api/workflows/from-sdlc with the project and the builder and reviewer personas the person picks.
+export const sdlcTemplateInfo = (): WorkflowTemplateInfo => ({ ...SDLC_TEMPLATE, category: 'software-delivery', needs: [], steps: 10, sdlc: true });

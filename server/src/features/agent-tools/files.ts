@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { HttpError } from '../../shared/http.ts';
-import { isWithin } from '../../shared/paths.ts';
+import { outsideFolder } from '../../shared/paths.ts';
 import { isSensitive } from '../artifacts/index.ts';
 
 const MIME: Record<string, string> = {
@@ -9,17 +9,6 @@ const MIME: Record<string, string> = {
   webm: 'video/webm', mp4: 'video/mp4', mov: 'video/quicktime', mkv: 'video/x-matroska',
   pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff', bmp: 'image/bmp', heic: 'image/heic',
 };
-
-const outside = (resolved: string, root: string) => `Only paths inside the project are allowed: ${resolved} is outside ${root}. Copy the file into the project first.`;
-
-// Why a path given to one of ERZA's file tools leaves the session's folder, through its spelling or a link, or null when it stays inside.
-export function outsideFolder(root: string, relative: string): string | null {
-  const joined = path.resolve(root, relative.trim().replace(/\\/g, '/'));
-  if (!isWithin(root, joined)) return outside(joined, root);
-  if (!fs.existsSync(joined)) return null;
-  const real = fs.realpathSync.native(joined);
-  return isWithin(fs.realpathSync.native(root), real) ? null : outside(real, root);
-}
 
 // A file a model service may read: resolved against the session's folder, inside it once links are resolved, never a credential file.
 export function modelInput(root: string, relative: unknown, accepts: readonly string[], maxBytes: number): { real: string; mime: string } {

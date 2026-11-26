@@ -1,0 +1,110 @@
+{
+  "id": "support-triage",
+  "title": "Support ticket triage",
+  "summary": "Classifies an incoming support ticket and alerts you right away only when it is urgent.",
+  "category": "business-ops",
+  "definition": {
+    "schemaVersion": 1,
+    "inputs": {
+      "type": "object",
+      "required": [
+        "ticket"
+      ],
+      "properties": {
+        "ticket": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {}
+    },
+    "state": {
+      "verdict": {
+        "schema": {
+          "type": "string"
+        },
+        "reducer": "last"
+      }
+    },
+    "entry": "start",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.manual",
+        "config": {}
+      },
+      {
+        "id": "classify",
+        "type": "model.call",
+        "config": {
+          "profileId": "{{profile}}",
+          "prompt": "Read the support ticket in the inputs. Reply \"urgent\" if the customer is blocked, losing money or reporting a security problem; otherwise reply \"normal\". Then one sentence why.",
+          "output": "verdict"
+        }
+      },
+      {
+        "id": "route",
+        "type": "flow.router",
+        "config": {
+          "cases": [
+            "urgent"
+          ]
+        }
+      },
+      {
+        "id": "alert",
+        "type": "notify",
+        "config": {
+          "title": "Urgent support ticket",
+          "message": {
+            "lang": "cel",
+            "src": "state.verdict"
+          }
+        }
+      },
+      {
+        "id": "end",
+        "type": "flow.end",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "fromPort": "next",
+        "to": "classify",
+        "toPort": "in"
+      },
+      {
+        "from": "classify",
+        "fromPort": "next",
+        "to": "route",
+        "toPort": "in"
+      },
+      {
+        "from": "route",
+        "fromPort": "urgent",
+        "to": "alert",
+        "toPort": "in",
+        "when": {
+          "lang": "cel",
+          "src": "startsWith(state.verdict, \"urgent\")"
+        }
+      },
+      {
+        "from": "route",
+        "fromPort": "default",
+        "to": "end",
+        "toPort": "in"
+      },
+      {
+        "from": "alert",
+        "fromPort": "next",
+        "to": "end",
+        "toPort": "in"
+      }
+    ]
+  }
+}

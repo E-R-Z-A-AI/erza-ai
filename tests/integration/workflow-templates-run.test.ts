@@ -3,7 +3,7 @@ import type { KnowledgeSource } from '../../server/src/features/knowledge/index.
 import { templates } from '../../server/src/features/workflows/templates.ts';
 import { dynamicWorld, type DynamicWorld } from '../support/dynamic-world.ts';
 
-const PARKS = new Set(['draft-and-critique', 'invoice-triage', 'release-notes', 'chatbot-over-documents']);
+const PARKS = new Set(['draft-and-critique', 'invoice-triage', 'release-notes', 'chatbot-over-documents', 'incident-report', 'weekly-status-report']);
 const source: KnowledgeSource = { id: 'fake', search: async (q, _s, limit) => [1, 2].map((n) => ({ sourceId: 'fake', ref: `doc-${n}`, projectId: null, title: `Doc ${n}`, snippet: q, score: n })).slice(0, limit) };
 
 const valueOf = (schema: { type?: string }) => (schema.type === 'object' ? {} : schema.type === 'array' ? [] : 'sample');

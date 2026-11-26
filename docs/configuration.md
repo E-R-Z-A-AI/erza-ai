@@ -1499,6 +1499,8 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_WORKFLOW_RUN_RETENTION_DAYS` | 0, 0 | Finished runs older than this many days are deleted by the sweep; 0 keeps every run. A waiting or running run, and a child of one, is never deleted. |
 | `ACC_WORKFLOW_RUNS_PAGE` | 25, 1 | Runs in a workflow's run list when no limit is given. |
 | `ACC_WORKFLOW_RUNS_PAGE_MAX` | 100, 1 | Most runs one page of a workflow's run list may hold. |
+| `ACC_WORKFLOW_SDLC_NOTES_CHARS` | `2000` | The longest project notes the AI SDLC template passes to its builder. |
+| `ACC_WORKFLOW_SDLC_PARALLEL` | `4` | How many ready cards the AI SDLC template builds at the same time, at most 16. |
 | `ACC_WORKFLOW_SEARCH_LIMIT` | `8` | Most hits a knowledge or memory search step keeps when the step sets no limit. |
 | `ACC_WORKFLOW_SESSION_POLL_MS` | 1_000, 10 | How often an agent step looks at its chat to see whether it finished. |
 | `ACC_WORKFLOW_SESSION_SLOT_WAIT_MS` | 600_000, 0 | Longest a persona step waits for a free session place before it fails. |

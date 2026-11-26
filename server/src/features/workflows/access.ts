@@ -14,6 +14,7 @@ export const workflowsAccess: AccessTable = {
   'GET /api/workflow-teams': { action: 'workflows.read' },
   'POST /api/workflows/from-team': { action: 'workflows.change' },
   'POST /api/workflows/from-loop': { action: 'workflows.change' },
+  'POST /api/workflows/from-sdlc': { action: 'workflows.change' },
   'POST /api/workflows': { action: 'workflows.change' },
   'GET /api/workflows/:wid': { action: 'workflows.read' },
   'GET /api/workflows/:wid/removal': { action: 'workflows.read' },

@@ -91,7 +91,7 @@ import { TrialMarks, trialRoutes } from './features/trial/index.ts';
 import { ExportService, Importer, exportRoutes, workflowExportOf } from './features/export/index.ts';
 import { externalImportOf, externalImportRoutes, type ExternalImports } from './features/external-import/index.ts';
 import { DeliveryService, DeliveryStore, deliveryRoutes } from './features/delivery/index.ts';
-import { type SessionStepTeam, approvalCards, approvalItems, workflowCel, chatHookRoutes, chatRoutes, draftRoutes, knowledgeSourceRoutes, resumeRoutes, createWorkflowRuns, runRoutes, projectWorkflowRoutes, toolRoutes, webhookRoutes, workflowAgentRoutes, workflowRoutes, workflowTeamRoutes, workflowLoopRoutes, checkDoneWhen, KitStore, Manifests, modelProblem, PublishGate, workflowTestRoutes, WorkflowRemoval, WorkflowStore, WorkflowTestStore, type ApprovalLook, type WorkflowRuns } from './features/workflows/index.ts';
+import { type SessionStepTeam, approvalCards, approvalItems, workflowCel, chatHookRoutes, chatRoutes, draftRoutes, knowledgeSourceRoutes, resumeRoutes, createWorkflowRuns, runRoutes, projectWorkflowRoutes, toolRoutes, webhookRoutes, workflowAgentRoutes, workflowRoutes, workflowTeamRoutes, workflowLoopRoutes, workflowSdlcRoutes, checkDoneWhen, KitStore, Manifests, modelProblem, PublishGate, workflowTestRoutes, WorkflowRemoval, WorkflowStore, WorkflowTestStore, type ApprovalLook, type WorkflowRuns } from './features/workflows/index.ts';
 import { actionRoutes, settlesAtEnd, catalogueDeps, egressRefusal, ExposureStore, formRoutesFor, inboundV2, workflowExposure, placementRefusal, placementSentence, runTrace, traceStepPage } from './features/workflows/index.ts';
 import { scopeHolds, sessionUse } from './features/sessions/index.ts';
 
@@ -1139,6 +1139,11 @@ export function createApp(deps: AppDeps): Hono {
     scope: PERSONAL_SCOPE,
     store: deps.workflows, personas: { get: (id) => deps.personas.get(id) },
     projectExists: (id) => registry.get(id) !== undefined, specsFolder: config.workflowSpecsFolder, specsExclude: config.workflowSpecsExclude, nameChars: config.workflowNameChars,
+  }));
+  app.route('/', workflowSdlcRoutes({
+    scope: PERSONAL_SCOPE,
+    store: deps.workflows, personas: { get: (id) => deps.personas.get(id) },
+    projectExists: (id) => registry.get(id) !== undefined, parallel: config.workflowSdlcParallel, nameChars: config.workflowNameChars, notesChars: config.workflowSdlcNotesChars,
   }));
   app.route('/', workflowAgentRoutes({ kits: deps.workflowRuns.kits, grants: deps.workflowRuns.grants, workflowExists: (id) => deps.workflows.get(id) }));
   app.route('/', connectionRoutes({ connections: deps.serviceConnections, config, audit, fetchFn: egressFetch(config), known: (id) => { registry.known(id); }, emit: (e) => deps.events.emit(e) }));

@@ -10,6 +10,8 @@ export interface WorkflowProjectConfig {
   workflowProjectFileHashBytes: number;
   workflowSpecsFolder: string;
   workflowSpecsExclude: string[];
+  workflowSdlcParallel: number;
+  workflowSdlcNotesChars: number;
   workflowCardsPerStep: number;
   workflowCardsPerRun: number;
   workflowLoopRunUsd: number;
@@ -36,6 +38,8 @@ export function workflowProjectConfig(env: NodeJS.ProcessEnv): WorkflowProjectCo
     workflowProjectFileHashBytes: int(env, 'ACC_WORKFLOW_PROJECT_FILE_HASH_BYTES', 1_000_000),
     workflowSpecsFolder: env.ACC_WORKFLOW_SPECS_FOLDER || '.agents/specs',
     workflowSpecsExclude: (env.ACC_WORKFLOW_SPECS_EXCLUDE ?? 'README.md,INDEX.md,*-INDEX.md,TEMPLATE.md,*-TEMPLATE.md,_*.md').split(',').map((p) => p.trim()).filter(Boolean),
+    workflowSdlcParallel: Math.min(int(env, 'ACC_WORKFLOW_SDLC_PARALLEL', 4), 16),
+    workflowSdlcNotesChars: int(env, 'ACC_WORKFLOW_SDLC_NOTES_CHARS', 2_000),
     workflowCardsPerStep: int(env, 'ACC_WORKFLOW_CARDS_PER_STEP', 20),
     workflowCardsPerRun: int(env, 'ACC_WORKFLOW_CARDS_PER_RUN', 50),
     workflowLoopRunUsd: loopUsd,

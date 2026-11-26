@@ -16,10 +16,13 @@ export function ImportDialog({ open, onClose, onImported }: { open: boolean; onC
   // A file from another automation tool is previewed first; the save names the manifest the preview showed.
   const [preview, setPreview] = useState<{ workflow: unknown; report: ExternalConversion } | null>(null);
 
-  const reset = () => { setFile(null); setName(''); setPreview(null); };
-  const pick = (f: File | null) => { setFile(f); setPreview(null); setFailure(null); };
+  const [arrived, setArrived] = useState<WorkflowImportResponse | null>(null);
+
+  const reset = () => { setFile(null); setName(''); setPreview(null); setArrived(null); };
+  const pick = (f: File | null) => { setFile(f); setPreview(null); setArrived(null); setFailure(null); };
 
   const send = async () => {
+    if (arrived) { const id = arrived.workflowId; reset(); onImported(id); return; }
     if (!file) return;
     setBusy(true); setFailure(null);
     try {
@@ -35,15 +38,15 @@ export function ImportDialog({ open, onClose, onImported }: { open: boolean; onC
       } else {
         const query = name.trim() ? `?name=${encodeURIComponent(name.trim())}` : '';
         const r = await upload<WorkflowImportResponse>(`/api/workflow-imports${query}`, file);
-        reset();
-        onImported(r.workflowId);
+        if (r.needs.some((n) => n.kind === 'persona')) setArrived(r);
+        else { reset(); onImported(r.workflowId); }
       }
     } catch (e) { setFailure((e as Error).message); } finally { setBusy(false); }
   };
 
-  const action = preview ? 'Import as a draft' : file && isJson(file) ? 'Check the file' : 'Import as a draft';
+  const action = arrived ? 'Open the draft' : preview ? 'Import as a draft' : file && isJson(file) ? 'Check the file' : 'Import as a draft';
   return (
-    <Dialog open={open} title="Import a workflow" wide={!!preview} onClose={onClose} actions={<><Button onClick={onClose}>Cancel</Button><Button tone="primary" icon={Upload} busy={busy} disabled={!file || (!!preview && !preview.report.manifestHash)} onClick={() => void send()}>{action}</Button></>}>
+    <Dialog open={open} title="Import a workflow" wide={!!preview} onClose={onClose} actions={<><Button onClick={onClose}>Cancel</Button><Button tone="primary" icon={Upload} busy={busy} disabled={(!file && !arrived) || (!!preview && !preview.report.manifestHash)} onClick={() => void send()}>{action}</Button></>}>
       <p className="text-body text-ink">Choose a workflow zip that ERZA exported, or a workflow file (.json) exported from another automation tool. It always arrives as a draft: it does not run, and nothing starts it, until you look it over and publish it. Logins never come with it; you connect your own accounts.</p>
       <label className="flex flex-col gap-1 text-label font-medium text-faint">Workflow file
         <input type="file" accept=".zip,application/zip,.json,application/json" className={`${INPUT} h-auto py-1.5`} onChange={(e) => pick(e.target.files?.[0] ?? null)} />
@@ -51,6 +54,11 @@ export function ImportDialog({ open, onClose, onImported }: { open: boolean; onC
       <label className="flex flex-col gap-1 text-label font-medium text-faint">Name (optional)
         <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} placeholder="Imported workflow" />
       </label>
+      {arrived && (
+        <Notice tone="warn" title="The draft is saved, but some personas are missing">
+          <ul className="list-disc space-y-1 ps-5">{arrived.needs.filter((n) => n.kind === 'persona').map((n) => <li key={n.pointer + n.service}>{n.label}</li>)}</ul>
+        </Notice>
+      )}
       {preview && <ImportReport report={preview.report} />}
       {failure && <Notice tone="bad" title="Not imported">{failure}</Notice>}
     </Dialog>

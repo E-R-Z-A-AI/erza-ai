@@ -8,7 +8,7 @@ export { createProviders, type McpLaunch, type SandboxPrep, type TurnSandbox, ty
 export { ensureOllamaContext } from './providers/ollama-context.ts';
 export { uniqueServerNames } from './policy.ts';
 export { riskTier } from './risk.ts';
-export { personaMode, personaRefusal } from './persona-gate.ts';
+export { copyEnforced, enforcementOf, personaMode, personaRefusal } from './persona-gate.ts';
 export { isProtected, screenRequest } from './protected.ts';
 export { WrittenPaths } from './written-paths.ts';
 export { scopeHolds } from './write-scope.ts';

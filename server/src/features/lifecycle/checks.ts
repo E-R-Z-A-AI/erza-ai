@@ -103,14 +103,17 @@ async function modelChecks(env: CheckEnv): Promise<CheckResult[]> {
 }
 
 async function serviceChecks(env: CheckEnv): Promise<CheckResult[]> {
-  return Promise.all(env.config.services.map(async (s) => {
+  const left = [
+    ...env.config.skippedServices.map((s) => check(`service-${s.name}`, `Managed service: ${s.name}`, 'warn', `skipped: ${s.reason}`, 'Fix it in .env, then restart ERZA')),
+  ];
+  return Promise.all([...left, ...env.config.services.map(async (s) => {
     const up = await env.get(s.healthUrl);
     const id = `service-${s.name}`;
     if (up) return check(id, `Managed service: ${s.name}`, 'pass', `answers at ${s.healthUrl}`);
     return env.running
       ? check(id, `Managed service: ${s.name}`, 'warn', `does not answer at ${s.healthUrl}`, 'Look at the npm start window for its messages, or check its settings in .env')
       : check(id, `Managed service: ${s.name}`, 'skip', 'npm start starts it');
-  }));
+  })]);
 }
 
 function boundaryCheck(env: CheckEnv): CheckResult {

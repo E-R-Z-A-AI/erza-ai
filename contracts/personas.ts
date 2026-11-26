@@ -5,13 +5,15 @@ import type { PersonaPlacement } from './scopes.ts';
 
 export const PERSONA_DENIABLE = ['write', 'shell', 'network', 'external'] as const;
 export type PersonaDeniable = (typeof PERSONA_DENIABLE)[number];
+// How a restriction is kept: the runtime asks ERZA before acting, or the work runs in a disposable copy of the project.
+export type PersonaEnforcement = 'approvals' | 'copy';
 // instructionsFile: a file read again at every session start, after the instructions typed here, so long instructions live
 // where they are edited. next: the persona its finished work is handed to, such as a reviewer after a builder.
 export interface PersonaFieldsV1 { name: string; instructions: string; instructionsFile: string | null; profileId: string; denies: PersonaDeniable[]; budgetUsdPerMonth: number | null; next: string | null }
 export type PersonaFields = PersonaFieldsV1;
 export interface Persona extends PersonaFieldsV1 { id: string; createdAt: string; updatedAt: string }
 // monthSpendUsd: what its sessions spent since the first of the month; turns with no reported cost add nothing.
-export interface PersonaListItem extends Persona { monthSpendUsd: number; sessions: number; placement?: PersonaPlacement }
+export interface PersonaListItem extends Persona { monthSpendUsd: number; sessions: number; placement?: PersonaPlacement; enforcedBy?: PersonaEnforcement | null }
 // What a session keeps of its persona, so a later edit or removal never widens a session already running.
 export interface SessionPersona { id: string; name: string; denies: PersonaDeniable[]; revision?: number; compiledSha?: string; ceiling?: PersonaCeiling | null; budgetUsdPerMonth?: number | null; seat?: string }
 

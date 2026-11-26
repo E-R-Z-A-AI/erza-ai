@@ -4,7 +4,7 @@ import { Hono, type Context } from 'hono';
 import type { WorkflowExportResponse, WorkflowImportResponse } from '../../../../contracts/workflows.ts';
 import { HttpError, readBody } from '../../shared/http.ts';
 import { LocalIdentity } from '../access/index.ts';
-import { needsOf } from '../workflows/index.ts';
+import { needsOf, personaNeedsOf } from '../workflows/index.ts';
 import type { Importer } from './importer.ts';
 import { parseEvals, parseOptions } from './options.ts';
 import type { ExportService } from './service.ts';
@@ -12,9 +12,9 @@ import { writeZip } from './zip.ts';
 
 const ZIP_TYPE = /^application\/(zip|x-zip-compressed|octet-stream)\b/i;
 
-export interface ExportRouteDeps { service: ExportService; importer: Importer; nameChars: number; zipBytes: number; maxDocuments: number; maxEvals: number }
+export interface ExportRouteDeps { service: ExportService; importer: Importer; nameChars: number; zipBytes: number; maxDocuments: number; maxEvals: number; hasPersona: (id: string) => boolean }
 
-export function exportRoutes({ service, importer, nameChars, zipBytes, maxDocuments, maxEvals }: ExportRouteDeps): Hono {
+export function exportRoutes({ service, importer, nameChars, zipBytes, maxDocuments, maxEvals, hasPersona }: ExportRouteDeps): Hono {
   const app = new Hono();
   const who = (c: Context) => { const a = new LocalIdentity().resolve(c); return a ? `${a.kind}:${a.id}` : 'unknown'; };
   const versionOf = (raw: unknown): string | null => {
@@ -65,7 +65,7 @@ export function exportRoutes({ service, importer, nameChars, zipBytes, maxDocume
       imported = await importer.import(body.path, name);
     }
     const { receipt, skipped, definition } = imported;
-    return c.json({ importId: receipt.importId, workflowId: receipt.created.find((x) => x.kind === 'workflow')!.id, created: receipt.created, skipped: skipped.map((s) => ({ kind: s.kind, id: s.id })), draft: true, needs: needsOf(definition) } satisfies WorkflowImportResponse, 201);
+    return c.json({ importId: receipt.importId, workflowId: receipt.created.find((x) => x.kind === 'workflow')!.id, created: receipt.created, skipped: skipped.map((s) => ({ kind: s.kind, id: s.id })), draft: true, needs: [...needsOf(definition), ...personaNeedsOf(definition, hasPersona)] } satisfies WorkflowImportResponse, 201);
   });
   app.delete('/api/workflow-imports/:iid', async (c) => { await importer.remove(c.req.param('iid')); return c.json({ ok: true }); });
   return app;

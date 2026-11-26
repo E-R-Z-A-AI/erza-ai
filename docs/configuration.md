@@ -36,7 +36,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_SERVICE_<NAME>_ARGS` | (not set) | Its arguments, separated by spaces; put double quotes around one that holds spaces. |
 | `ACC_SERVICE_<NAME>_CMD` | (not set) | The program to start for that service. |
 | `ACC_SERVICE_<NAME>_CWD` | (not set) | The folder it starts in. |
-| `ACC_SERVICE_<NAME>_HEALTH_URL` | (not set) | The http address that answers once it is up. If something already answers there, ERZA does not start it. |
+| `ACC_SERVICE_<NAME>_HEALTH_URL` | (not set) | The http address that answers once it is up. If something already answers there, ERZA does not start it. Taken from --host and --port in the arguments when unset; a service with neither is skipped. |
 | `ACC_SERVICE_BACKOFF_MAX_MS` | `60000` | Longest wait before a restart. |
 | `ACC_SERVICE_BACKOFF_MS` | `2000` | Wait before restarting a crashed service; it grows after each crash. |
 | `ACC_SERVICE_HEALTH_POLL_MS` | `500` | How often its health address is checked while it starts. |

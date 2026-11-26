@@ -20,6 +20,8 @@ export interface VersionStatus {
   lastRestart: RestartOutcome | null;
   // Set in the installed app: its version, signature and what the update feed offers.
   release?: AppRelease | null;
+  // True when the installed app started this server; older servers leave it out.
+  desktopApp?: boolean;
 }
 export type UpdateKind = 'update' | 'restart';
 export type UpdateStepState = 'waiting' | 'running' | 'done' | 'failed';

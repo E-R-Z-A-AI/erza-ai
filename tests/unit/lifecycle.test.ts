@@ -48,11 +48,11 @@ describe('managed service settings', () => {
     expect(splitArgs('-m "C:\\a b\\m.bin" --port 8080')).toEqual(['-m', 'C:\\a b\\m.bin', '--port', '8080']);
   });
 
-  it('reads services by convention and refuses an incomplete one in one sentence', () => {
+  it('reads services by convention and skips an incomplete one with its reason', () => {
     const c = loadConfig({ ACC_SERVICES: 'whisper', ACC_SERVICE_WHISPER_CMD: 'w.exe', ACC_SERVICE_WHISPER_ARGS: '--port 8080', ACC_SERVICE_WHISPER_HEALTH_URL: 'http://127.0.0.1:8080' });
     expect(c.services).toEqual([{ name: 'whisper', command: 'w.exe', args: ['--port', '8080'], cwd: null, healthUrl: 'http://127.0.0.1:8080' }]);
-    expect(() => loadConfig({ ACC_SERVICES: 'whisper' })).toThrow(/ACC_SERVICE_WHISPER_CMD/);
-    expect(() => loadConfig({ ACC_SERVICES: 'whisper', ACC_SERVICE_WHISPER_CMD: 'w.exe' })).toThrow(/ACC_SERVICE_WHISPER_HEALTH_URL/);
+    expect(loadConfig({ ACC_SERVICES: 'whisper' }).skippedServices[0].reason).toMatch(/ACC_SERVICE_WHISPER_CMD/);
+    expect(loadConfig({ ACC_SERVICES: 'whisper', ACC_SERVICE_WHISPER_CMD: 'w.exe' }).skippedServices[0].reason).toMatch(/ACC_SERVICE_WHISPER_HEALTH_URL/);
   });
 });
 

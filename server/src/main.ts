@@ -25,6 +25,7 @@ const shell = process.send && process.env[DESKTOP_SHELL_ENV] === '1' ? (message:
 const fail = (message: string): never => { console.error(`ERZA could not start: ${message}`); process.exit(1); };
 
 const config = loadConfig();
+for (const s of config.skippedServices) console.warn(`[services] ${s.name} is not started: ${s.reason}`);
 if (process.argv.includes('--check')) {
   try { console.log(checkStart(config)); process.exit(0); } catch (error) { fail((error as Error).message); }
 }

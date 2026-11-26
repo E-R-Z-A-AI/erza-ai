@@ -35,14 +35,38 @@ const start = (app: TestApp, body: Record<string, unknown>) => app.json<SessionR
 const ended = (app: TestApp, id: string) => waitFor(async () => !app.sessions.isActive(id) && app.sessions.get(id), 20_000);
 
 describe('personas', () => {
-  it('refuse a restriction on a runtime that does not ask ERZA, and allow an unrestricted one there', async () => {
+  it('refuse a restriction a runtime that does not ask ERZA cannot be kept to, and allow an unrestricted one there', async () => {
     const app = makeApp({}, [asker, blind]);
-    const refused = await persona(app, { profileId: 'blind', denies: ['write'] });
+    const refused = await persona(app, { profileId: 'blind', denies: ['shell'] });
     expect(refused.status).toBe(409);
     expect(JSON.stringify(refused.body)).toMatch(/does not send its tool calls to ERZA/);
+    expect((await persona(app, { profileId: 'blind', denies: ['write', 'network'] })).status).toBe(409);
     expect((await persona(app, { profileId: 'blind', denies: [] })).status).toBe(201);
     expect((await persona(app, { profileId: 'nowhere' })).status).toBe(409);
     expect((await persona(app, { profileId: 'asker', denies: ['read'] })).status).toBe(400);
+  });
+
+  it('on a runtime that does not ask ERZA, a no-write persona is kept by a throwaway copy, says so, and is refused by any start that makes none', async () => {
+    const app = makeApp({}, [asker, blind]);
+    const p = await project(app);
+    const made = await persona(app, { profileId: 'blind', denies: ['write', 'shell'] });
+    expect(made.status).toBe(201);
+    const listed = (await app.json<PersonasResponse>('/api/personas')).body.personas;
+    expect(listed.find((x) => x.id === made.body.persona.id)?.enforcedBy).toBe('copy');
+    const asked = await persona(app, { profileId: 'asker', denies: ['write'] });
+    expect((await app.json<PersonasResponse>('/api/personas')).body.personas.find((x) => x.id === asked.body.persona.id)?.enforcedBy).toBe('approvals');
+    const chat = await start(app, { projectId: p.id, personaId: made.body.persona.id });
+    expect(chat.status).toBe(409);
+    expect(JSON.stringify(chat.body)).toMatch(/only in a throwaway copy/);
+
+    const record = app.registry.require(p.id);
+    const persona_ = { id: made.body.persona.id, name: 'Reviewer', denies: ['write', 'shell'] as ('write' | 'shell')[] };
+    expect(() => app.sessions.create(record, 'blind', 'go', undefined, { persona: persona_, throwaway: true })).toThrow(/only in a throwaway copy/);
+    expect(() => app.sessions.create(record, 'blind', 'go', undefined, { persona: persona_, throwaway: true, cwd: record.path })).toThrow(/only in a throwaway copy/);
+    const copy = tempDir('throwaway-cwd');
+    const session = app.sessions.create(record, 'blind', 'go', undefined, { persona: persona_, throwaway: true, cwd: copy });
+    expect(session.root).toBe(copy);
+    await ended(app, session.id);
   });
 
   it('carry their instructions into the session and deny the tiers they may not use, even where the project allows them', async () => {

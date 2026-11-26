@@ -1,4 +1,4 @@
-import type { PersonaDeniable } from '../../../../../contracts/personas.ts';
+import type { PersonaDeniable, PersonaEnforcement } from '../../../../../contracts/personas.ts';
 import type { AgentLoopConfigV2 } from '../../../../../contracts/workflow-agent.ts';
 import type { TriggerKind } from '../../../shared/config/workflow-triggers.ts';
 import { preset } from '../presets.ts';
@@ -24,8 +24,8 @@ export interface Refs {
   roundsMax?: number;
   // Why a persona cannot be asked by another step: unknown, or on a runtime that cannot hold an advisor's refusals.
   advisor?: (personaId: string) => string | null;
-  // A persona's name and refusals, and why its agent cannot hold a given set of refusals; for a dispatcher's members.
-  persona?: (personaId: string) => { name: string; denies: PersonaDeniable[] } | null;
+  // A persona's name, refusals and how they are kept, and why its agent cannot hold a given set of refusals; for a dispatcher's members.
+  persona?: (personaId: string) => { name: string; denies: PersonaDeniable[]; enforcedBy?: PersonaEnforcement | null } | null;
   member?: (personaId: string, denies: PersonaDeniable[]) => string | null;
   // The map step's default and highest concurrency, for the refusal of items that write side by side.
   mapConcurrency?: { default: number; max: number };

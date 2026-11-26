@@ -31,7 +31,7 @@ import { planSkills } from './skills.ts';
 import { dearer, priceOf, sameModel } from './model-check.ts';
 import { TurnEstimate } from './live-cost.ts';
 import { taskSpend } from './task-spend.ts';
-import { approvalUnheld, personaMode, personaRefusal } from './persona-gate.ts';
+import { approvalUnheld, copyEnforced, personaMode, personaRefusal } from './persona-gate.ts';
 import { loadCatalog } from '../models/index.ts';
 import { SESSION_TOKEN_ENV, SessionTokens } from '../../shared/session-tokens.ts';
 import { TOKEN_HEADER } from '../../shared/security.ts';
@@ -81,6 +81,8 @@ export interface SessionExtras { preamble?: string; capabilities?: SessionCapabi
   profileId?: string; model?: string; team?: TeamSettings; parentId?: string; teamTaskId?: string; teamWrites?: string[]; doneWhen?: string; memberAsks?: PersonaDeniable[];
   // The person chose to run it without isolation; hooks: the ones isolation could not run, for the record.
   withoutIsolation?: { hooks: string[] };
+  // The working folder is a disposable copy that is deleted after the session, so a write restriction the runtime cannot hold is held by the copy.
+  throwaway?: boolean;
   // In place of the configured ceiling for the first turn, such as a schedule's own.
   ceiling?: RunCeiling;
   // A handoff carries the data-guard labels its parent held.
@@ -266,11 +268,12 @@ export class SessionManager {
     const { study } = this.launchGate(project.id, extras.study === true);
     const studyMode = study ? adapter.descriptor.study?.mode ?? null : null;
     const denies = extras.persona?.denies ?? [];
-    const refused = personaRefusal(adapter.descriptor, denies);
-    if (refused) throw new SessionError(refused, 409);
+    const copied = extras.throwaway === true && !!extras.cwd && extras.cwd !== project.path && copyEnforced(adapter.descriptor, denies);
+    const refused = personaRefusal(adapter.descriptor, denies, copied);
+    if (refused) throw new SessionError(copyEnforced(adapter.descriptor, denies) ? `${refused} It can be kept from them only in a throwaway copy of the project, which a workflow step makes and this way of starting it does not.` : refused, 409);
     if (extras.memberAsks && !adapter.descriptor.capabilities.forcesAsk) throw new SessionError(`${adapter.descriptor.name} cannot be made to bring a risky operation (a dangerous command, a protected file, a call out) to the person whatever its own settings allow, so it cannot work as a team member. Choose a persona on Claude Code.`, 409);
     let asked: string | undefined;
-    try { asked = personaMode(adapter.descriptor, typeof mode === 'string' ? mode : undefined, denies); } catch (error) { throw new SessionError((error as Error).message, 409); }
+    try { asked = copied ? (typeof mode === 'string' ? mode : undefined) : personaMode(adapter.descriptor, typeof mode === 'string' ? mode : undefined, denies); } catch (error) { throw new SessionError((error as Error).message, 409); }
     const chosen = studyMode ?? asked ?? defaultMode;
     const dangerous = studyMode ? false : this.dangerous(adapter, chosen, project.id, extras.confirmDangerous, extras.unattended);
     if (extras.withoutIsolation && (extras.unattended || extras.parentId)) throw new SessionError('Only an attended session you start yourself runs without isolation.', 409);

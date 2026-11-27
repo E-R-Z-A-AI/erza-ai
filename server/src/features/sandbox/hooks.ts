@@ -64,6 +64,22 @@ export function isolatedProjectSettings(root: string, powershell: { program: str
   return changed ? json : null;
 }
 
+// The user's settings with each Git Bash hook ERZA can carry over exactly started by PowerShell, for a session inside
+// isolation; null when none needs it. The person's file is never changed.
+export function isolatedUserSettings(claudeDir: string, limitChars: number, exists: (f: string) => boolean = fs.existsSync): Loose | null {
+  const json = readJson(userSettingsFile(claudeDir), limitChars);
+  if (!json) return null;
+  let changed = false;
+  for (const { hook } of commandHooks(json)) {
+    const after = whyBlocked(hook) === NO_GIT_BASH ? powershellVersion(hook.command as string, exists) : null;
+    if (!after) continue;
+    hook.command = after;
+    hook.shell = 'powershell';
+    changed = true;
+  }
+  return changed ? json : null;
+}
+
 // A program PowerShell can start for a bash-quoted path: itself when Windows runs it, else a sibling launcher that exists.
 function windowsTarget(file: string, exists: (f: string) => boolean): string | null {
   if (WINDOWS_PROGRAM.test(file)) return file;
@@ -109,6 +125,8 @@ export function blockedHooks(claudeDir: string, root: string, limitChars: number
     return [...commandHooks(json)].flatMap(({ ref, event, hook }) => {
       const reason = whyBlocked(hook, source === 'project' ? root : undefined, exists);
       if (!reason) return [];
+      // A user hook ERZA carries over exactly runs inside isolation through its PowerShell version (isolatedUserSettings).
+      if (source === 'user' && reason === NO_GIT_BASH && powershellVersion(hook.command as string, exists)) return [];
       const command = [hook.command as string, ...(Array.isArray(hook.args) ? hook.args.map(String) : [])].join(' ');
       return [{ ref, event, command: redactSecrets(command).text, source, file, reason, powershell: source === 'user' && !Array.isArray(hook.args) ? powershellVersion(hook.command as string, exists) : null }];
     });

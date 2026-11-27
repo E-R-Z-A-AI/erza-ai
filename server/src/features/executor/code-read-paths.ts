@@ -13,8 +13,8 @@ const remoteOrDevice = (p: string) => /^[\\/]{2}/.test(p);
 function denied(config: Config, at: string): string | null {
   const home = same(real(config.codeReadHome));
   const touches = (d: string) => within(d, at) || within(at, d);
-  if (touches(same(real(config.dataDir)))) return "reaches ERZA's data folder, which holds its keys and token";
   if (at === same(path.parse(at).root) || within(at, home)) return 'is, or contains, your home folder or a drive root, which hold your keys and sign-ins';
+  if (touches(same(real(config.dataDir)))) return "reaches ERZA's data folder, which holds its keys and token";
   if (within(home, at) && path.relative(home, at).split(path.sep)[0]!.startsWith('.')) return 'lies in a hidden folder of your home folder, where sign-ins and keys are kept';
   const users = path.dirname(home);
   if (users !== same(path.parse(users).root) && within(users, at) && !within(home, at)) return "lies in another user's home folder";

@@ -9,6 +9,13 @@ export const KIT = path.resolve(process.env.ACC_TEST_KIT ?? BUNDLED_KIT_DIR);
 
 export const createdTempDirs: string[] = [];
 
+// On Windows the temp folder lies in LOCALAPPDATA, which a code step may never read; allow-list tests read temp folders.
+export function readableTemp<T extends { codeReadDeny: string[] }>(config: T): T {
+  const same = (p: string) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+  const tmp = same(os.tmpdir());
+  return { ...config, codeReadDeny: config.codeReadDeny.filter((d) => { const r = path.relative(same(d), tmp); return r.startsWith('..') || path.isAbsolute(r); }) };
+}
+
 export function tempDir(prefix: string): string {
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), `acc-${prefix}-`)));
   createdTempDirs.push(dir);

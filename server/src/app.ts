@@ -764,7 +764,7 @@ export function createApp(deps: AppDeps): Hono {
     projects: () => registry.list(),
     sessions: () => sessions.list(),
     events: (id) => sessions.get(id)?.events ?? [],
-    approvalWaitMs: (id) => sessions.approvalWaitMs(id),
+    approvalWaitMs: (id, asking) => sessions.approvalWaitMs(id, asking),
     proposals: () => deps.proposals.list(),
     drafts: () => deps.merges.list(),
     schedules: () => scheduleViews(deps.schedules),

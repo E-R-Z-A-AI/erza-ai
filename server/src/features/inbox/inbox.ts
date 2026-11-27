@@ -11,7 +11,7 @@ export interface InboxSources {
   projects: () => Project[];
   sessions: () => SessionSummary[];
   events: (sessionId: string) => SessionEvent[];
-  approvalWaitMs?: (sessionId: string) => number;
+  approvalWaitMs?: (sessionId: string, asking: boolean) => number;
   proposals: () => MemoryProposal[];
   drafts: () => SkillMergeDraft[];
   schedules: () => ScheduleView[];
@@ -50,7 +50,7 @@ export function inboxSources(deps: InboxSources, recentDays: number, answerTiers
     ...(deps.improvementProposals ? [{ kind: 'proposal' as const, read: deps.improvementProposals }] : []),
     ...(deps.boardProposals ? [{ kind: 'proposal' as const, read: deps.boardProposals }] : []),
     ...(deps.workflowApprovals ? [{ kind: 'approval' as const, read: deps.workflowApprovals }] : []),
-    { kind: 'approval', read: () => approvals(sessions(), deps.events, answerTiers, ctx, (id) => (approvalTimeoutMs > 0 ? deps.approvalWaitMs?.(id) ?? approvalTimeoutMs : 0)) },
+    { kind: 'approval', read: () => approvals(sessions(), deps.events, answerTiers, ctx, (id, asking) => (approvalTimeoutMs > 0 ? deps.approvalWaitMs?.(id, asking) ?? approvalTimeoutMs : 0)) },
     { kind: 'approval', read: () => unreviewedProjects(deps.unreviewed()) },
     { kind: 'session', read: () => endedSessions(sessions(), ctx) },
     { kind: 'memory', read: () => memories(deps.proposals(), ctx, memoryFoldAt) },

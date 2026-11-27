@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionEventBody, SessionRecord } from '../../contracts/api.ts';
-import { ApprovalCoordinator, type TurnGate } from '../../server/src/features/sessions/approval-coordinator.ts';
+import { ApprovalCoordinator, QUESTION_UNANSWERED, type TurnGate } from '../../server/src/features/sessions/approval-coordinator.ts';
 import type { CommandRules } from '../../server/src/features/sessions/command-rules.ts';
 import type { Live } from '../../server/src/features/sessions/live.ts';
 import { WrittenPaths } from '../../server/src/features/sessions/written-paths.ts';
@@ -10,8 +10,8 @@ import { isolatedEnv } from '../support/app.ts';
 import { tempDir } from '../support/fixture.ts';
 
 const boom = () => { throw new Error('boom'); };
-function setup(over: { policy?: () => never; match?: () => never; screen?: () => never; timeoutMs?: string } = {}) {
-  const config = loadConfig({ ...isolatedEnv(tempDir('fail-closed')), ACC_APPROVAL_TIMEOUT_MS: over.timeoutMs ?? '600000', ACC_GUARD_BREAKER_REFUSALS: '0' });
+function setup(over: { policy?: () => never; match?: () => never; screen?: () => never; timeoutMs?: string; questionMs?: string } = {}) {
+  const config = loadConfig({ ...isolatedEnv(tempDir('fail-closed')), ACC_APPROVAL_TIMEOUT_MS: over.timeoutMs ?? '600000', ACC_QUESTION_TIMEOUT_MS: over.questionMs ?? '14400000', ACC_GUARD_BREAKER_REFUSALS: '0' });
   const events: SessionEventBody[] = [];
   const live = {
     record: { id: 's1', projectId: 'p1', root: tempDir('fail-closed-root'), status: 'running', events: [], turn: 1 } as unknown as SessionRecord,
@@ -59,5 +59,14 @@ describe('every guard on the request path refuses when it cannot decide (AC-6)',
   it('an approval nobody answers is refused when its time runs out', async () => {
     const { coordinator, live, gate } = setup({ timeoutMs: '20' });
     expect(await coordinator.request(live, gate)('Write', 'notes.md', new AbortController().signal)).toEqual({ allow: false, reason: 'No decision within the approval time limit.' });
+  });
+
+  it('a question to the person outlasts the approval time, and unanswered tells the agent not to guess', async () => {
+    const { coordinator, live, gate } = setup({ timeoutMs: '20', questionMs: '80' });
+    const questions = [{ question: 'Which branch model?', header: 'Branch', multiSelect: false, options: [{ label: 'A', description: '' }, { label: 'B', description: '' }] }];
+    const began = Date.now();
+    const out = await coordinator.request(live, gate)('AskUserQuestion', 'Which branch model?', new AbortController().signal, undefined, { questions });
+    expect(Date.now() - began).toBeGreaterThanOrEqual(70);
+    expect(out).toEqual({ allow: false, reason: QUESTION_UNANSWERED });
   });
 });

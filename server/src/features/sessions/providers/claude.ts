@@ -300,6 +300,16 @@ function writeMcpConfig(dir: string, ctx: Pick<TurnContext, 'mcpServers'>): stri
   return file;
 }
 
+type Settings = Record<string, unknown>;
+
+// Both swapped copies load as one settings object: each event's hook groups are kept from both.
+function mergeSettings(user: Settings | null, project: Settings | null): Settings | null {
+  if (!user || !project) return user ?? project;
+  const hooks: Record<string, unknown[]> = {};
+  for (const source of [user, project]) for (const [event, groups] of Object.entries((source.hooks && typeof source.hooks === 'object' ? source.hooks as Record<string, unknown> : {}))) if (Array.isArray(groups)) hooks[event] = [...(hooks[event] ?? []), ...groups];
+  return { ...user, ...project, hooks };
+}
+
 async function runTurn(ctx: TurnContext, options: ClaudeOptions): Promise<void> {
   const abortController = new AbortController();
   let cli: { pid?: number } | null = null;
@@ -323,9 +333,13 @@ async function runTurn(ctx: TurnContext, options: ClaudeOptions): Promise<void> 
   const sandbox = ctx.sandbox?.claude;
   const chosen = ctx.unattended ? unattendedSources(options.unattendedSettingSources, ctx) : options.settingSources;
   // Inside isolation the kit's hooks start through PowerShell: that copy of the project's settings loads in place of its file.
-  const swapped = !ctx.study && sandbox?.projectSettings && (chosen ?? ALL_SOURCES).includes('project') ? sandbox.projectSettings : null;
-  const sources = swapped ? (chosen ?? ALL_SOURCES).filter((s) => s !== 'project') : chosen;
-  if (swapped) ctx.emit({ kind: 'log', text: "The harness kit's hooks start through PowerShell here: Git Bash, their usual launcher, cannot start inside isolation." });
+  const kitSwap = !ctx.study && sandbox?.projectSettings && (chosen ?? ALL_SOURCES).includes('project') ? sandbox.projectSettings : null;
+  // The person's own copy loads above the project's file; the hooks are the reason, and ERZA's approvals apply either way.
+  const userSwap = sandbox?.userSettings && (chosen ?? ALL_SOURCES).includes('user') ? sandbox.userSettings : null;
+  const swapped = mergeSettings(userSwap, kitSwap);
+  const sources = swapped ? (chosen ?? ALL_SOURCES).filter((s) => !(s === 'project' && kitSwap) && !(s === 'user' && userSwap)) : chosen;
+  if (kitSwap) ctx.emit({ kind: 'log', text: "The harness kit's hooks start through PowerShell here: Git Bash, their usual launcher, cannot start inside isolation." });
+  if (userSwap) ctx.emit({ kind: 'log', text: 'Your own hooks start through PowerShell here: Git Bash cannot start inside isolation. Your settings file is unchanged.' });
   const flag = swapped || ctx.networkEnv ? { ...swapped, ...(ctx.networkEnv ? { env: { ...(swapped?.env as Record<string, string> | undefined), ...ctx.networkEnv } } : {}) } : null;
   const denied = ctx.mcpServers.flatMap((s) => [...(s.hides ?? []), ...Object.entries(s.toolRules ?? {}).flatMap(([tool, rule]) => (rule === 'deny' ? [claudeMcpToolName(s.name, tool)] : []))]);
   const mcpFile = ctx.mcpServers.length ? writeMcpConfig(options.mcpConfigDir ?? os.tmpdir(), ctx) : null;

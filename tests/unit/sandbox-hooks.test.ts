@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { blockedHooks, convertUserHook, isolatedProjectSettings, powershellVersion, whyBlocked } from '../../server/src/features/sandbox/hooks.ts';
+import { blockedHooks, convertUserHook, isolatedProjectSettings, isolatedUserSettings, powershellVersion, whyBlocked } from '../../server/src/features/sandbox/hooks.ts';
 import { removeTree, tempDir } from '../support/fixture.ts';
 
 const LAUNCHER = 'C:\\Users\\me\\.claude\\skills\\x\\scripts\\tool';
@@ -30,17 +30,28 @@ describe('which hooks cannot run inside isolation', () => {
     expect(whyBlocked({ type: 'prompt', prompt: 'x' })).toBeNull();
   });
 
-  it('lists them from the user and project settings with event, file and secrets hidden', () => {
+  it('lists them from the user and project settings with event, file and secrets hidden, leaving out user hooks ERZA carries over', () => {
     const { claudeDir, root } = setup(
-      { model: 'opus', hooks: { Stop: [{ hooks: [{ type: 'command', command: guarded }] }], PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'pwsh -File g.ps1', shell: 'powershell' }] }] } },
+      { model: 'opus', hooks: { Stop: [{ hooks: [{ type: 'command', command: guarded }] }], Notification: [{ hooks: [{ type: 'command', command: 'cat x | grep y' }] }], PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'pwsh -File g.ps1', shell: 'powershell' }] }] } },
       { hooks: { PostToolUse: [{ hooks: [{ type: 'command', command: 'API_KEY=sk-ant-abcdefghijklmnopqrstuvwxyz0123 ./notify.sh' }] }] } },
     );
     const found = blockedHooks(claudeDir, root, 100_000, exists);
-    expect(found.map((h) => [h.source, h.event, h.ref])).toEqual([['user', 'Stop', 'Stop/0/0'], ['project', 'PostToolUse', 'PostToolUse/0/0']]);
+    expect(found.map((h) => [h.source, h.event, h.ref])).toEqual([['user', 'Notification', 'Notification/0/0'], ['project', 'PostToolUse', 'PostToolUse/0/0']]);
     expect(found[1]!.command).not.toContain('sk-ant-');
     expect(found[1]!.powershell).toBeNull();
-    expect(found[0]!.powershell).toBe(`if (Test-Path -LiteralPath '${LAUNCHER}.cmd') { & '${LAUNCHER}.cmd' hook; exit $LASTEXITCODE }`);
+    expect(found[0]!.powershell).toBeNull();
     expect(found[0]!.reason).toMatch(/Windows isolation cannot start Git Bash/);
+  });
+
+  it('carries a user hook it can convert exactly into isolation as a PowerShell copy, leaving the file unchanged', () => {
+    const { claudeDir } = setup({ model: 'opus', hooks: { Stop: [{ hooks: [{ type: 'command', command: guarded, timeout: 30 }] }] } }, {});
+    const file = path.join(claudeDir, 'settings.json');
+    const before = fs.readFileSync(file, 'utf8');
+    const got = isolatedUserSettings(claudeDir, 100_000, exists) as { model: string; hooks: { Stop: { hooks: Record<string, unknown>[] }[] } };
+    expect(got.model).toBe('opus');
+    expect(got.hooks.Stop[0]!.hooks[0]).toEqual({ type: 'command', command: `if (Test-Path -LiteralPath '${LAUNCHER}.cmd') { & '${LAUNCHER}.cmd' hook; exit $LASTEXITCODE }`, shell: 'powershell', timeout: 30 });
+    expect(fs.readFileSync(file, 'utf8')).toBe(before);
+    expect(isolatedUserSettings(setup({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo hi', shell: 'powershell' }] }] } }, {}).claudeDir, 100_000, exists)).toBeNull();
   });
 
   it('finds nothing when there are no settings files', () => {

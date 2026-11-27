@@ -213,6 +213,6 @@ export function createCodexProvider(options: CodexOptions): ProviderAdapter {
       try { return await listAppServerModels({ launch: appServerLaunch(), startupTimeoutMs: options.startupTimeoutMs, clientName: options.clientName, agentEnv: options.agentEnv }); } catch (e) { return configuredModels(options.fallbackModels, e, 'ACC_CODEX_MODELS'); }
     },
     // The SDK transport cannot read the account, so it stays unknown there.
-    ...(options.transport === 'app-server' ? { account: () => readAppServerAccount({ launch: appServerLaunch(), startupTimeoutMs: options.startupTimeoutMs, clientName: options.clientName, agentEnv: options.agentEnv }) } : {}),
+    ...(options.transport === 'app-server' ? { account: async () => readAppServerAccount({ launch: appServerLaunch(), startupTimeoutMs: options.startupTimeoutMs, clientName: options.clientName, agentEnv: options.agentEnv }) } : {}),
   };
 }

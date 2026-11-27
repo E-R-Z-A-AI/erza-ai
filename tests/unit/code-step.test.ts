@@ -7,7 +7,7 @@ import { codeHash, type CodeRunResult, type CodeSandbox, type CodeStepSpec, type
 import { runCodeStep } from '../../server/src/features/executor/code-step.ts';
 import { loadConfig } from '../../server/src/shared/config.ts';
 import { isolatedEnv } from '../support/app.ts';
-import { tempDir } from '../support/fixture.ts';
+import { readableTemp, tempDir } from '../support/fixture.ts';
 
 const spec = (over: Partial<CodeStepSpec> = {}): CodeStepSpec => ({
   language: 'javascript', code: 'return 1;', minLevel: 2, outputSchema: true,
@@ -24,7 +24,7 @@ const fake = (level: IsolationLevel, ok: boolean, ran: string[] = []): CodeSandb
 });
 
 function setup(sandboxes: CodeSandbox[], policy = resolve([]), secrets: Record<string, string> = {}, env: Record<string, string> = {}, projectRoot: string | null = null) {
-  const config = loadConfig({ ...process.env, ...isolatedEnv(tempDir('code-step')), ...env });
+  const config = readableTemp(loadConfig({ ...process.env, ...isolatedEnv(tempDir('code-step')), ...env }));
   const audits: string[] = [];
   const receipts = new CodeReceipts(config, (n) => { audits.push(`${n.action} ${n.detail}`); });
   const run = (step: CodeStepSpec) => runCodeStep({ sandboxes, receipts, policy: async () => policy, secret: (n) => secrets[n] ?? null, config, projectRoot: () => projectRoot }, { runId: 'r1', nodeId: 'n1', projectId: projectRoot ? 'p1' : null }, step, {});

@@ -29,6 +29,7 @@ export type ApprovalChoice = (typeof APPROVAL_DECISIONS)[number];
 // One turn as the approval checks see it; open turns false once the turn has settled.
 // A bare "denied" reads as "stop and wait for me" to an agent nobody types to (an unattended run, or any workflow step),
 // and the run then stalls.
+export const QUESTION_UNANSWERED = 'The person did not answer these questions in time. Do not guess the answers: finish only what does not depend on them, and end your reply by listing them as open decisions.';
 export const UNATTENDED_DENIAL = 'Refused in ERZA. Nobody answers in this session, so do not stop or wait for an answer: carry on another way. Read, change and create files with the Read, Edit and Write tools, and run each command as one plain command with fixed arguments.';
 // A flagged request must not come back reworded: name the flag and hand that step to the owner.
 export const dangerDenial = (danger: string) => `Refused in ERZA. It was flagged: ${danger}. Do not run it again in any other form (other arguments, variables, files or scripts). Leave that step for the owner, say so in your final report, and carry on with the rest of the task.`;
@@ -237,10 +238,12 @@ export class ApprovalCoordinator {
     const suggest = command !== undefined && !danger && !detail?.opaque ? rules.offer(r.projectId, r.id, command, r.root) : null;
     if (waits) this.deps.audit({ actor: 'app', area: 'approvals', action: 'unattended request waits', projectId: r.projectId, sessionId: r.id, detail: `${tier} · ${tool}`, outcome: 'pending' });
     const waited = live.approvalWaitMs !== undefined;
+    // A question is the person's decision, not a permission: it waits longer, and unanswered the agent must not guess.
+    const asking = !waited && detail?.questions !== undefined;
     const timer = setTimeout(() => {
-      this.settle(live, approvalId, false, waited ? `${WAITED_FOR_ANSWER}; nobody answered in time.` : 'No decision within the approval time limit.', 'expired', true, undefined, 'app', undefined, { layer: 'timeout', fact: 'nobody answered within the approval time limit' });
+      this.settle(live, approvalId, false, waited ? `${WAITED_FOR_ANSWER}; nobody answered in time.` : asking ? QUESTION_UNANSWERED : 'No decision within the approval time limit.', 'expired', true, undefined, 'app', undefined, { layer: 'timeout', fact: 'nobody answered within the approval time limit' });
       if (waited) { this.deps.audit({ actor: 'app', area: 'approvals', action: 'request wait passed', projectId: r.projectId, sessionId: r.id, detail: `${tier} · ${tool}`, outcome: 'stopped' }); this.deps.stop?.(live, `${WAITED_FOR_ANSWER}: the request was refused and the step stopped.`); }
-    }, live.approvalWaitMs ?? config.approvalTimeoutMs);
+    }, live.approvalWaitMs ?? (asking ? config.questionTimeoutMs : config.approvalTimeoutMs));
     live.waitingSince ??= Date.now();
     const withdraw = () => this.settle(live, approvalId, false, 'The provider withdrew the request.', 'denied', !turn.signal.aborted, undefined, 'agent');
     signal.addEventListener('abort', withdraw, { once: true });

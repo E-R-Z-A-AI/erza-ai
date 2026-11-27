@@ -214,7 +214,7 @@ export class SessionManager {
   }
 
   get(id: string): SessionRecord | undefined { return this.sessions.get(id)?.record; }
-  approvalWaitMs(id: string): number { return this.sessions.get(id)?.approvalWaitMs ?? this.config.approvalTimeoutMs; }
+  approvalWaitMs(id: string, asking = false): number { return this.sessions.get(id)?.approvalWaitMs ?? (asking ? this.config.questionTimeoutMs : this.config.approvalTimeoutMs); }
   dataGuard(id: string): DataGuard | undefined { return this.sessions.get(id)?.guard; }
   writtenPaths(id: string): WrittenPaths | undefined { return this.sessions.get(id)?.written; }
   ceilingOf(id: string): RunCeiling | undefined { return this.sessions.get(id)?.ceiling; }

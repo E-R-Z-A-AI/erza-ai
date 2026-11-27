@@ -1,10 +1,13 @@
 import fs from 'node:fs';
+import path from 'node:path';
 
 export interface FolderWatchOptions { enabled: boolean; max: number; skip: string[] }
 
 interface Watched { watcher: fs.FSWatcher; generation: number }
 
 // A hint, never the only check: callers still re-read a folder after a max age, on restart, and whenever this says null.
+const isFolder = (p: string) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+
 export class FolderWatch {
   private options: FolderWatchOptions = { enabled: false, max: 0, skip: [] };
   private skip = new Set<string>();
@@ -30,6 +33,8 @@ export class FolderWatch {
     watcher.on('change', (event, name) => {
       // On Windows a deleted watched folder otherwise reports itself renamed in an endless stream.
       if (event === 'rename' && !fs.existsSync(root)) { this.forget(root); return; }
+      // Windows reports a folder "changed" when the walk itself reads it (last-access time); what a folder holds changing comes as its entries' own events.
+      if (event === 'change' && name !== null && isFolder(path.join(root, String(name)))) return;
       if (this.counts(name)) watched.generation = ++this.tick;
     });
     // Lost events (an overflowing buffer), a deleted or moved folder: stop trusting it; the next call starts again.

@@ -50,9 +50,9 @@ const within = (root: string, p: string) => { const r = path.relative(sameDir(ro
 // An agent works inside a copy, so the copies' folder must not sit with ERZA's keys or spread over a whole drive or home.
 export function isolationDirProblem(dir: string, dataDir: string, setting = 'ACC_ISOLATION_DIR'): string | null {
   const d = sameDir(dir);
-  if (within(dataDir, dir) || within(dir, dataDir)) return `${setting} (${dir}) is, contains or lies inside ERZA's data folder, which holds its keys. Choose a folder outside it.`;
   if (d === sameDir(os.homedir())) return `${setting} (${dir}) is your home folder. Choose a folder of its own, such as ${path.join(os.homedir(), 'erza-copies')}.`;
   if (d === sameDir(path.parse(d).root)) return `${setting} (${dir}) is a drive root. Choose a folder of its own.`;
+  if (within(dataDir, dir) || within(dir, dataDir)) return `${setting} (${dir}) is, contains or lies inside ERZA's data folder, which holds its keys. Choose a folder outside it.`;
   if (d === sameDir(os.tmpdir())) return `${setting} (${dir}) is the system temp folder, which other programs clean and share. Choose a folder of its own.`;
   return null;
 }

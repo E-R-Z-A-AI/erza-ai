@@ -9,6 +9,7 @@ export interface PolicyConfig {
   diagnosticTimeoutMs: number;
   verifyTimeoutMs: number;
   approvalTimeoutMs: number;
+  questionTimeoutMs: number;
   guardBreakerRefusals: number;
   permissionsTestPerMinute: number;
   defaultApprovalPolicy: Record<RiskTier, ApprovalRule>;
@@ -48,6 +49,7 @@ export function policyConfig(env: NodeJS.ProcessEnv, { dataDir, effortProfiles }
     diagnosticTimeoutMs: int(env, 'ACC_DIAGNOSTIC_TIMEOUT_MS', 180_000),
     verifyTimeoutMs: int(env, 'ACC_VERIFY_TIMEOUT_MS', 1_800_000),
     approvalTimeoutMs: int(env, 'ACC_APPROVAL_TIMEOUT_MS', 600_000),
+    questionTimeoutMs: int(env, 'ACC_QUESTION_TIMEOUT_MS', 14_400_000),
     guardBreakerRefusals: int(env, 'ACC_GUARD_BREAKER_REFUSALS', 5, 0),
     permissionsTestPerMinute: int(env, 'ACC_PERMISSIONS_TEST_PER_MINUTE', 30, 1),
     defaultApprovalPolicy: {

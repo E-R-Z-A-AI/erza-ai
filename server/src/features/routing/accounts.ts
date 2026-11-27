@@ -27,7 +27,8 @@ export class AccountCache {
     if (!adapter?.account) return Promise.resolve();
     const running = this.reading.get(runtime);
     if (running) return running;
-    const read = adapter.account()
+    // An adapter that throws before its promise (a missing program) must not take down every agent's state.
+    const read = Promise.resolve().then(() => adapter.account!())
       .catch((e: Error): AccountState => ({ signedIn: null, limited: false, until: null, detail: `The account could not be read (${e.message}).` }))
       .then((value) => { this.held.set(runtime, { at: Date.now(), value }); })
       .finally(() => this.reading.delete(runtime));

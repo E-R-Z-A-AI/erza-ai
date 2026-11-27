@@ -8,7 +8,7 @@ import { networkEntry, type NetworkEntry } from '../../shared/net-guard/index.ts
 import type { McpLaunch, SandboxPrep, TurnSandbox } from '../sessions/index.ts';
 import { decide, gateMode, SandboxRefusal } from './decision.ts';
 import { windowsCommandLine, SandboxedProcess, type MxcModule } from './mxc-process.ts';
-import { blockedHooks, isolatedProjectSettings } from './hooks.ts';
+import { blockedHooks, isolatedProjectSettings, isolatedUserSettings } from './hooks.ts';
 import { codexProfile, linkedGitPaths, openGit, mxcFilesystem, mxcNetwork, otherProjectPaths, sandboxDenyPaths } from './policy.ts';
 import { nugetHoldsSecrets } from './nuget.ts';
 import { registeredPythons, STORE_APPS, toolchainReadPaths } from './toolchains.ts';
@@ -181,7 +181,8 @@ export class AgentSandbox {
     const pythons = await this.pythons();
     const powershell = pwsh ? { program: path.join(pwsh, 'pwsh.exe'), windows: false } : { program: this.cfg.agentSandboxWindowsPowerShell, windows: true };
     const projectSettings = isolatedProjectSettings(root, powershell, this.cfg.fileLimitChars, exists);
-    return { stamp: verdict.stamp, claude: { instructions, disallowedTools: this.cfg.agentSandboxDenyTools, projectSettings, spawn: (options, hooks) => this.start(mxc, options, { root, mcpServers, files: hooks.files, pwsh, isolation, others: this.otherProjects(root, projectId), pythons, proxyOnly: !!egress }, hooks) }, ...(egress ? { direct: this.direct(isolation) } : {}) } satisfies TurnSandbox;
+    const userSettings = isolatedUserSettings(this.cfg.agentSandboxClaudeDir, this.cfg.fileLimitChars, exists);
+    return { stamp: verdict.stamp, claude: { instructions, disallowedTools: this.cfg.agentSandboxDenyTools, projectSettings, userSettings, spawn: (options, hooks) => this.start(mxc, options, { root, mcpServers, files: hooks.files, pwsh, isolation, others: this.otherProjects(root, projectId), pythons, proxyOnly: !!egress }, hooks) }, ...(egress ? { direct: this.direct(isolation) } : {}) } satisfies TurnSandbox;
   };
 
   private start(mxc: MxcModule, options: SpawnOptions, input: { root: string; mcpServers: McpLaunch[]; files: string[]; pwsh: string | null; isolation?: ProjectIsolation; others: string[]; pythons: string[]; proxyOnly: boolean }, hooks: { onStderr: (text: string) => void; onPid: (pid: number) => void }): SpawnedProcess {

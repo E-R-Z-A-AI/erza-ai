@@ -18,9 +18,9 @@ const waiting = (events: SessionEvent[]): Ask[] => {
 
 // One line per open request. It is answered through the session's own approval route, and only for the tiers the
 // person allowed here; anything flagged dangerous is decided in the session.
-export function approvals(sessions: SessionSummary[], events: (sessionId: string) => SessionEvent[], answerable: RiskTier[], ctx: SourceContext, waitMs: (sessionId: string) => number = () => 0): InboxItem[] {
+export function approvals(sessions: SessionSummary[], events: (sessionId: string) => SessionEvent[], answerable: RiskTier[], ctx: SourceContext, waitMs: (sessionId: string, asking: boolean) => number = () => 0): InboxItem[] {
   return sessions.filter((s) => s.pendingApprovals > 0).flatMap((s) => waiting(events(s.id)).map((e): InboxItem => {
-    const timeoutMs = waitMs(s.id);
+    const timeoutMs = waitMs(s.id, e.questions !== undefined);
     const decide = (label: string, done: string, decision: 'allow' | 'allow-session' | 'deny') => ({ label, done, method: 'POST' as const, path: `/api/sessions/${encodeURIComponent(s.id)}/approvals/${encodeURIComponent(e.approvalId)}`, body: { decision } });
     const danger = e.danger;
     const asked = e.questions;

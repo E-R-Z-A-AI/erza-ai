@@ -1784,6 +1784,16 @@
       "per": 60000
     }
   },
+  "ACC_QUESTION_TIMEOUT_MS": {
+    "text": "A question an agent asks you waits this long (4 hours); unanswered, the agent is told not to guess and to list it as an open decision.",
+    "plain": {
+      "group": "approvals",
+      "rank": 7,
+      "label": "Time to answer an agent's question",
+      "unit": "minutes",
+      "per": 60000
+    }
+  },
   "ACC_PERMISSIONS_TEST_PER_MINUTE": {
     "text": "Most checks per minute the Permissions screen runs when you test what a request would meet. A check runs nothing.",
     "internal": true

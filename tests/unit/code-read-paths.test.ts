@@ -6,7 +6,7 @@ import { DockerCodeSandbox } from '../../server/src/features/executor/code-docke
 import { checkReadPaths } from '../../server/src/features/executor/code-read-paths.ts';
 import { loadConfig } from '../../server/src/shared/config.ts';
 import { isolatedEnv } from '../support/app.ts';
-import { tempDir } from '../support/fixture.ts';
+import { readableTemp, tempDir } from '../support/fixture.ts';
 
 const step = (readPaths: string[]) => ({
   language: 'javascript' as const, code: 'return 1;', minLevel: 2 as const, outputSchema: true,
@@ -103,6 +103,6 @@ describe('the never-granted floor', () => {
     const target = tempDir('code-read-target');
     const link = path.join(tempDir('code-read-link'), 'via');
     fs.symlinkSync(target, link, 'junction');
-    expect(checkReadPaths(config, [link], null)).toEqual({ resolved: [fs.realpathSync.native(target)] });
+    expect(checkReadPaths(readableTemp(config), [link], null)).toEqual({ resolved: [fs.realpathSync.native(target)] });
   });
 });

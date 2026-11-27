@@ -219,6 +219,7 @@ A pending approval ends in one of these ways:
 |---|---|
 | `POST /api/sessions/:sid/approvals/:aid` with `allow`, `allow-session`, `allow-always` or `deny` | Allowed once, for the session, as a new command rule, or denied. `allow-session` and `allow-always` need what the request offered: a session grant, or a suggested rule. |
 | No answer within `ACC_APPROVAL_TIMEOUT_MS` | Denied, state `expired`, reason "No decision within the approval time limit." |
+| A question (AskUserQuestion) unanswered within `ACC_QUESTION_TIMEOUT_MS` | Denied, state `expired`; the agent is told not to guess and to list the questions as open decisions. |
 | Cancel | Denied ("Session cancelled."). |
 | The runtime withdraws the request | Denied, recorded with actor `agent`. |
 | The turn ends | Expired, "The turn ended." |

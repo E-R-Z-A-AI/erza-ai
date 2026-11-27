@@ -23,9 +23,12 @@ export interface SandboxConfig {
   agentSandboxToolchains: string[];
   agentSandboxRegistryMs: number;
   agentSandboxRegistryKeepMs: number;
+  agentSandboxEnv: Record<string, string>;
   // Listed for reading; the sandbox leaves it out at a start while it holds feed passwords or push keys.
   agentSandboxNugetDir: string | null;
 }
+
+const SANDBOX_ENV_DEFAULT = 'UseSharedCompilation=false';
 
 const win = process.platform === 'win32';
 
@@ -35,6 +38,15 @@ function day(env: NodeJS.ProcessEnv, name: string, fallback: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || !Number.isFinite(Date.parse(raw))) throw new Error(`${name} must be a date like 2026-12-06, got '${raw}'`);
   return raw;
 }
+// NAME=VALUE items, comma or line separated; a name must be a plain identifier so nothing else can ride in it.
+export function envPairs(name: string, raw: string): Record<string, string> {
+  return Object.fromEntries(list(raw).map((pair) => {
+    const at = pair.indexOf('=');
+    if (at < 1 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(pair.slice(0, at))) throw new Error(`${name} must be NAME=value items, got '${pair}'`);
+    return [pair.slice(0, at), pair.slice(at + 1)];
+  }));
+}
+
 const present = (items: (string | undefined)[]) => items.filter((p): p is string => !!p && fs.existsSync(p));
 
 const nugetDir = (env: NodeJS.ProcessEnv) => (win && env.APPDATA ? path.join(env.APPDATA, 'NuGet') : null);
@@ -66,6 +78,7 @@ export function sandboxConfig(env: NodeJS.ProcessEnv): SandboxConfig {
   note('ACC_AGENT_SANDBOX_DENY_TOOLS', 'text', null);
   note('ACC_AGENT_SANDBOX_DOCKER_PATHS', 'text', null);
   note('ACC_AGENT_SANDBOX_TOOLCHAINS', 'text', null);
+  note('ACC_AGENT_SANDBOX_ENV', 'text', SANDBOX_ENV_DEFAULT);
   return {
     agentSandbox: choice(env, 'ACC_AGENT_SANDBOX', AGENT_SANDBOX_MODES, 'preferred'),
     agentSandboxScope: choice(env, 'ACC_AGENT_SANDBOX_SCOPE', AGENT_SANDBOX_SCOPES, 'risky'),
@@ -86,6 +99,7 @@ export function sandboxConfig(env: NodeJS.ProcessEnv): SandboxConfig {
     agentSandboxToolchains: env.ACC_AGENT_SANDBOX_TOOLCHAINS === undefined ? ['node', 'npm', 'npx', 'python', 'py', 'pip', 'dotnet', 'git', 'pwsh'] : list(env.ACC_AGENT_SANDBOX_TOOLCHAINS),
     agentSandboxRegistryMs: int(env, 'ACC_AGENT_SANDBOX_REGISTRY_MS', 5_000),
     agentSandboxRegistryKeepMs: int(env, 'ACC_AGENT_SANDBOX_REGISTRY_KEEP_MS', 600_000),
+    agentSandboxEnv: envPairs('ACC_AGENT_SANDBOX_ENV', env.ACC_AGENT_SANDBOX_ENV ?? SANDBOX_ENV_DEFAULT),
     agentSandboxNugetDir: nugetDir(env),
   };
 }

@@ -4361,6 +4361,10 @@
     "default": "%SystemRoot%/System32/WindowsPowerShell/v1.0/powershell.exe",
     "text": "Windows PowerShell, which starts the harness kit's hooks inside isolation when PowerShell 7 is not in ACC_AGENT_SANDBOX_PWSH_DIR: Git Bash, which the kit's launcher uses, cannot start in a Windows process container."
   },
+  "ACC_AGENT_SANDBOX_ENV": {
+    "default": "UseSharedCompilation=false",
+    "text": "Environment variables (NAME=value, comma separated) every sandboxed Claude Code chat gets unless its own environment already sets them. The default stops dotnet from trying to start its shared compiler server on every compile: inside the container the server's named pipe refuses the container's own processes, so it can never be used."
+  },
   "ACC_AGENT_SANDBOX_THREADPOOL": {
     "default": "128",
     "text": "Threads in the server's I/O pool (4 to 1024). Each sandboxed session holds some of them while it runs, so too few stall every session and file write once two or three run at once.",

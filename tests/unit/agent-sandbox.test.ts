@@ -237,9 +237,23 @@ describe('preparing a turn', () => {
     expect(request.filesystem.deniedPaths.some((p) => p.endsWith('.credentials.json'))).toBe(false);
     expect(request.filesystem.readwritePaths[0]).toBe('D:/work/project');
     expect(request.filesystem.readonlyPaths).toContain('C:/Users/me/AppData/Local/agent-command-center/mcp-config/one.json');
-    expect(request.environment).toEqual({ PATH: 'C:\\Windows;C:\\Program Files\\Git\\cmd', KEEP: '1', CLAUDE_CODE_USE_POWERSHELL_TOOL: '1', CLAUDE_CODE_TMPDIR: expect.stringMatching(/[\\/]tmp$/), GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'maintenance.auto', GIT_CONFIG_VALUE_0: 'false', GIT_CONFIG_KEY_1: 'gc.auto', GIT_CONFIG_VALUE_1: '0', HARNESS_ISOLATED: '1' });
+    expect(request.environment).toEqual({ PATH: 'C:\\Windows;C:\\Program Files\\Git\\cmd', KEEP: '1', CLAUDE_CODE_USE_POWERSHELL_TOOL: '1', CLAUDE_CODE_TMPDIR: expect.stringMatching(/[\\/]tmp$/), UseSharedCompilation: 'false', GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'maintenance.auto', GIT_CONFIG_VALUE_0: 'false', GIT_CONFIG_KEY_1: 'gc.auto', GIT_CONFIG_VALUE_1: '0', HARNESS_ISOLATED: '1' });
     expect(request.inheritDefaultEnvironment).toBe(true);
     expect(pids).toEqual([4242]);
+  });
+
+  it('gives the container the configured build settings unless the session already set them', async () => {
+    const prepared = await sandbox('preferred', mxc(), there, { ACC_AGENT_SANDBOX_ENV: 'UseSharedCompilation=false, DOTNET_TieredPGO=0,KEEP=from-config' }).prepare('claude', input);
+    prepared!.claude!.spawn({ signal: new AbortController().signal, command: 'claude.exe', args: [], env: { keep: 'from-session' } }, { files: [], onStderr: () => {}, onPid: () => {} });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(requests.at(-1)!.environment).toMatchObject({ UseSharedCompilation: 'false', DOTNET_TieredPGO: '0', keep: 'from-session' });
+    expect(requests.at(-1)!.environment).not.toHaveProperty('KEEP');
+  });
+
+  it('refuses a build setting that is not NAME=value', () => {
+    expect(() => loadConfig(env({ ACC_AGENT_SANDBOX_ENV: 'NO_EQUALS' }))).toThrow(/ACC_AGENT_SANDBOX_ENV/);
+    expect(() => loadConfig(env({ ACC_AGENT_SANDBOX_ENV: 'bad name=1' }))).toThrow(/ACC_AGENT_SANDBOX_ENV/);
+    expect(loadConfig(env({ ACC_AGENT_SANDBOX_ENV: '' })).agentSandboxEnv).toEqual({});
   });
 
   it('denies only sign-in files that exist, since the container refuses to start over a missing one', async () => {

@@ -16,7 +16,7 @@ import { registeredPythons, STORE_APPS, toolchainReadPaths } from './toolchains.
 // Read by the harness kit: set (no Docker opened for the project), it skips the checks marked host-only and says they run on the host gate.
 export const HOST_ONLY_SKIP_ENV = 'HARNESS_ISOLATED';
 
-type Settings = Pick<Config, 'homeSecretPaths' | 'agentSandbox' | 'agentSandboxScope' | 'agentSandboxUnattendedOptOut' | 'agentSandboxUnattendedRequiredFrom' | 'agentSandboxPwshDir' | 'agentSandboxWindowsPowerShell' | 'agentSandboxReadPaths' | 'agentSandboxWritePaths' | 'agentSandboxDenyPaths' | 'agentSandboxDenyTools' | 'agentSandboxPrivateNetwork' | 'agentSandboxProbeMs' | 'agentSandboxClaudeDir' | 'agentSandboxDockerPaths' | 'agentSandboxToolchains' | 'agentSandboxRegistryMs' | 'agentSandboxRegistryKeepMs' | 'agentSandboxNugetDir' | 'codexWorkspaceNetwork' | 'executorReadOnlyModes' | 'fileLimitChars' | 'port' | 'runnerAdminPort' | 'browserLiveDir' | 'browserProfilesDir'>;
+type Settings = Pick<Config, 'homeSecretPaths' | 'agentSandbox' | 'agentSandboxScope' | 'agentSandboxUnattendedOptOut' | 'agentSandboxUnattendedRequiredFrom' | 'agentSandboxPwshDir' | 'agentSandboxWindowsPowerShell' | 'agentSandboxReadPaths' | 'agentSandboxWritePaths' | 'agentSandboxDenyPaths' | 'agentSandboxDenyTools' | 'agentSandboxPrivateNetwork' | 'agentSandboxProbeMs' | 'agentSandboxClaudeDir' | 'agentSandboxDockerPaths' | 'agentSandboxToolchains' | 'agentSandboxRegistryMs' | 'agentSandboxRegistryKeepMs' | 'agentSandboxEnv' | 'agentSandboxNugetDir' | 'codexWorkspaceNetwork' | 'executorReadOnlyModes' | 'fileLimitChars' | 'port' | 'runnerAdminPort' | 'browserLiveDir' | 'browserProfilesDir'>;
 export interface ProjectReach { id: string; path: string; isolation?: ProjectIsolation }
 export interface SandboxDeps { dataDir: string; appRoot: string; load: () => Promise<MxcModule | null>; codex: () => Promise<RuntimeSandbox>; platform?: NodeJS.Platform; now?: () => number; exists?: (file: string) => boolean; projects?: () => ProjectReach[]; pythons?: () => Promise<string[]> }
 
@@ -185,7 +185,7 @@ export class AgentSandbox {
     // shortcut: the PowerShell tool reports exit code 5 after every command inside the container (seen 2026-11-26, Claude Code
     // 2.1.322; the wrapper itself exits 0 there), so the agent is told to read the real code; drop this once that is fixed.
     const plainNote = noBash ? ' Read files with the Read, Grep and Glob tools, and keep each command one plain command with fixed arguments: ERZA cannot read a command built from variables or loops, and refuses it in a run nobody watches.' : '';
-    // shortcut: parallel MSBuild workers stop silently at restore inside the container (seen 2026-11-26, .NET SDK 10.0.401); drop once that is understood.
+    // MSBuild worker nodes talk over named pipes the container refuses (same cause as the compiler server below): a parallel build fails with no error (seen 2026-11-27, .NET SDK 10.0.401).
     const dotnetNote = noBash ? ' Run dotnet build and dotnet test with -m:1: parallel MSBuild workers stop silently at restore in this sandbox.' : '';
     const exitNote = noBash ? ' Inside this sandbox the tool shows "Exit code 5" even after a command that worked, so judge a command by its output, and when the exit code matters end the command with ; "EXIT=$LASTEXITCODE" and read that line.' : '';
     const hostOnlyNote = isolation?.docker ? '' : ' Docker is not available here: a check the kit marks host-only (accept_host in a task contract, "hostOnly": true in scopes.json) is skipped in this sandbox and runs on the host gate after the card. Do not run it yourself, and do not try Docker or Testcontainers tests.';
@@ -212,6 +212,8 @@ export class AgentSandbox {
     const http = opened('v3-cache'), plugins = opened('plugins-cache');
     if (http) environment.NUGET_HTTP_CACHE_PATH ??= http;
     if (plugins) environment.NUGET_PLUGINS_CACHE_PATH ??= plugins;
+    // .NET pipes are current-user-only, which the container's token cannot open, so VBCSCompiler never answers and each compile first tries to start one; the session's own value wins.
+    for (const [name, value] of Object.entries(this.cfg.agentSandboxEnv)) if (!Object.keys(environment).some((k) => k.toLowerCase() === name.toLowerCase())) environment[name] = value;
     const search = Object.keys(environment).find((k) => k.toLowerCase() === 'path');
     if (search) environment[search] = [...(input.pwsh ? [input.pwsh] : []), ...environment[search].split(path.delimiter).filter((p) => !STORE_APPS.test(p))].join(path.delimiter);
     const toolchains = toolchainReadPaths({ env: search ? environment : process.env, tools: this.cfg.agentSandboxToolchains, home: os.homedir(), registered: input.pythons, exists: this.deps.exists });

@@ -94,7 +94,7 @@ export function sdlcLoopDefinition({ projectId, itemWorkflowId, parallel }: Sdlc
     schemaVersion: 1,
     inputs: { type: 'object', properties: {} },
     outputs: { type: 'object', properties: {} },
-    state: keys(['wave', 'results', 'failed', 'items', 'current', 'merged', 'merge_error', 'checked'], { wave: { type: 'array' }, results: { type: 'array' }, failed: { type: 'array' }, items: { type: 'array' }, current: {}, merged: {}, checked: {} }),
+    state: keys(['wave', 'results', 'failed', 'items', 'current', 'merged', 'merge_error', 'checked', 'accept_error'], { wave: { type: 'array' }, results: { type: 'array' }, failed: { type: 'array' }, items: { type: 'array' }, current: {}, merged: {}, checked: {} }),
     entry: 'start',
     nodes,
     edges: [

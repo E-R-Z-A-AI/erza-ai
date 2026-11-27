@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { SCOPE_GROUPS, type ProjectListItem, type ProjectScope, type ScopedValue, type ScopeGroup } from '../../../../contracts/api.ts';
 import { api } from '../../shared/api.ts';
 import { SourceChip } from '../../shared/SourceChip.tsx';
 import { toast, toastError } from '../../shared/toast.tsx';
-import { Bidi, Button, Notice, PageHeader, Pending } from '../../shared/ui.tsx';
+import { Bay, Bidi, Button, Notice, PageHeader, Pending, SearchInput } from '../../shared/ui.tsx';
 import { useResource } from '../../shared/useResource.ts';
+import { matchesExtra, matchesRow, matchesTitle, EXTRA_WORDS, type ExtraGroup } from './projectSearch.ts';
 import { PersonOnly } from './PersonOnly.tsx';
 import { ProjectHostChecks } from './ProjectHostChecks.tsx';
 import { ProjectIsolation } from './ProjectIsolation.tsx';
@@ -50,32 +51,41 @@ function Row({ row, projectId, onChanged }: { row: ScopedValue; projectId: strin
 
 export function ProjectSettings({ project, onChanged }: { project: ProjectListItem; onChanged: () => void }) {
   const scope = useResource<ProjectScope>(`/api/projects/${project.id}/scope`);
+  const [query, setQuery] = useState('');
+  const words = useDeferredValue(query).trim().toLowerCase();
   const changed = () => { void scope.reload(); onChanged(); };
   if (!scope.data) return <div className="space-y-4"><PageHeader title="Project settings" /><Pending error={scope.error} failed="Could not read this project's settings" onRetry={() => void scope.reload()} label="Reading the settings…" shape="rows" rows={8} /></div>;
   const unreadIn = new Set(scope.data.unread.map((u) => READER_GROUP[u]));
+  const extra = (g: ExtraGroup) => matchesExtra(g, words);
+  const shownGroups = SCOPE_GROUPS.map((group) => {
+    const all = scope.data!.values.filter((v) => v.group === group);
+    const rows = matchesTitle(TITLE[group], words) ? all : all.filter((v) => matchesRow(v, words));
+    return { group, rows, unread: unreadIn.has(group) };
+  }).filter((g) => g.rows.length || (g.unread && !words));
+  const nothing = !!words && !shownGroups.length && !!(Object.keys(EXTRA_WORDS) as ExtraGroup[]).some(extra);
   return (
     <div className="space-y-6">
       <PageHeader title="Project settings" sub={<>What <Bidi>{project.name}</Bidi> changes, and where every other value comes from. Anything not set here follows your defaults.</>} />
-      {SCOPE_GROUPS.map((group) => {
-        const rows = scope.data!.values.filter((v) => v.group === group);
-        if (!rows.length && !unreadIn.has(group)) return null;
+      <div className="flex" onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }}><SearchInput value={query} onChange={setQuery} placeholder="Search these settings by name or what they do" label="Search project settings" /></div>
+      {nothing && <Bay title="Search results" count={0} empty="No setting matches. Try fewer words.">{null}</Bay>}
+      {shownGroups.map(({ group, rows }) => {
         return (
           <section key={group} aria-labelledby={`ps-${group}`} className="space-y-1">
             <h2 id={`ps-${group}`} className="text-heading font-semibold">{TITLE[group]}</h2>
             <ul aria-label={TITLE[group]} className="divide-y divide-rule border-y border-rule">
               {rows.map((row) => <Row key={row.id} row={row} projectId={project.id} onChanged={changed} />)}
             </ul>
-            {unreadIn.has(group) && <Notice tone="bad" title="Could not read this" onRetry={() => void scope.reload()}>It is not shown as a default because it is unknown.</Notice>}
+            {unreadIn.has(group) && !words && <Notice tone="bad" title="Could not read this" onRetry={() => void scope.reload()}>It is not shown as a default because it is unknown.</Notice>}
           </section>
         );
       })}
-      <PersonOnly><ProjectIsolation key={JSON.stringify([project.isolation ?? {}, project.unattendedAllow ?? []])} project={project} onChanged={onChanged} /></PersonOnly>
-      <ProjectTriggers project={project} onChanged={onChanged} />
-      <PersonOnly><ProjectAutonomy project={project} onChanged={onChanged} /></PersonOnly>
-      <PersonOnly><ProjectHostChecks project={project} onChanged={onChanged} /></PersonOnly>
-      <PersonOnly><ProjectUnattendedWait project={project} onChanged={onChanged} /></PersonOnly>
-      <PersonOnly><ProjectPrivateHosts key={JSON.stringify(project.privateHosts ?? [])} project={project} onChanged={onChanged} /></PersonOnly>
-      <ProjectRoutingSlot projectId={project.id} />
+      <div hidden={!extra('isolation')}><PersonOnly><ProjectIsolation key={JSON.stringify([project.isolation ?? {}, project.unattendedAllow ?? []])} project={project} onChanged={onChanged} /></PersonOnly></div>
+      <div hidden={!extra('triggers')}><ProjectTriggers project={project} onChanged={onChanged} /></div>
+      <div hidden={!extra('autonomy')}><PersonOnly><ProjectAutonomy project={project} onChanged={onChanged} /></PersonOnly></div>
+      <div hidden={!extra('hostChecks')}><PersonOnly><ProjectHostChecks project={project} onChanged={onChanged} /></PersonOnly></div>
+      <div hidden={!extra('unattendedWait')}><PersonOnly><ProjectUnattendedWait project={project} onChanged={onChanged} /></PersonOnly></div>
+      <div hidden={!extra('privateHosts')}><PersonOnly><ProjectPrivateHosts key={JSON.stringify(project.privateHosts ?? [])} project={project} onChanged={onChanged} /></PersonOnly></div>
+      <div hidden={!extra('routing')}><ProjectRoutingSlot projectId={project.id} /></div>
     </div>
   );
 }

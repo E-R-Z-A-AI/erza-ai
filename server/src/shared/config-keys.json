@@ -1177,6 +1177,7 @@
     "internal": true
   },
   "ACC_WORKFLOW_ANSWER_NUDGES": "How many more turns a workflow step asks a session for its answer when a turn ends with none, as some agents do right after a tool call; 0 fails the step at once.",
+  "ACC_WORKFLOW_CONTINUE_STEPS": "A persona step with continueFrom picks up the earlier step's own session (same conversation, same copy of the project, same sandbox and permissions) instead of starting a fresh one; 0 always starts fresh.",
   "ACC_WORKFLOW_EVENT_PAGE": {
     "text": "Most events one read of a run returns.",
     "internal": true
@@ -2755,6 +2756,18 @@
   },
   "ACC_SKILL_GROW_REJECTED_AGAIN_AFTER": {
     "text": "Other chats with the same request before a dismissed skill suggestion is offered once more.",
+    "atStart": true
+  },
+  "ACC_SKILL_GROW_RECUR_MIN": {
+    "text": "Finished chats that asked for the same kind of thing before a skill is suggested for it; one-off work is never suggested.",
+    "atStart": true
+  },
+  "ACC_SKILL_GROW_RECUR_DAYS": {
+    "text": "Days back a skill suggestion looks for chats that asked for the same kind of thing.",
+    "atStart": true
+  },
+  "ACC_SKILL_GROW_RECUR_SIMILARITY": {
+    "text": "How alike two requests must be, 0 to 1, to count as the same kind of thing for a skill suggestion.",
     "atStart": true
   },
   "ACC_SKILL_GROW_PROMPT": "Instructions for the chat model that drafts a skill from a chat.",

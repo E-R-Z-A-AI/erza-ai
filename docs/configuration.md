@@ -606,6 +606,9 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_SKILL_GROW_MIN_TURNS` | `3` | Turns a chat needs before it looks repeatable. |
 | `ACC_SKILL_GROW_NEAR_SCORE` | `4` | An existing skill scoring at least this is offered to the model to improve instead of a new one. |
 | `ACC_SKILL_GROW_PROMPT` | (built in) | Instructions for the chat model that drafts a skill from a chat. |
+| `ACC_SKILL_GROW_RECUR_DAYS` | `30` | Days back a skill suggestion looks for chats that asked for the same kind of thing. |
+| `ACC_SKILL_GROW_RECUR_MIN` | `3` | Finished chats that asked for the same kind of thing before a skill is suggested for it; one-off work is never suggested. |
+| `ACC_SKILL_GROW_RECUR_SIMILARITY` | `0.4` | How alike two requests must be, 0 to 1, to count as the same kind of thing for a skill suggestion. |
 | `ACC_SKILL_GROW_REJECTED_AGAIN_AFTER` | `2` | Other chats with the same request before a dismissed skill suggestion is offered once more. |
 | `ACC_SKILL_GROW_REJECTED_DAYS` | `365` | Days a dismissed skill suggestion is held back for the same request. |
 | `ACC_SKILL_GROW_SUGGEST` | on (0 turns it off) | Offer to save a repeatable finished chat as a skill. `0` turns the suggestion off; the Save as a skill button stays. |
@@ -1430,6 +1433,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_WORKFLOW_CHAT_HISTORY_MAX` | 200, 2 | Most messages a chat conversation keeps in the run; the oldest are dropped past it. |
 | `ACC_WORKFLOW_CHAT_REPLY_TIMEOUT_MS` | 86_400_000, 0 | How long a Reply and wait step waits for the person's next message when the step sets no timeout; 0 waits without end. When it passes the run leaves by the step's timeout exit. |
 | `ACC_WORKFLOW_CHAT_WAIT_MS` | 120_000, 100 | How long a chat message waits for the workflow it was sent to before the reply is left for later. |
+| `ACC_WORKFLOW_CONTINUE_STEPS` | on (0 turns it off) | A persona step with continueFrom picks up the earlier step's own session (same conversation, same copy of the project, same sandbox and permissions) instead of starting a fresh one; 0 always starts fresh. |
 | `ACC_WORKFLOW_CRON` | on (0 turns it off) | Safety switch for cron schedules, on by default. Each new cron schedule still starts off until you turn it on from the ERZA page on this computer. 0 stops every cron schedule from starting a run at once and refuses new ones. |
 | `ACC_WORKFLOW_DECIDE_THRESHOLD` | `0.7` | How sure the decisions model must be, from 0 to 1, for an Ask a typed question step to answer yes or pick a choice instead of unsure. |
 | `ACC_WORKFLOW_DONE_WHEN_MAX_USD` | `0.05` | Most one 'done when' check may cost. A check that costs more does not count as passed and the step fails. |

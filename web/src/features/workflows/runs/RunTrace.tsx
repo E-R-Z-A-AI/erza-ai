@@ -25,6 +25,7 @@ function Step({ s, onNode, onSession, nested, nameOf }: { s: TraceStep; onNode: 
       {open && (
         <div className="ms-7 space-y-1 pb-1 text-meta text-muted">
           <p>Started {new Date(s.startedAt).toLocaleString()}. {s.tokens ? tokenWords(s.tokens) : 'Tokens not recorded for this step.'} {s.costUsd === null ? 'Cost not reported.' : `Cost ${dollars(s.costUsd)}.`}</p>
+          {s.resumed !== undefined && <p data-trace-resumed>{s.resumed ? 'Continued the session of an earlier step.' : 'Started a fresh session.'}</p>}
           {s.received && <p data-trace-received>{s.received.length ? <>Was handed {s.received.map((r, i) => <span key={r.key}>{i ? ', ' : ''}<span className="font-medium">{r.key}</span> from {r.from.join(', ') || 'no step'}{r.truncated ? ' (cut)' : ''}</span>)}.</> : 'Was handed nothing from earlier steps.'}</p>}
           {s.error && <p className="text-bad">{s.error}</p>}
           {s.sessionId && <Button tone="quiet" onClick={() => onSession(s.sessionId!)}>Open the persona session</Button>}

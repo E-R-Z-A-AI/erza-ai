@@ -4,6 +4,8 @@ import type { ProjectRecord } from '../../projects/index.ts';
 import type { SessionExtras, SessionManager } from '../../sessions/index.ts';
 import type { Audit } from '../../../shared/audit.ts';
 import { handoffPrompt } from './handoff-prompt.ts';
+import { sessionUse } from '../../sessions/index.ts';
+import { continueEarlier, costOf, tokensOf, type ContinueDeps, type Tokens } from './continue-step.ts';
 import { PARALLEL_WRITE, personaWrites } from '../parallel-writes.ts';
 import type { RunItemFacts, RuntimeBindings } from './port.ts';
 import type { RunBudget } from './run-budget.ts';
@@ -42,18 +44,15 @@ export interface SessionStepDeps {
   // A session of a card's run started: the card goes In progress.
   working?: (projectId: string, cardId: string, sessionId: string, runId: string) => Promise<void>;
   // A step that asks other personas starts its session as a team lead, through the session starter; absent, such a step fails.
+  // A step with continueFrom picks up that step's session through this; absent, every step starts fresh.
+  earlier?: ContinueDeps['earlier'];
   team?: { start(project: ProjectRecord, profileId: string, prompt: string, more: SessionExtras, team: TeamSettings): Promise<SessionRecord>; spent(leadId: string): number; asksPerStep: number; maxParallel: number; maxTasks: number; git(project: ProjectRecord): boolean };
 }
 
 export type SessionStepTeam = SessionStepDeps['team'];
 
-const costOf = (s: SessionRecord): number | null => {
-  const costs = s.events.map((e) => (e.kind === 'result' ? e.costUsd : undefined)).filter((c): c is number => typeof c === 'number');
-  return costs.length ? costs.reduce((a, b) => a + b, 0) : null;
-};
-
 // A runtime step is an ordinary session, started through the session manager so every guard that applies to a chat applies to it.
-export function sessionStep({ sessions, projects, personas, pollMs, slotWaitMs = 0, answerNudges = 0, labelChars, audit, spend, retry, pick, team, copy, runCopy, throwaway, copyOnly, scopeHolds, working }: SessionStepDeps): RuntimeBindings['runtime'] {
+export function sessionStep({ sessions, projects, personas, pollMs, slotWaitMs = 0, answerNudges = 0, labelChars, audit, spend, retry, pick, team, earlier: earlierSession, copy, runCopy, throwaway, copyOnly, scopeHolds, working }: SessionStepDeps): RuntimeBindings['runtime'] {
   const step = async (req: Parameters<RuntimeBindings['runtime']>[0], viewing: { release?: () => Promise<void> }): ReturnType<RuntimeBindings['runtime']> => {
     // Every session slot taken (a 429 from the manager): wait for one to free, then fail with the reason.
     const slotted = async (start: () => SessionRecord | Promise<SessionRecord>): Promise<SessionRecord> => {
@@ -114,12 +113,27 @@ export function sessionStep({ sessions, projects, personas, pollMs, slotWaitMs =
       isolateChildren: workers.length > 0 && (req.dispatch?.isolate ?? team.git(project)), budget: tasks + (advisors.length ? team.asksPerStep : 0),
       allowDangerousChildren: false, members: [...workers, ...advisors], budgetUsd: base.ceiling.budgetUsd,
     } : null;
-    let record = await slotted(() => (lead && team ? team.start(project, picked?.profileId ?? persona.profileId, prompt, more, lead) : sessions.create(project, picked?.profileId ?? persona.profileId, prompt, undefined, more)))
-      .catch(async (e: unknown) => { await place?.release?.(); throw e; });
     const link = async (id: string) => { if (req.item?.cardId && working) await working(project.id, req.item.cardId, id, req.runId).catch((e: unknown) => { sessions.cancel(id, 'app', 'The card of this item could not be linked.'); throw e; }); };
-    await link(record.id);
     const received = (req.handoff ?? []).map(({ key, from, truncated }) => ({ key, from, truncated }));
-    req.onHandle({ sessionId: record.id, profileId: persona.profileId, worktree: null, personaId: persona.session.id, exitReason: null, transcriptRef: record.id, received, ...(base.ceiling.budgetUsd === Infinity ? {} : { capUsd: base.ceiling.budgetUsd }) });
+    const capUsd = base.ceiling.budgetUsd === Infinity ? {} : { capUsd: base.ceiling.budgetUsd };
+    const profileId = picked?.profileId ?? persona.profileId;
+    const startFresh = async () => {
+      const made = await slotted(() => (lead && team ? team.start(project, profileId, prompt, more, lead) : sessions.create(project, profileId, prompt, undefined, more)))
+        .catch(async (e: unknown) => { await place?.release?.(); throw e; });
+      await link(made.id);
+      req.onHandle({ sessionId: made.id, profileId: persona.profileId, worktree: null, personaId: persona.session.id, exitReason: null, transcriptRef: made.id, received, resumed: false, ...capUsd });
+      return made;
+    };
+    const fromNode = req.continueFrom && earlierSession && !teamed ? req.continueFrom : null;
+    const picks = fromNode ? await continueEarlier({ sessions, earlier: earlierSession! }, {
+      runId: req.runId, fromNode, projectId: project.id, personaId: persona.session.id, profileId, unattended: req.attended !== true,
+      ...(place?.cwd ? { cwd: place.cwd } : {}), copyReused: !!place && !place.id, ceiling: within(0), slot: slotted,
+      prompt: handoffPrompt({ ...req, handoff: (req.handoff ?? []).filter((h) => !h.from.includes(fromNode)) }, labelChars),
+    }) : null;
+    if (picks && 'why' in picks) audit?.({ actor: 'app', area: 'workflows', action: 'step started fresh instead of continuing', projectId: project.id, detail: `run ${req.runId}, step ${req.nodeId}: ${picks.why}`.slice(0, 500), outcome: 'fresh' });
+    let before: { costUsd: number | null; tokens: Tokens } | null = picks && 'record' in picks ? picks.before : null;
+    let record = picks && 'record' in picks ? picks.record : await startFresh();
+    if (before) req.onHandle({ sessionId: record.id, profileId: persona.profileId, worktree: null, personaId: persona.session.id, exitReason: null, transcriptRef: record.id, received, resumed: true, ...capUsd });
     const stop = () => { sessions.cancel(record.id, 'app', 'The workflow step was cancelled.'); };
     if (req.signal.aborted) stop(); else req.signal.addEventListener('abort', stop, { once: true });
     let nudges = 0;
@@ -129,13 +143,20 @@ export function sessionStep({ sessions, projects, personas, pollMs, slotWaitMs =
         const now = sessions.get(record.id);
         if (!now) throw new Error('The session of this step is gone.');
         if (!isActiveSession(now.status)) {
+          if (before && now.status !== 'completed' && !req.signal.aborted && !now.events.some((e) => e.turn === now.turn && (e.kind === 'text' || e.kind === 'tool'))) {
+            audit?.({ actor: 'app', area: 'workflows', action: 'step started fresh instead of continuing', projectId: project.id, detail: `run ${req.runId}, step ${req.nodeId}: the continued turn did not start`, outcome: 'fresh' });
+            before = null;
+            record = await startFresh();
+            continue;
+          }
           const next = now.status === 'failed' && retry && !lead ? await retry(now) : null;
           if (next) {
-            used += costOf(now) ?? 0;
+            used += (costOf(now) ?? 0) - (before?.costUsd ?? 0);
+            before = null;
             earlier.push(record.id);
             record = await slotted(() => sessions.create(project, next.profileId, prompt, undefined, { ...base, ceiling: within(used), routing: next.routing, ...(next.effort ? { effort: { profile: next.effort } } : {}) }));
             await link(record.id);
-            req.onHandle({ sessionId: record.id, profileId: next.profileId, worktree: null, personaId: persona.session.id, exitReason: null, transcriptRef: record.id, received, earlier: [...earlier], ...(base.ceiling.budgetUsd === Infinity ? {} : { capUsd: base.ceiling.budgetUsd }) });
+            req.onHandle({ sessionId: record.id, profileId: next.profileId, worktree: null, personaId: persona.session.id, exitReason: null, transcriptRef: record.id, received, resumed: false, earlier: [...earlier], ...capUsd });
             continue;
           }
           if (now.status !== 'completed') {
@@ -151,7 +172,9 @@ export function sessionStep({ sessions, projects, personas, pollMs, slotWaitMs =
           if (!text.trim()) throw new Error('The session ended without an answer.');
           const cost = costOf(now);
           const children = lead && team ? team.spent(record.id) : 0;
-          return { text, costUsd: cost === null && !children ? (used || null) : (cost ?? 0) + used + children };
+          const reading = tokensOf(now);
+          const tokens = { inputTokens: reading.inputTokens - (before?.tokens.inputTokens ?? 0), outputTokens: reading.outputTokens - (before?.tokens.outputTokens ?? 0) };
+          return { text, ...(sessionUse(now).tokens ? { tokens } : {}), costUsd: cost === null && !children ? (used || null) : (cost ?? 0) - (before?.costUsd ?? 0) + used + children };
         }
         await new Promise((r) => setTimeout(r, pollMs));
       }

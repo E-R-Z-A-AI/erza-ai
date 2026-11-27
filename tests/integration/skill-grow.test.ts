@@ -35,9 +35,12 @@ async function setup(chatReply: unknown = goodReply(), env: Record<string, strin
   const { project } = (await app.json<{ project: { id: string } }>('/api/projects', { method: 'POST', body: { name: 'Grow' } })).body;
   const skills = (await app.json<SkillsResponse>('/api/skills?rescan=1')).body.skills;
   const show = (r: SessionRecord) => vi.spyOn(app.sessions, 'get').mockReturnValue(r);
+  const now = new Date().toISOString();
+  const past = (n: number, over: Partial<SessionRecord> = {}) => vi.spyOn(app.sessions, 'records').mockReturnValue(Array.from({ length: n }, (_, i) => record(project.id, { id: `old-${i}`, updatedAt: now, ...over })));
+  past(2);
   const state = async () => (await app.json<SkillGrowState>('/api/sessions/sess-1/skill-grow')).body;
   const draft = () => app.json<SkillMergeDraftResponse & { error?: string }>('/api/sessions/sess-1/skill-draft', { method: 'POST' });
-  return { app, root, chat, project, skills, show, state, draft };
+  return { app, root, chat, project, skills, show, past, state, draft };
 }
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -125,6 +128,28 @@ describe('suggesting a skill after a finished session', () => {
     expect((await t.state()).suggest).toBe(true);
     t.show(record(t.project.id, {}, 8));
     expect((await t.state()).suggest).toBe(true);
+  });
+
+  it('stays quiet for one-off work, and says why when the same kind of job keeps coming back', async () => {
+    const t = await setup(goodReply(), quiet);
+    t.show(record(t.project.id, long));
+    t.past(0);
+    expect((await t.state()).suggest).toBe(false);
+    t.past(1);
+    expect((await t.state()).suggest).toBe(false);
+    t.past(2, { updatedAt: '2020-01-01T00:00:00Z' });
+    expect((await t.state()).suggest).toBe(false);
+    t.past(2, { unattended: true });
+    expect((await t.state()).suggest).toBe(false);
+    t.past(2, { status: 'failed' });
+    expect((await t.state()).suggest).toBe(false);
+    const unrelated = record(t.project.id, { updatedAt: new Date().toISOString() });
+    t.past(2).mockReturnValue([2, 3].map((i) => ({ ...unrelated, id: `o${i}`, events: [event(1, { kind: 'prompt', text: 'translate the quarterly newsletter into French' })] })));
+    expect((await t.state()).suggest).toBe(false);
+    t.past(3);
+    const state = await t.state();
+    expect(state.suggest).toBe(true);
+    expect(state.why).toContain('4 times in the last 30 days: "fill the tax pdf form');
   });
 
   it('stays quiet for unattended, scheduled, child, unfinished and dismissed sessions, or when switched off', async () => {

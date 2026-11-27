@@ -13,7 +13,7 @@ const addTokens = (xs: ({ input: number; output: number } | null)[]): TraceTotal
 const toStep = (d: TraceDeps, exits: Map<string, string>) => (s: Awaited<ReturnType<TraceDeps['runs']['traceSteps']>>[number]): TraceStep => {
   const used = s.sessionId ? d.session(s.sessionId) : null;
   const exit = exits.get(`${s.nodeId}:${s.visit}`);
-  return { nodeId: s.nodeId, visit: s.visit, attempt: s.attempt, state: s.state, startedAt: s.startedAt, ms: s.ms, costUsd: s.costUsd ?? used?.costUsd ?? null, tokens: s.tokens ?? used?.tokens ?? null, error: s.error, sessionId: s.sessionId, ...(s.personaId ? { personaId: s.personaId } : {}), ...(s.received ? { received: s.received } : {}), ...(exit ? { exit } : {}) };
+  return { nodeId: s.nodeId, visit: s.visit, attempt: s.attempt, state: s.state, startedAt: s.startedAt, ms: s.ms, costUsd: s.costUsd ?? used?.costUsd ?? null, tokens: s.tokens ?? used?.tokens ?? null, error: s.error, sessionId: s.sessionId, ...(s.personaId ? { personaId: s.personaId } : {}), ...(s.received ? { received: s.received } : {}), ...(s.resumed !== undefined ? { resumed: s.resumed } : {}), ...(exit ? { exit } : {}) };
 };
 
 export async function traceStepPage(d: TraceDeps, runId: string, after?: { visit: number; attempt: number }): Promise<{ steps: TraceStep[]; more: boolean }> {

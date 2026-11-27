@@ -16,6 +16,7 @@ import { plainIssue } from './issue-words.ts';
 import { templatedPins } from './engine/pinned-ids.ts';
 import { dispatchIssues, type DispatchConfig } from './team-checks.ts';
 import { personaStepIssues } from './persona-step-checks.ts';
+import { continueFromIssue } from './continue-checks.ts';
 
 const PROJECT_TYPES = new Set(['project.files', 'kit.tasks', 'board.cards', 'board.card.create', 'board.card', 'board.ready', 'git.integrate', 'project.accept']);
 const PLACEHOLDER = /^\{\{\s*profile\s*\}\}$/;
@@ -159,6 +160,8 @@ export function validateWorkflow(raw: unknown, lang: ExpressionLanguage, refs: R
     const asks = RUNTIME_TYPES.has(s.spec.type) ? (s.config as { asks?: string[] }).asks ?? [] : [];
     if (asks.length && def.nodes.find((x) => x.id === def.entry)?.type !== 'trigger.manual') err('This step asks other personas, which happens only in a run you start by hand; a run from this trigger stops here.', { nodeId: n.id, pointer: `${ptr}/config/asks` }, 'warning');
     if (s.spec.type === 'agent.persona' || s.spec.type === 'agent.dispatch') for (const r of personaStepIssues(s.config as { personaId: string; asks?: string[]; members?: unknown[] }, refs)) err(r.message, { nodeId: n.id, pointer: `${ptr}/config/${r.at}` }, r.level);
+    const unfit = s.spec.type === 'agent.persona' ? continueFromIssue(def, n.id) : null;
+    if (unfit) err(unfit, { nodeId: n.id, pointer: `${ptr}/config/continueFrom` });
     asks.forEach((id, j) => { const why = refs.advisor?.(id); if (why) err(why, { nodeId: n.id, pointer: `${ptr}/config/asks/${j}` }); });
     if (s.spec.type === 'agent.dispatch') for (const r of dispatchIssues(s.config as DispatchConfig, refs, def.nodes.find((x) => x.id === def.entry)?.type === 'trigger.manual')) err(r.message, { nodeId: n.id, pointer: `${ptr}/config/${r.at}` }, r.level);
     for (const key of (s.config as { receives?: string[] }).receives ?? []) if (!def.state[key]) err(`Receives state "${key}", which the workflow does not declare.`, { nodeId: n.id, pointer: `${ptr}/config/receives` });

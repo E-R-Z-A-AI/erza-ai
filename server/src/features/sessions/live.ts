@@ -1,4 +1,5 @@
 import type { PersonaDeniable, RunCeiling, SessionEvent, SessionRecord } from '../../../../contracts/api.ts';
+import type { SandboxStamp } from '../../../../contracts/sandbox.ts';
 import type { DataGuard } from '../data-guard/index.ts';
 import type { ApprovalDecision, ProfileLaunch, SessionGrant, SessionSkill, TurnContext } from './providers/types.ts';
 import type { TurnEstimate } from './live-cost.ts';
@@ -29,6 +30,8 @@ export interface Live {
   approvalWaitMs?: number;
   waitedMs?: number;
   waitingSince?: number;
+  // The sandbox a workflow step's continued turn must reattach identically; any difference ends the turn before it starts.
+  pinnedSandbox?: SandboxStamp;
   turn?: Promise<void>;
   // Set when the time ceiling cancelled the turn, so it ends as limited and not as cancelled.
   limit?: string;

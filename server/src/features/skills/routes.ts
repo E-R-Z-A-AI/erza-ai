@@ -27,14 +27,14 @@ export function projectSkills(library: SkillLibrary, project: ProjectRecord): Pr
   return { skills: found.filter((s) => s !== undefined), missing: project.enabledSkills.filter((_, i) => !found[i]) };
 }
 
-export function skillRoutes({ library, registry, pins, sets, sources, merges, dismissed, models, intent, audit = () => {}, sourceOwner, session, cloudAllowed, failing }: { library: SkillLibrary; registry: ProjectRegistry; pins: SkillPins; sets: SavedSkillSets; sources: SkillSources; merges: MergeDrafts; dismissed: SkillGrowDismissed; models: ModelServices; intent: SkillIntent; audit?: Audit; sourceOwner?: (dir: string) => string | null; session: (id: string) => SessionRecord | undefined; cloudAllowed: () => boolean; failing: (skillId: string) => SessionRecord[] }): Hono {
+export function skillRoutes({ library, registry, pins, sets, sources, merges, dismissed, models, intent, audit = () => {}, sourceOwner, session, cloudAllowed, failing, recent }: { library: SkillLibrary; registry: ProjectRegistry; pins: SkillPins; sets: SavedSkillSets; sources: SkillSources; merges: MergeDrafts; dismissed: SkillGrowDismissed; models: ModelServices; intent: SkillIntent; audit?: Audit; sourceOwner?: (dir: string) => string | null; session: (id: string) => SessionRecord | undefined; cloudAllowed: () => boolean; failing: (skillId: string) => SessionRecord[]; recent: () => SessionRecord[] }): Hono {
   const app = new Hono();
   app.route('/', sourceRoutes({ library, sources, audit, ...(sourceOwner ? { owner: sourceOwner } : {}) }));
   app.route('/', recommendRoutes({ library, registry, intent }));
   app.route('/', pinRoutes({ library, registry, pins, audit }));
   app.route('/', skillSetRoutes({ library, registry, sets, audit }));
   app.route('/', mergeRoutes({ library, sources, drafts: merges, models, audit }));
-  app.route('/', growRoutes({ library, drafts: merges, dismissed, models, audit, session, cloudAllowed, failing, enabledSkills: (projectId) => registry.known(projectId).enabledSkills }));
+  app.route('/', growRoutes({ library, drafts: merges, dismissed, models, audit, session, cloudAllowed, failing, recent, enabledSkills: (projectId) => registry.known(projectId).enabledSkills }));
 
   app.get('/api/skills', (c) => {
     const q = c.req.query();

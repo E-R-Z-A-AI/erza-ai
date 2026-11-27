@@ -16,6 +16,7 @@ import { SessionHistory } from './history.ts';
 import { waitedOf, type Live, type TurnPolicy } from './live.ts';
 import { SessionBudget } from './session-budget.ts';
 import { SessionError } from './session-error.ts';
+import { sandboxDrift, type ContinueAs } from './sandbox-drift.ts';
 import { harnessIdentityEnv } from './identity.ts';
 import { CLAUDE_NO_SELF_SCHEDULING } from './providers/claude.ts';
 import { ModeMismatchError } from './providers/codex-effective-mode.ts';
@@ -323,7 +324,7 @@ export class SessionManager {
     return record;
   }
 
-  continue(id: string, prompt: unknown, mcp: McpLaunch[] = [], skills?: SessionSkill[], capabilities?: SessionCapabilities, confirmDangerous = false): SessionRecord {
+  continue(id: string, prompt: unknown, mcp: McpLaunch[] = [], skills?: SessionSkill[], capabilities?: SessionCapabilities, confirmDangerous = false, as?: ContinueAs): SessionRecord {
     if (this.stopping) throw new SessionError('ERZA is shutting down; continue after it is back.', 503);
     const live = this.require(id);
     const text = this.validPrompt(prompt);
@@ -334,7 +335,7 @@ export class SessionManager {
     if (!live.record.providerSessionId) throw new SessionError('This session never started on the provider, so there is nothing to resume. Start a new session.', 409);
     const notAllowed = this.modelGate(live.record.projectId, live.record.requestedModel ?? live.record.model);
     if (notAllowed) throw new SessionError(notAllowed, 409);
-    const dangerous = this.dangerous(adapter, live.record.mode, live.record.projectId, confirmDangerous);
+    const dangerous = this.dangerous(adapter, live.record.mode, live.record.projectId, confirmDangerous, as?.unattended);
     const spent = this.budget.taskBlock(live.record, live.record.effort?.caps?.budgetUsd) || this.budget.monthBlock(live.record.projectId, live.record.persona?.id, live.record.persona?.budgetUsdPerMonth);
     if (spent) throw new SessionError(spent, 409);
     if (!live.record.study && this.launchGate(live.record.projectId, false).study) throw new SessionError('This project is now in study mode and this session started outside it. Start a new session.', 409);
@@ -355,7 +356,8 @@ export class SessionManager {
       live.record.capabilities = { ...capabilities, stage: before?.stage ?? null, skills: plan?.refs ?? before?.skills ?? [], skillsRestricted: plan ? plan.restricted : before?.skillsRestricted, ...(before?.skillSet ? { skillSet: before.skillSet } : {}) };
     }
     live.bridged = bridgedIds(study ? [] : mcp);
-    this.startTurn(live, adapter, text, () => (study ? [] : mcp), text, false, withProfileCaps(this.config.attendedCeiling, live.record.effort?.caps));
+    live.pinnedSandbox = as ? live.record.sandbox : undefined;
+    this.startTurn(live, adapter, text, () => (study ? [] : mcp), text, as?.unattended ?? false, as?.ceiling ?? withProfileCaps(this.config.attendedCeiling, live.record.effort?.caps));
     return live.record;
   }
 
@@ -672,6 +674,8 @@ export class SessionManager {
   private async runTurn(live: Live, adapter: ProviderAdapter, prompt: string, mcpOf: () => McpLaunch[], asked: string, unattended: boolean, ceiling: RunCeiling): Promise<void> {
     const r = live.record;
     const { name, capabilities } = adapter.descriptor;
+    const pinned = live.pinnedSandbox;
+    live.pinnedSandbox = undefined;
     r.turn++;
     const abort = new AbortController();
     live.abort = abort;
@@ -752,6 +756,12 @@ export class SessionManager {
         const mode = adapter.descriptor.modes.find((m) => m.value === r.mode) ?? { value: r.mode, label: r.mode, note: '' };
         try { sandbox = await this.sandboxer(adapter.descriptor.id, { root: r.root, projectId: r.projectId, mode, mcpServers, unattended, ...(this.autonomy(r.projectId) === 'bypass' ? { risky: true } : {}), ...(r.withoutIsolation ? { withoutIsolation: true } : {}), ...(live.escalated ? { risky: true, strict: true } : {}), ...(egress ? { egress: egress.lists } : {}) }); } catch (e) {
           this.emit(live, { kind: 'error', message: `The turn did not start: ${(e as Error).message}` });
+          this.emit(live, { kind: 'status', status: 'failed' });
+          return;
+        }
+        const drift = sandboxDrift(pinned, sandbox?.stamp);
+        if (drift) {
+          this.emit(live, { kind: 'error', message: `The turn did not start: ${drift}` });
           this.emit(live, { kind: 'status', status: 'failed' });
           return;
         }

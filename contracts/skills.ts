@@ -73,7 +73,7 @@ export interface SkillMergeDraft {
 export interface SkillMergeDraftResponse { draft: SkillMergeDraft }
 // reader: the chat model that would read the session, host set when it is on another machine; allowed: it may.
 // again: dismissed before for the same request, offered once more after it came up in this many other sessions.
-export interface SkillGrowState { suggest: boolean; again?: number; reader: { model: string | null; host: string | null; allowed: boolean } }
+export interface SkillGrowState { suggest: boolean; again?: number; why?: string; reader: { model: string | null; host: string | null; allowed: boolean } }
 // wentWrong: sessions still held that opened the skill and failed, stopped at a limit, or whose last command failed.
 export interface SkillRepairState { wentWrong: number; reads: number; reader: SkillGrowState['reader'] }
 export interface SkillMergeSaveResponse { skill: { id: string; name: string; path: string } }

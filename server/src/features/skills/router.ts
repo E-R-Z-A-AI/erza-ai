@@ -35,7 +35,7 @@ export function stem(term: string): string {
   return term;
 }
 
-const terms = (text: string) => foldedTerms(text).filter((t) => !STOPWORDS.has(t) && t.length > 1).map(stem);
+export const terms = (text: string) => foldedTerms(text).filter((t) => !STOPWORDS.has(t) && t.length > 1).map(stem);
 
 interface Doc { skill: SkillSummary; tf: Map<string, number>; length: number; signature: Set<string>; name: Set<string> }
 
@@ -137,7 +137,7 @@ function reasonOf(s: { matched: string[]; cos: number }, hybrid: boolean, min: n
   return words ? `matched by words: ${words}` : `matched by meaning (${s.cos.toFixed(2)})`;
 }
 
-function jaccard(a: Set<string>, b: Set<string>): number {
+export function jaccard(a: Set<string>, b: Set<string>): number {
   if (a.size === 0 || b.size === 0) return 0;
   let shared = 0;
   for (const t of a) if (b.has(t)) shared++;

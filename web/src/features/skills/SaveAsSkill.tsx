@@ -58,7 +58,7 @@ export function SaveAsSkill({ sessionId, status }: { sessionId: string; status: 
       {grow.suggest && (
         <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 surface rounded-box px-4 py-2 text-note text-muted">
           <Sparkles aria-hidden className="size-4 shrink-0" />
-          <span>{grow.again ? `You turned this down before; it came up again in ${grow.again} more chats. Save it as a skill?` : <>This looked repeatable &mdash; save it as a skill?</>}</span>
+          <span>{grow.again ? `You turned this down before; it came up again in ${grow.again} more chats. Save it as a skill?` : grow.why ? `${grow.why} Save it as a skill?` : 'This looked repeatable. Save it as a skill?'}</span>
           <Button size="md" tone="primary" busy={busy} onClick={() => void compose()}>Save as a skill</Button>
           <Button tone="quiet" icon={X} onClick={dismiss}>Not now</Button>
         </div>

@@ -114,7 +114,7 @@ export interface WorkflowRunListItem { id: string; status: string; startedAt: st
 export interface WorkflowRunsResponse { runs: WorkflowRunListItem[]; nextCursor: string | null }
 
 // tokens and costUsd: null where nothing recorded them; a persona step's come from its session.
-export interface TraceStep { nodeId: string; visit: number; attempt: number; state: string; startedAt: string; ms: number | null; costUsd: number | null; tokens: { input: number; output: number } | null; error: string | null; sessionId: string | null; personaId?: string; exit?: string; received?: { key: string; from: string[]; truncated: boolean }[] }
+export interface TraceStep { nodeId: string; visit: number; attempt: number; state: string; startedAt: string; ms: number | null; costUsd: number | null; tokens: { input: number; output: number } | null; error: string | null; sessionId: string | null; personaId?: string; exit?: string; received?: { key: string; from: string[]; truncated: boolean }[]; resumed?: boolean }
 export interface TraceTotals { ms: number; costUsd: number | null; tokens: { input: number; output: number } | null }
 // children: the runs this one started (a map's items or a sub-workflow), each with its own steps.
 export interface RunTraceNode { runId: string; parentNodeId: string | null; workflowId: string; status: string; startedAt: string; finishedAt: string | null; steps: TraceStep[]; stepsMore: boolean; children: RunTraceNode[]; totals: TraceTotals; cut: boolean }

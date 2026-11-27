@@ -978,6 +978,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route('/', mcpProxyRoutes({ config, audit, facts: (id) => sessions.proxyFacts(id), danger: (root, text, written) => screenRequest('command', text, undefined, root, config, { strict: true, ...(written ? { gate: { written } } : {}) }), isProtected: (root, target) => isProtected(target, root, config.protectedPaths) }));
   const { intent } = deps;
   app.route('/', skillRoutes({ library, registry, pins: deps.pins, sets: deps.skillSets, sources: deps.sources, merges: deps.merges, dismissed: deps.dismissed, models: deps.models, intent, audit, session: (id) => sessions.get(id), cloudAllowed: () => memory.settings().cloudProposals, sourceOwner: (dir) => deps.packs.owner(dir),
+    recent: () => sessions.records(),
     failing: (skillId) => sessions.list().filter((s) => s.skillsOpened.includes(skillId)).flatMap((s) => { const r = sessions.get(s.id); return r && wentWrong(r.status, commandVerdict(r.events)) ? [r] : []; }) }));
   app.route('/', packRoutes({ config, skills: () => library.all(), packs: deps.packs, audit }));
   app.route('/', memoryRoutes({ config, memory, queue: deps.proposals, proposer: deps.proposer, importer: deps.importer, registry, chatCloud: () => { const s = deps.models.status('chat'); return s.cloud ? s.host : null; }, audit,

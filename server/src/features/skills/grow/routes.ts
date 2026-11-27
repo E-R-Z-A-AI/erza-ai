@@ -4,7 +4,6 @@ import { Hono } from 'hono';
 import type { SessionRecord, SkillGrowState, SkillMergeDraftResponse, SkillRepairState } from '../../../../../contracts/api.ts';
 import type { Audit } from '../../../shared/audit.ts';
 import { HttpError } from '../../../shared/http.ts';
-import type { Hold } from '../../../shared/rejections.ts';
 import type { ModelServices } from '../../models/index.ts';
 import type { SkillLibrary } from '../library.ts';
 import type { MergeDrafts } from '../merge/drafts.ts';
@@ -12,16 +11,17 @@ import { draftFromFailures, draftFromSession, type Closest } from './compose.ts'
 import { digestOf } from './digest.ts';
 import type { SkillGrowDismissed } from './dismissed.ts';
 import { topMatch } from './match.ts';
-import { undraftable, worthSuggesting } from './suggest.ts';
+import { undraftable, worthSuggesting, type Offer } from './suggest.ts';
 
 interface Deps {
   library: SkillLibrary; drafts: MergeDrafts; dismissed: SkillGrowDismissed; models: ModelServices; audit: Audit;
   session: (id: string) => SessionRecord | undefined; enabledSkills: (projectId: string) => string[]; cloudAllowed: () => boolean;
   // Newest first: finished sessions that opened the skill and went wrong.
   failing: (skillId: string) => SessionRecord[];
+  recent: () => SessionRecord[];
 }
 
-export function growRoutes({ library, drafts, dismissed, models, audit, session, enabledSkills, cloudAllowed, failing }: Deps): Hono {
+export function growRoutes({ library, drafts, dismissed, models, audit, session, enabledSkills, cloudAllowed, failing, recent }: Deps): Hono {
   const app = new Hono();
   const note = (action: string, detail: string, outcome: string) => audit({ actor: 'person', area: 'skills', action, detail, outcome });
   const known = (id: string) => {
@@ -50,8 +50,8 @@ export function growRoutes({ library, drafts, dismissed, models, audit, session,
   app.get('/api/sessions/:id/skill-grow', (c) => {
     const record = known(c.req.param('id'));
     const who = reader();
-    const hold: Hold = who.model !== null && who.allowed ? worthSuggesting(record, enabledSkills(record.projectId), { library, dismissed }) : { offer: false };
-    return c.json({ suggest: hold.offer, ...(hold.offer && hold.again ? { again: hold.again } : {}), reader: who } satisfies SkillGrowState);
+    const hold: Offer = who.model !== null && who.allowed ? worthSuggesting(record, enabledSkills(record.projectId), { library, dismissed, recent }) : { offer: false };
+    return c.json({ suggest: hold.offer, ...(hold.offer && hold.again ? { again: hold.again } : {}), ...(hold.offer && hold.why ? { why: hold.why } : {}), reader: who } satisfies SkillGrowState);
   });
 
   app.post('/api/sessions/:id/skill-grow/dismiss', (c) => {

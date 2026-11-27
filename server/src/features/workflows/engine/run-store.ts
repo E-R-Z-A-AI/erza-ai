@@ -8,7 +8,7 @@ import { RUN_MIGRATIONS } from './migrations.ts';
 import { TERMINAL, type EngineEvent, type EngineEventBody, type Interrupt, type InterruptDecision, type RunItemFacts, type RunOptions, type RunStatus, type RuntimeStepHandle } from './port.ts';
 
 const json = <T>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T;
-const handleFacts = (h: RuntimeStepHandle | null) => ({ sessionId: h?.sessionId ?? null, ...(h?.personaId ? { personaId: h.personaId } : {}), ...(h?.received ? { received: h.received } : {}) });
+const handleFacts = (h: RuntimeStepHandle | null) => ({ sessionId: h?.sessionId ?? null, ...(h?.personaId ? { personaId: h.personaId } : {}), ...(h?.received ? { received: h.received } : {}), ...(h?.resumed !== undefined ? { resumed: h.resumed } : {}) });
 const dump = jsonText;
 const ENDED = TERMINAL.map((s) => `'${s}'`).join(', ');
 // awaits_run of a wait on the children a step started rather than on one run.
@@ -230,7 +230,7 @@ export class RunStore {
     return rows.map((r) => ({ visit: Number(r.visit), attempt: Number(r.attempt), nodeId: r.node_id, state: r.state, costUsd: r.cost_usd === null ? null : Number(r.cost_usd), ms: r.ms === null ? null : Number(r.ms), error: r.error, capUsd: r.cap_usd === null || r.cap_usd === undefined ? null : Number(r.cap_usd) }));
   }
 
-  async traceSteps(id: string, page: { after?: { visit: number; attempt: number }; limit?: number } = {}): Promise<(StepRow & { startedAt: string; sessionId: string | null; tokens: { input: number; output: number } | null; personaId?: string; received?: RuntimeStepHandle['received'] })[]> {
+  async traceSteps(id: string, page: { after?: { visit: number; attempt: number }; limit?: number } = {}): Promise<(StepRow & { startedAt: string; sessionId: string | null; tokens: { input: number; output: number } | null; personaId?: string; received?: RuntimeStepHandle['received']; resumed?: boolean })[]> {
     if (!this.databases.exists()) return [];
     const args: unknown[] = [id];
     let more = '';
@@ -251,6 +251,12 @@ export class RunStore {
       tokens: Number(t?.tokened ?? 0) ? { input: Number(t?.tin ?? 0), output: Number(t?.tout ?? 0) } : null,
       sessions: held.map((r) => ({ sessionId: r.sid, hasCost: r.cost_usd !== null, hasTokens: r.tokens_in !== null || r.tokens_out !== null })),
     };
+  }
+
+  // The session of the node's latest finished step in this run only, or null.
+  async stepSession(id: string, nodeId: string): Promise<string | null> {
+    const rows = await (await this.db()).query<{ sid: string | null }>("SELECT handle->>'sessionId' AS sid FROM run_step WHERE run_id = $1 AND node_id = $2 AND state = 'done' ORDER BY visit DESC, attempt DESC LIMIT 1", [id, nodeId]);
+    return rows[0]?.sid ?? null;
   }
 
   async sessionIds(id: string): Promise<string[]> {

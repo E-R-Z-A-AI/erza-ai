@@ -52,3 +52,5 @@ Phases 1 and 2 (data model, migration, routes, tracker screens). Layers B and C 
 - **Flood control:** one open proposal per key, a dismissed key is never offered again, at most `ACC_BOARD_PROPOSAL_OPEN_MAX` open per project, expiry after `ACC_BOARD_PROPOSAL_TTL_DAYS`. `ACC_BOARD_SMART=0` stops them all.
 - **Learning holds counts only:** `board_agent_fit` keeps assignee id, label and three counts; no card text, comment or file name.
 - **Audit:** `proposal applied` and `proposal dismissed` with the kind, ids and a count, never payload text.
+
+- **Opening staged kit tasks commits to the project, so it is opt-in.** With `openStaged` on (turned on only at this computer, audited, never remote), a workflow wave renames `CONTRACT.planned.md` to `CONTRACT.md` for a task whose state is ready and whose every `needs` task is done, runs the kit's `tasks check`, and commits on the base branch. It never runs on a dirty tree or a card branch, never edits `contract.json`, `.agents/harness` or decisions, skips a draft task (an owner decision), and on a failed check reverts and leaves one Inbox note. Audited: `staged tasks opened`, `staged tasks not opened`.

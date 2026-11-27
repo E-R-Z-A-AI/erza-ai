@@ -88,6 +88,7 @@ const SAMPLES: Record<string, { method: string; path: string; body?: unknown }> 
   'Letting requests in unattended runs wait for you': { method: 'PATCH', path: '/api/projects/p1', body: { unattendedWait: true } },
   "Letting a project's agents work without asking": { method: 'PATCH', path: '/api/projects/p1', body: { autonomy: 'auto' } },
   "Running a project's own tests on this computer outside the sandbox": { method: 'PATCH', path: '/api/projects/p1', body: { hostChecks: true } },
+  'Letting ERZA open staged kit tasks by committing to the project': { method: 'PATCH', path: '/api/projects/p1', body: { openStaged: true } },
   'Adding a command rule': { method: 'POST', path: '/api/projects/p1/command-rules', body: { pattern: 'npm test' } },
   'Removing a command rule': { method: 'DELETE', path: '/api/projects/p1/command-rules/r1' },
   'Always allowing a command from its approval': { method: 'POST', path: '/api/sessions/s1/approvals/a1', body: { decision: 'allow-always' } },
@@ -109,7 +110,7 @@ const SAMPLES: Record<string, { method: string; path: string; body?: unknown }> 
 };
 
 // Refused by their route as well, whatever ACC_REMOTE_FULL says.
-const NEVER_REMOTE = new Set(['Updating or restarting ERZA', 'Dumping the whole database', 'Signing out every paired device', 'Installing a program', 'Connecting a Telegram bot', 'Pairing a phone to approve commands', 'Changing an approval policy', "Keeping the runtime's own MCP servers", 'Trusting a project for agent scripts', 'Letting bypass mode run commands ERZA cannot read', 'Allowing Codex full access', 'Running a session without isolation', 'Converting a user-level hook to PowerShell', 'Letting requests in unattended runs wait for you', "Letting a project's agents work without asking", "Running a project's own tests on this computer outside the sandbox"]);
+const NEVER_REMOTE = new Set(['Updating or restarting ERZA', 'Dumping the whole database', 'Signing out every paired device', 'Installing a program', 'Connecting a Telegram bot', 'Pairing a phone to approve commands', 'Changing an approval policy', "Keeping the runtime's own MCP servers", 'Trusting a project for agent scripts', 'Letting bypass mode run commands ERZA cannot read', 'Allowing Codex full access', 'Running a session without isolation', 'Converting a user-level hook to PowerShell', 'Letting requests in unattended runs wait for you', "Letting a project's agents work without asking", "Running a project's own tests on this computer outside the sandbox", 'Letting ERZA open staged kit tasks by committing to the project']);
 
 // A pending approval ERZA marked dangerous.
 const FLAGGED = { kind: 'approval', approvalId: 'a1', tool: 'Bash', summary: 'rm -rf ~', state: 'pending', danger: 'recursive delete' };

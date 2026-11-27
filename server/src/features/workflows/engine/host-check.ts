@@ -11,6 +11,7 @@ export interface HostCheckPort {
   changed(projectId: string, branch: string, paths: string[]): Promise<string[] | null>;
   kit(cwd: string, args: string[], timeoutMs: number): Promise<ProcessResult>;
   read(cwd: string, file: string): string | null;
+  keep?(projectId: string, copy: string, branch: string, files: string[], message: string): Promise<string | null>;
   timeoutMs: number;
   evidenceChars: number;
 }
@@ -48,7 +49,13 @@ export function hostCheck(s: { port: HostCheckPort; board: Pick<WorkExchangePort
       if (outcome === 'timeout') return { outcome, ref };
       const evidence = evidenceOf(port.read(copy.cwd, `${folder}/REPORT.md`), `${done.stdout}\n${done.stderr}`, port.evidenceChars);
       if (!outcome) return { outcome: 'refused', ref, why: `The kit could not run the task's acceptance: ${evidence || done.error || done.outcome}` };
-      return { outcome, ref, evidence };
+      if (outcome !== 'passed' || !port.keep) return { outcome, ref, evidence };
+      const kept = await port.keep(projectId, copy.cwd, branch, [`${folder}/REPORT.md`], `Record host check evidence for ${ref}
+
+The kit's tasks accept passed on this computer for run ${runId}; this commit carries only the task's REPORT.md so merging the run branch brings the proof along.`);
+      s.audit({ actor: 'app', area: 'workflows', action: kept === null ? 'host check evidence kept' : 'host check evidence not kept', projectId, detail: `run ${runId}: ${ref} on ${branch}${kept ? `: ${kept}` : ''}`, outcome: kept === null ? 'committed' : 'not committed' });
+      return { outcome, ref, evidence: kept === null ? evidence : `${evidence}
+(The evidence could not be committed to the run branch: ${kept}.)` };
     } finally { await copy.release(); }
   };
 }

@@ -9,6 +9,7 @@ import { useResource } from '../../shared/useResource.ts';
 import { matchesExtra, matchesRow, matchesTitle, EXTRA_WORDS, type ExtraGroup } from './projectSearch.ts';
 import { PersonOnly } from './PersonOnly.tsx';
 import { ProjectHostChecks } from './ProjectHostChecks.tsx';
+import { ProjectOpenStaged } from './ProjectOpenStaged.tsx';
 import { ProjectIsolation } from './ProjectIsolation.tsx';
 import { ProjectPrivateHosts } from './ProjectPrivateHosts.tsx';
 import { ProjectRoutingSlot } from './ProjectRoutingSlot.tsx';
@@ -85,6 +86,7 @@ export function ProjectSettings({ project, onChanged }: { project: ProjectListIt
       <div hidden={!extra('triggers')}><ProjectTriggers project={project} onChanged={onChanged} /></div>
       <div hidden={!extra('autonomy')}><PersonOnly><ProjectAutonomy project={project} onChanged={onChanged} /></PersonOnly></div>
       <div hidden={!extra('hostChecks')}><PersonOnly><ProjectHostChecks project={project} onChanged={onChanged} /></PersonOnly></div>
+      <div hidden={!extra('openStaged')}><PersonOnly><ProjectOpenStaged project={project} onChanged={onChanged} /></PersonOnly></div>
       <div hidden={!extra('unattendedWait')}><PersonOnly><ProjectUnattendedWait project={project} onChanged={onChanged} /></PersonOnly></div>
       <div hidden={!extra('privateHosts')}><PersonOnly><ProjectPrivateHosts key={JSON.stringify(project.privateHosts ?? [])} project={project} onChanged={onChanged} /></PersonOnly></div>
       <div hidden={!extra('routing')}><ProjectRoutingSlot projectId={project.id} /></div>

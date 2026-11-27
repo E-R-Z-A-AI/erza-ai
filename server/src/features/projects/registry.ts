@@ -67,6 +67,7 @@ const recordSchema = z.looseObject({
   autonomy: z.enum(PROJECT_AUTONOMY).optional().catch(undefined),
   unattendedWait: z.literal(true).optional().catch(undefined),
   hostChecks: z.literal(true).optional().catch(undefined),
+  openStaged: z.literal(true).optional().catch(undefined),
   privateHosts: z.array(z.string()).optional().catch(undefined),
   unattendedAllow: z.array(z.string()).optional().catch(undefined),
   isolation: z.object({ readPaths: z.array(z.string()).optional(), writePaths: z.array(z.string()).optional(), docker: z.literal(true).optional(), privateNetwork: z.array(z.string()).optional(), codexNetwork: z.boolean().optional() }).optional().catch(undefined),
@@ -105,7 +106,7 @@ interface RegistryFile { projects: ProjectRecord[]; [key: string]: unknown }
 const FILE = 'projects.json';
 const APP_ROOT = path.resolve(import.meta.dirname, '..', '..', '..', '..');
 
-export interface ProjectPatch { path?: unknown; aliases?: unknown; name?: unknown; description?: unknown; goals?: unknown; kind?: unknown; home?: unknown; keepRuntimeMcp?: unknown; area?: unknown; approvalPolicy?: unknown; retrieval?: unknown; fullAccess?: unknown; runUnreadable?: unknown; trustedScripts?: unknown; autonomy?: unknown; unattendedWait?: unknown; hostChecks?: unknown; privateHosts?: unknown; isolation?: unknown; unattendedAllow?: unknown; agile?: unknown; triggers?: unknown }
+export interface ProjectPatch { path?: unknown; aliases?: unknown; name?: unknown; description?: unknown; goals?: unknown; kind?: unknown; home?: unknown; keepRuntimeMcp?: unknown; area?: unknown; approvalPolicy?: unknown; retrieval?: unknown; fullAccess?: unknown; runUnreadable?: unknown; trustedScripts?: unknown; autonomy?: unknown; unattendedWait?: unknown; hostChecks?: unknown; openStaged?: unknown; privateHosts?: unknown; isolation?: unknown; unattendedAllow?: unknown; agile?: unknown; triggers?: unknown }
 
 export class ProjectRegistry {
   private readonly store: Store;
@@ -290,6 +291,10 @@ export class ProjectRegistry {
     if (patch.hostChecks !== undefined) {
       if (typeof patch.hostChecks !== 'boolean') throw new HttpError('hostChecks must be true or false.');
       p.hostChecks = patch.hostChecks || undefined;
+    }
+    if (patch.openStaged !== undefined) {
+      if (typeof patch.openStaged !== 'boolean') throw new HttpError('openStaged must be true or false.');
+      p.openStaged = patch.openStaged || undefined;
     }
     if (patch.privateHosts !== undefined) p.privateHosts = this.privateHostsFor(patch.privateHosts);
     if (patch.isolation !== undefined) p.isolation = this.isolationFor(id, patch.isolation);

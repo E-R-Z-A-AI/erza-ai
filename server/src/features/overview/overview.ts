@@ -21,7 +21,9 @@ export function attention(report: HarnessReport | null): Attention[] {
   if (n > 0) items.push({ severity: 'error', area: 'doctor', text: `Doctor reports ${n} error${n === 1 ? '' : 's'}; each is listed under Doctor errors.` });
   for (const t of report.tasks) {
     if (t.state === 'blocked') items.push({ severity: 'warning', area: 'tasks', text: `${t.id} is blocked: ${t.title}`, ref: t.id });
-    if (claimsDone(t.state) && t.evidence.status !== 'fresh') {
+    // Same rule as the kit's tasks check: once done, later merged work may move the same files, so only missing or failed proof counts.
+    const doneExempt = t.state === 'done' && (t.evidence.status === 'stale' || t.evidence.status === 'unknown');
+    if (claimsDone(t.state) && t.evidence.status !== 'fresh' && !doneExempt) {
       items.push({ severity: t.evidence.status === 'unknown' ? 'warning' : 'error', area: 'evidence', text: `${t.id} is in ${t.state} with ${t.evidence.status} evidence`, ref: t.id });
     }
   }

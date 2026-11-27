@@ -66,6 +66,8 @@ export interface Project {
   unattendedWait?: true;
   // Runs each kit card's own acceptance commands on this computer, outside the agent sandbox, after its branch is merged; turned on only by the person here.
   hostChecks?: true;
+  // A staged kit task opens by itself (rename, kit check, commit on the base branch) once its needs are done; off unless the person turns it on.
+  openStaged?: true;
   // What the person loosened in the agent sandbox for this project only; credentials, ERZA's data and other projects never.
   isolation?: ProjectIsolation;
   // Commands an unattended run of this project may also run, beside ACC_EXECUTOR_ALLOWLIST; never a shell or an interpreter.

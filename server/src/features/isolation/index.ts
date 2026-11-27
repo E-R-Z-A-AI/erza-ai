@@ -7,3 +7,4 @@ export { integratedIn, integrator, type IntegrateMode, type IntegrateResult } fr
 export { changedSinceBase } from './guard.ts';
 export { copyLimitItems } from './limit-items.ts';
 export { copyFinished } from './reclaim.ts';
+export { keepEvidence } from './keep-evidence.ts';

@@ -64,6 +64,7 @@ export const REMOTE_DENIED: readonly RemoteDenial[] = [
   { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => b.unattendedAllow !== undefined, what: "Changing a project's unattended commands" },
   { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => b.autonomy === 'auto' || b.autonomy === 'bypass', what: "Letting a project's agents work without asking" },
   { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => b.hostChecks === true, what: "Running a project's own tests on this computer outside the sandbox" },
+  { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => b.openStaged === true, what: 'Letting ERZA open staged kit tasks by committing to the project' },
   { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => b.keepRuntimeMcp === true, what: "Keeping the runtime's own MCP servers" },
   { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => !!b.triggers && typeof b.triggers === 'object' && Object.values(b.triggers).includes(true), what: 'Letting a project take webhooks or schedules every few minutes' },
   // A registered folder is one agents may then work in; a new general project gets a fresh empty one.

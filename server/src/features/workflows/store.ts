@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { DraftManifestResponse, ManifestDiff, ManifestView, PermissionManifest, PublishApproval } from '../../../../contracts/permissions.ts';
+import type { DraftManifestResponse, HeldVersion, ManifestDiff, ManifestView, PermissionManifest, PublishApproval } from '../../../../contracts/permissions.ts';
 import type { CanvasLayout, ValidationIssue, WorkflowClient, WorkflowDefinition, WorkflowDraft, WorkflowPin, WorkflowScopeKind, WorkflowSummary, WorkflowTeam, WorkflowVersion } from '../../../../contracts/workflows.ts';
 import type { Scope } from '../access/index.ts';
 import { HttpError } from '../../shared/http.ts';
@@ -9,6 +9,7 @@ import type { Refs } from './agent/refs.ts';
 import { validateWorkflow } from './validate.ts';
 import { canonical } from './canonical.ts';
 import { Manifests } from './permissions/service.ts';
+import { heldVersions } from './permissions/held.ts';
 import { manifestHash } from './permissions/store.ts';
 import { PERMISSION_MIGRATIONS } from './permissions/migrations.ts';
 
@@ -213,6 +214,10 @@ export class WorkflowStore {
     this.rev++;
     this.deps.published(id, versionId);
     return (await this.get(id)).workflow;
+  }
+
+  async heldVersions(workflowId?: string): Promise<HeldVersion[]> {
+    return heldVersions(await this.db(), this.manifests, workflowId);
   }
 
   async manifestOfVersion(id: string, versionId: string): Promise<ManifestView> {

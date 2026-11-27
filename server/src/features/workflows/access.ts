@@ -23,6 +23,7 @@ export const workflowsAccess: AccessTable = {
   'POST /api/workflows/:wid/publish': { action: 'workflows.change' },
   'GET /api/workflows/:wid/manifest': { action: 'workflows.read' },
   'GET /api/workflows/:wid/versions/:vid/manifest': { action: 'workflows.read' },
+  'GET /api/workflows/:wid/held-version': { action: 'workflows.read' },
   'POST /api/workflows/:wid/versions/:vid/approve': { action: 'workflows.approve' },
   'GET /api/workflows/:wid/tests': { action: 'workflows.read' },
   'PUT /api/workflows/:wid/tests': { action: 'workflows.change' },

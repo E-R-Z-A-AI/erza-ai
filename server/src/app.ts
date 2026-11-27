@@ -26,7 +26,7 @@ import { homeRoutes } from './features/home/index.ts';
 import { readHeadSha } from './shared/git-head.ts';
 import { EventBus, HeadWatcher, eventRoutes } from './features/events/index.ts';
 import { InboxMarks, InboxNotes, inboxReader, inboxRoutes, type InboxRouteDeps } from './features/inbox/index.ts';
-import { changedSinceBase, gitRunner, integratedIn, integrator, Isolation, isolationRoutes, withIsolation } from './features/isolation/index.ts';
+import { changedSinceBase, copyFinished, copyLimitItems, gitRunner, integratedIn, integrator, Isolation, isolationRoutes, withIsolation } from './features/isolation/index.ts';
 import { ScopeApprovals, scopeApprovalRoutes, scopeInboxItems } from './features/scope-approval/index.ts';
 import { dataGuardRoutes } from './features/data-guard/index.ts';
 import { EXECUTOR_RUNTIME, Executor, checkMcpCall, checkReadPaths, codeReadAllowed, executorRoutes, mcpProxyRoutes, proxySpecs, withExecutor } from './features/executor/index.ts';
@@ -93,7 +93,7 @@ import { TrialMarks, trialRoutes } from './features/trial/index.ts';
 import { ExportService, Importer, exportRoutes, workflowExportOf } from './features/export/index.ts';
 import { externalImportOf, externalImportRoutes, type ExternalImports } from './features/external-import/index.ts';
 import { DeliveryService, DeliveryStore, deliveryRoutes } from './features/delivery/index.ts';
-import { type SessionStepTeam, approvalCards, approvalItems, workflowCel, chatHookRoutes, chatRoutes, draftRoutes, knowledgeSourceRoutes, resumeRoutes, createWorkflowRuns, runRoutes, projectWorkflowRoutes, toolRoutes, webhookRoutes, workflowAgentRoutes, workflowRoutes, workflowTeamRoutes, workflowLoopRoutes, workflowSdlcRoutes, checkDoneWhen, KitStore, Manifests, modelProblem, PublishGate, workflowTestRoutes, WorkflowRemoval, WorkflowStore, WorkflowTestStore, type ApprovalLook, type WorkflowRuns } from './features/workflows/index.ts';
+import { TERMINAL, heldVersionItems, type SessionStepTeam, approvalCards, approvalItems, workflowCel, chatHookRoutes, chatRoutes, draftRoutes, knowledgeSourceRoutes, resumeRoutes, createWorkflowRuns, runRoutes, projectWorkflowRoutes, toolRoutes, webhookRoutes, workflowAgentRoutes, workflowRoutes, workflowTeamRoutes, workflowLoopRoutes, workflowSdlcRoutes, checkDoneWhen, KitStore, Manifests, modelProblem, PublishGate, workflowTestRoutes, WorkflowRemoval, WorkflowStore, WorkflowTestStore, type ApprovalLook, type WorkflowRuns } from './features/workflows/index.ts';
 import { actionRoutes, settlesAtEnd, catalogueDeps, egressRefusal, ExposureStore, formRoutesFor, inboundV2, workflowExposure, placementRefusal, placementSentence, runTrace, traceStepPage } from './features/workflows/index.ts';
 import { scopeHolds, sessionUse } from './features/sessions/index.ts';
 
@@ -774,6 +774,10 @@ export function createApp(deps: AppDeps): Hono {
   app.route('/', workspaceRoutes({ config, workspaces }));
   app.route('/', homeRoutes({ ...overview, counted, workspaces, registry, reports: operations, library, connections, scheduleAttention: () => deps.schedules.attention(registry) }));
   const openApprovals = async (page: { limit?: number; after?: { createdAt: string; id: string } } = { limit: config.workflowInboxPage }) => approvalCards(await deps.workflowRuns.runs.openIn(PERSONAL_SCOPE, page), await deps.approvalLook());
+  deps.isolation.reclaimWhen(copyFinished({
+    runEnded: async (id) => { const run = await deps.workflowRuns.runs.get(id); return !run || TERMINAL.includes(run.status); },
+    sessionEnded: (id) => { const s = sessions.get(id); return s !== undefined && !isActiveSession(s.status); },
+  }));
   const inboxDeps: InboxRouteDeps = {
     config, marks: deps.inboxMarks, reports: operations, connections,
     projects: () => registry.list(),
@@ -791,6 +795,8 @@ export function createApp(deps: AppDeps): Hono {
     docDrafts: () => deps.kit.drafts.list(),
     backgroundConsents: () => deps.background.inboxItems(),
     improvementProposals: () => deps.improvement.inboxItems(),
+    copyLimit: () => copyLimitItems(deps.isolation, config.evidenceShown),
+    heldVersions: async () => (deps.databases.exists() ? heldVersionItems(await deps.workflows.heldVersions()) : []),
     boardProposals: async () => (deps.databases.exists() ? [...await proposalInboxItems(deps.board, (id) => registry.get(id)?.name ?? null), ...await scopeInboxItems(scopeApprovals, (id) => registry.get(id)?.name ?? null)] : []),
     storeRecoveries: () => deps.databases.recovery(),
     notes: () => deps.inboxNotes.items(),

@@ -15,6 +15,7 @@ import { gitRunner, ok, readGitdir, said, worktreeGit, type Git } from './git.ts
 import { IsolationRecords } from './records.ts';
 import { readReview } from './review.ts';
 import { seedBuildOutputs } from './seed.ts';
+import { keepReason, type FinishedCheck } from './reclaim.ts';
 import { carryUncommitted } from './uncommitted.ts';
 import { runBranchCopy, throwawayCopy, type CopyPlace, type DisposableCopy } from './throwaway.ts';
 import { branchWords, cwdIn, type CardBranch } from './names.ts';
@@ -37,6 +38,7 @@ export class Isolation {
   private preparing: Promise<unknown> = Promise.resolve();
   private disposable = 0;
   private readonly locks = new Map<string, Promise<unknown>>();
+  private finished: FinishedCheck = () => false;
 
   constructor(config: Config, store: Store, audit: Audit = () => {}, projects: () => KnownProject[] = () => []) {
     this.config = config;
@@ -137,9 +139,41 @@ export class Isolation {
     const top = await this.git(project.path, ['rev-parse', '--show-toplevel']);
     if (top.outcome === 'not-found') throw new HttpError(`git was not found ('${this.config.git}'), so no separate copy can be made.`, 409);
     if (!ok(top)) throw new HttpError(`${project.name} is not a git repository, so it cannot run in a separate copy. Start the session without that option.`, 409);
+    if (this.records.all().filter((w) => w.state === 'active').length + this.disposable >= this.config.isolationWorktreeLimit) await this.reclaim();
     const active = this.records.all().filter((w) => w.state === 'active').length + this.disposable;
-    if (active >= this.config.isolationWorktreeLimit) throw new HttpError(`${active} separate copies exist, the limit is ${this.config.isolationWorktreeLimit}. Merge, keep or discard one from its session first.`, 409);
+    if (active >= this.config.isolationWorktreeLimit) {
+      const full = await this.atLimit();
+      const shown = (full?.copies ?? []).slice(0, this.config.evidenceShown).map((c) => `${c.branch} (${c.why})`);
+      const more = (full?.copies.length ?? 0) - shown.length;
+      this.note('app', 'copy limit reached', project.id, undefined, `${active} of ${this.config.isolationWorktreeLimit}: ${shown.join('; ')}`, 'refused');
+      throw new HttpError(`${active} separate copies exist, the limit is ${this.config.isolationWorktreeLimit}. None could be discarded automatically: ${shown.join('; ')}${more > 0 ? `; and ${more} more` : ''}. Merge, keep or discard one from its session first.`, 409);
+    }
     return { dir, repo: path.resolve(top.stdout.trim()) };
+  }
+
+  // Which sessions are over is the composition root's knowledge; until it says, no copy is ever reclaimed.
+  reclaimWhen(finished: FinishedCheck): void { this.finished = finished; }
+
+  // At the limit, a copy whose session is over, whose commits are all in the branch it came from and whose folder is clean has nothing to lose.
+  private async reclaim(): Promise<void> {
+    const git = this.git;
+    for (const w of this.records.all().filter((c) => c.state === 'active')) {
+      if (this.records.all().filter((c) => c.state === 'active').length + this.disposable < this.config.isolationWorktreeLimit) return;
+      await this.exclusive(w.sessionId, async () => {
+        const held = this.records.get(w.sessionId);
+        if (!held || held.state !== 'active' || await keepReason(git, this.config, held, this.finished)) return;
+        const done = await this.discard(w.sessionId, 'app');
+        this.note('app', 'copy reclaimed at the limit', w.projectId, w.sessionId, `${w.branch}: session over, branch merged, folder clean. ${done.message}`, 'discarded');
+      }).catch(() => undefined);
+    }
+  }
+
+  // Null below the limit; at it, every copy with why it stays.
+  async atLimit(): Promise<{ limit: number; since: string; copies: { branch: string; why: string }[] } | null> {
+    const copies = this.active();
+    if (copies.length + this.disposable < this.config.isolationWorktreeLimit) return null;
+    const why = await Promise.all(copies.map(async (w) => (await keepReason(this.git, this.config, w, this.finished)) ?? 'merged and clean, safe to discard'));
+    return { limit: this.config.isolationWorktreeLimit, since: copies.map((w) => w.createdAt).sort().at(-1) ?? new Date().toISOString(), copies: copies.map((w, i) => ({ branch: w.branch, why: why[i]! })) };
   }
 
   // Copies made for workflow item runs, for the integration step to check a branch against.

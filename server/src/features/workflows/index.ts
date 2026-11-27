@@ -56,6 +56,7 @@ export { draftRoutes } from './draft/routes.ts';
 export { knowledgeSourceRoutes } from './knowledge-routes.ts';
 export { needsOf, personaNeedsOf, PROFILE_PLACEHOLDER, reviewPlaceholder } from './draft/needs.ts';
 export { manifestHash } from './permissions/store.ts';
+export { heldVersionItems, widenedWords } from './permissions/held-items.ts';
 export { connectionPlaceholder } from './connection-need.ts';
 export { runTrace, traceStepPage } from './engine/trace.ts';
 export { PublishGate } from './tests/gate.ts';

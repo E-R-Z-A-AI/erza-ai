@@ -30,6 +30,8 @@ export interface InboxSources {
   backgroundConsents?: () => Promise<InboxItem[]>;
   improvementProposals?: () => Promise<InboxItem[]>;
   boardProposals?: () => Promise<InboxItem[]>;
+  copyLimit?: () => Promise<InboxItem[]>;
+  heldVersions?: () => Promise<InboxItem[]>;
   // A store that could not be opened and was set aside: the notice stays until it is dismissed.
   storeRecoveries?: () => RecoveryEntry[];
 }
@@ -49,6 +51,8 @@ export function inboxSources(deps: InboxSources, recentDays: number, answerTiers
     ...(deps.backgroundConsents ? [{ kind: 'background' as const, read: deps.backgroundConsents }] : []),
     ...(deps.improvementProposals ? [{ kind: 'proposal' as const, read: deps.improvementProposals }] : []),
     ...(deps.boardProposals ? [{ kind: 'proposal' as const, read: deps.boardProposals }] : []),
+    ...(deps.heldVersions ? [{ kind: 'approval' as const, read: deps.heldVersions }] : []),
+    ...(deps.copyLimit ? [{ kind: 'health' as const, read: deps.copyLimit }] : []),
     ...(deps.workflowApprovals ? [{ kind: 'approval' as const, read: deps.workflowApprovals }] : []),
     { kind: 'approval', read: () => approvals(sessions(), deps.events, answerTiers, ctx, (id, asking) => (approvalTimeoutMs > 0 ? deps.approvalWaitMs?.(id, asking) ?? approvalTimeoutMs : 0)) },
     { kind: 'approval', read: () => unreviewedProjects(deps.unreviewed()) },

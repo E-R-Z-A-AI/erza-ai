@@ -42,6 +42,8 @@ export interface PermissionManifest {
 
 export interface ManifestDiff { widened: (keyof PermissionManifest)[]; added: Partial<PermissionManifest> }
 export interface ManifestApproval { versionId: string; hash: string; approvedBy: string; approvedAt: string; widened: (keyof PermissionManifest)[]; threeWayOff: boolean }
+// A saved version that reaches more than the one running and waits for a person.
+export interface HeldVersion { workflowId: string; workflowName: string; versionId: string; number: number; hash: string; diff: ManifestDiff; since: string }
 export type PublishApproval = 'granted' | 'required';
 export interface ManifestView { manifest: PermissionManifest; hash: string; approval: ManifestApproval | null }
 export interface DraftManifestResponse { manifest: PermissionManifest; hash: string; diff: ManifestDiff }

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ButtonHTMLAttributes } from 'react';
 import { openSessionNext, takeFocus } from '../../shared/draft.ts';
 import { agentOptions } from '../agents/index.ts';
 import type { AgentProfilesResponse, CapabilitiesResponse, PersonasResponse } from '../../../../contracts/api.ts';
+import type { HeldVersion } from '../../../../contracts/permissions.ts';
 import type { CanvasNote, NodeInfo, NodeRegistryResponse, ValidationIssue, WorkflowDefinition, WorkflowPublishResponse, WorkflowToolsResponse, WorkflowVersion } from '../../../../contracts/workflows.ts';
 import { api } from '../../shared/api.ts';
 import { CAPABILITIES_PATH } from '../../shared/capabilities.ts';
@@ -61,6 +62,7 @@ export function Builder({ projectId, workflowId, nodeId, onBack, onConnect }: { 
   const nameOf = useManifestNames();
   const tools = useResource<WorkflowToolsResponse>('/api/workflow-tools').data ?? null;
   const versions = useResource<{ versions: VersionRow[] }>(`/api/workflows/${encodeURIComponent(workflowId)}/versions`);
+  const held = useResource<{ held: HeldVersion | null }>(`/api/workflows/${encodeURIComponent(workflowId)}/held-version`);
   const run = useRun(workflowId);
   const [testing, setTesting] = useState(false);
   useEffect(() => {
@@ -237,6 +239,7 @@ export function Builder({ projectId, workflowId, nodeId, onBack, onConnect }: { 
       else toast({ title: `Published version ${r.version.number}` });
       await d.reload();
       await versions.reload();
+      await held.reload();
     } catch (e) {
       if ((e as { code?: string }).code === 'workflow-tests-failed') { setGate((e as Error).message); setTesting(true); } else toastError('Not published', e);
       await d.reload();
@@ -297,6 +300,7 @@ export function Builder({ projectId, workflowId, nodeId, onBack, onConnect }: { 
         {!may('change') && !system && <Notice tone="neutral" title="You can look at this workflow but not change it">Ask {owner}, who owns it, to give you edit access.</Notice>}
         {d.saveError && <Notice tone="bad" title="The draft was not saved" onRetry={() => void d.flushNow()}>{d.saveError}</Notice>}
         {gate && <Notice tone="bad" title="Not published: a test failed" action={<Button onClick={() => void publish(true)}>Publish anyway</Button>}>{gate} Fix the workflow or the test, or publish anyway; that is recorded in the audit log.</Notice>}
+        {held.data?.held && !approval && <Notice tone="warn" title={`Version ${held.data.held.number} waits for your approval`} action={<Button onClick={() => { const h = held.data!.held!; setApproval({ workflowId, versionId: h.versionId, number: h.number, hash: h.hash, lines: manifestLines(h.diff.added, nameOf) }); }}>Review and approve</Button>}>It is saved but not live; version {publishedNumber ?? 'none'} keeps running. It reaches more: {manifestLines(held.data.held.diff.added, nameOf).join(' ')}</Notice>}
         {refused && <Notice tone="bad" title={`Fix ${refused.length === 1 ? 'this error' : `these ${refused.length} errors`} before publishing`}>It is listed under Problems on the right.</Notice>}
       </div>
       <div className="relative flex min-h-0 flex-1 max-lg:flex-col">
@@ -330,7 +334,7 @@ export function Builder({ projectId, workflowId, nodeId, onBack, onConnect }: { 
         )}
       </div>
       <DeleteWorkflow workflow={deleting ? { id: workflowId, name: workflow.name } : null} onClose={() => setDeleting(false)} onDeleted={onBack} />
-      <ApproveDialog pending={approval} onClose={() => setApproval(null)} onApproved={() => { setApproval(null); toast({ title: 'Approved and live' }); void d.reload(); void versions.reload(); }} />
+      <ApproveDialog pending={approval} onClose={() => setApproval(null)} onApproved={() => { setApproval(null); toast({ title: 'Approved and live' }); void d.reload(); void versions.reload(); void held.reload(); }} />
       <DeliveryDialog workflowId={workflowId} open={clients} onClose={() => setClients(false)} />
       <ExportDialog workflowId={workflowId} name={workflow.name} versions={(versions.data?.versions ?? []).map((v) => ({ id: v.id, number: v.number }))} current={publishedId} open={exporting} onClose={() => setExporting(false)} />
       <HistoryDialog workflowId={workflowId} open={history} current={publishedId} canChange={may('change') && !system} onClose={() => setHistory(false)} onRolledBack={() => { void d.reload(); }} />

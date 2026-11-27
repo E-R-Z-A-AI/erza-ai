@@ -88,7 +88,7 @@ describe('refusals', () => {
 
   it('refuses a copy beyond the limit', async () => {
     const c = await setup({ ACC_ISOLATION_WORKTREE_LIMIT: '1' });
-    await isolated(c, () => {});
+    await isolated(c, (root) => write(path.join(root, 'work.txt'), 'unsaved'));
     const over = await start(c);
     expect(over.status).toBe(409);
     expect(over.body.error).toMatch(/limit is 1/);
@@ -97,6 +97,7 @@ describe('refusals', () => {
 
   it('holds the limit when several copies are asked for at once', async () => {
     const c = await setup({ ACC_ISOLATION_WORKTREE_LIMIT: '1' });
+    script.work = (root) => write(path.join(root, 'work.txt'), 'unsaved');
     const all = await Promise.all([start(c), start(c), start(c)]);
     expect(all.filter((r) => r.status === 409)).toHaveLength(2);
     expect(worktreeCount(c.repo)).toBe(2);

@@ -158,7 +158,7 @@ export function seedDashboardHistory(dataDir: string, options: HistoryOptions = 
   const skills = library.all();
   const skill = (name: string) => skills.find((s) => s.name === name)!;
 
-  const home = path.join(dataDir, 'seed-projects');
+  const home = path.join(config.projectsHome, 'seed-projects');
   const specs = [
     { folder: 'checkout-service', name: 'checkout-service', software: true, description: 'The order and payment API.', weight: 0.42, skills: ['code-review', 'release-notes', 'dependency-audit'] },
     { folder: 'erza-web', name: 'erza-web', software: true, description: 'The web app.', weight: 0.3, skills: ['code-review'] },

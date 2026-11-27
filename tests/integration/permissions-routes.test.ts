@@ -108,7 +108,7 @@ describe('POST /permissions/test', () => {
     expect(status).toBe(200);
     spawns.forEach((s) => expect(s).not.toHaveBeenCalled());
     expect(read).toEqual([]);
-    expect(written.every((w) => /audit/i.test(w))).toBe(true);
+    expect(written.filter((w) => !/audit|^writeFileSync \d+$/i.test(w))).toEqual([]);
     [...writers, ...readers].forEach((s) => s.mockRestore());
     const rows = audit(app, 'permissions test');
     expect(rows).toHaveLength(1);

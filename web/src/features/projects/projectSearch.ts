@@ -1,4 +1,5 @@
 import type { ScopedValue } from '../../../../contracts/api.ts';
+import { hasWords as hit } from '../../shared/searchWords.ts';
 
 export type ExtraGroup = 'isolation' | 'triggers' | 'autonomy' | 'hostChecks' | 'unattendedWait' | 'privateHosts' | 'routing';
 
@@ -11,9 +12,6 @@ export const EXTRA_WORDS: Record<ExtraGroup, string> = {
   privateHosts: 'workflow steps on your network private addresses hosts localhost dev server home manifest browser',
   routing: 'routing models agents tier tiers which model picks cheapest strongest policy override',
 };
-
-const norm = (text: string) => text.toLowerCase();
-const hit = (haystack: string, words: string) => !words || words.split(/\s+/).every((w) => norm(haystack).includes(w));
 
 export const matchesExtra = (group: ExtraGroup, words: string) => hit(EXTRA_WORDS[group], words);
 export const matchesRow = (row: ScopedValue, words: string) => hit(`${row.id} ${row.label} ${row.shown}`, words);

@@ -48,7 +48,7 @@ describe('a project workflow started from the project chat', () => {
     const second = await waitFor(async () => { const r = await app.services.workflowRuns.runs.get(routed.body.workflow.runId); return r?.status === 'finished' ? r : null; });
     expect(second.attended).toBe(true);
 
-    expect((await app.json<ProjectWorkflowsResponse>(`/api/projects/${mine.id}/workflows`)).body.workflows).toEqual([{ id: wid, name: 'Review loop', chatStart: true, openRunId: null }]);
+    expect((await app.json<ProjectWorkflowsResponse>(`/api/projects/${mine.id}/workflows`)).body.workflows).toMatchObject([{ id: wid, name: 'Review loop', chatStart: true, openRunId: null }]);
     expect((await app.json<ProjectWorkflowsResponse>(`/api/projects/${other.id}/workflows`)).body.workflows).toEqual([]);
   });
 

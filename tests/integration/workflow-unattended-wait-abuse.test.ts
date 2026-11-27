@@ -63,7 +63,7 @@ describe('AC-S41: waiting allows nothing by itself', () => {
     app.sessions.cancel(id, 'person');
   });
 
-  it('a risky kind sent to Telegram is Reject only unless enabled per kind, and a flagged command is not allowed from a phone', async () => {
+  it('a risky kind sent to Telegram is Deny only unless enabled per kind, and a flagged command is not allowed from a phone', async () => {
     const tg = fakeTelegramApi();
     const url = await tg.listen();
     const app = makeApp({ ...REMOTE, ACC_REMOTE_FULL: '0', ACC_EGRESS_PRIVATE_HOSTS: '127.0.0.1', ACC_APPROVAL_CHANNEL_API_URL: url, ACC_APPROVAL_CHANNEL_POLL_PAUSE_MS: '100', ACC_APPROVAL_CHANNEL_POLL_SECONDS: '0', ACC_VAULT_PASSPHRASE: 'test passphrase' }, [asker]);
@@ -79,7 +79,7 @@ describe('AC-S41: waiting allows nothing by itself', () => {
     const id = workflowSession(app, p.id);
     const [ask] = await pendings(app, id, 1);
     const sent = await waitFor(async () => tg.of('sendMessage').find((c) => c.body.text?.includes('rm -rf build')));
-    expect((sent.body.reply_markup?.inline_keyboard?.[0] ?? []).map((k: { text: string }) => k.text)).toEqual(['Reject']);
+    expect((sent.body.reply_markup?.inline_keyboard?.[0] ?? []).map((k: { text: string }) => k.text)).toEqual(['Deny']);
     expect(app.config.approvalChannelAllow['run-code']).toBe(false);
     expect(ask.danger).toBeTruthy();
     expect((await app.request(`/api/sessions/${id}/approvals/${ask.approvalId}`, { method: 'POST', body: { decision: 'allow' }, ...fromPhone })).status).toBe(403);

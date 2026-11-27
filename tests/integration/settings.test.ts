@@ -202,10 +202,12 @@ describe('whisper model choice', () => {
 
   it('swaps the -m path when the service starts, and refuses a name that is gone', () => {
     const dir = folder();
-    const args = (chosen?: string) => loadConfig({ ...isolatedEnv(tempDir('cfg')), ...env(dir), ...(chosen ? { ACC_VOICE_WHISPER_MODEL: chosen } : {}) }).services[0]!.args;
+    const load = (chosen?: string) => loadConfig({ ...isolatedEnv(tempDir('cfg')), ...env(dir), ...(chosen ? { ACC_VOICE_WHISPER_MODEL: chosen } : {}) });
+    const args = (chosen?: string) => load(chosen).services[0]!.args;
+    const refused = (chosen: string) => expect(load(chosen)).toMatchObject({ services: [], skippedServices: [{ name: 'whisper', reason: expect.stringContaining('ACC_VOICE_WHISPER_MODEL') }] });
     expect(args()).toEqual(['-m', path.join(dir, 'ggml-turbo-q5_0.bin'), '--port', '8178']);
     expect(args('ggml-large-v3-q5_0.bin')).toEqual(['-m', path.join(dir, 'ggml-large-v3-q5_0.bin'), '--port', '8178']);
-    expect(() => args('ggml-gone.bin')).toThrow(/ACC_VOICE_WHISPER_MODEL/);
-    expect(() => args('..\ggml-turbo-q5_0.bin')).toThrow(/ACC_VOICE_WHISPER_MODEL/);
+    refused('ggml-gone.bin');
+    refused('..\ggml-turbo-q5_0.bin');
   });
 });

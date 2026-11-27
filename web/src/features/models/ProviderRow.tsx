@@ -23,8 +23,8 @@ function statusOf(p: ProviderView): StateLook {
 }
 
 // One provider: what it is in a line, one status, the one step it needs (consent, then a test, then a category), facts folded away.
-export function ProviderRow({ provider: p, storedKeys, docs, categories, onChange, onEdit, onUse }: {
-  provider: ProviderView; storedKeys: boolean; docs: string | null; categories: ModelCategoryView[];
+export function ProviderRow({ provider: p, hidden, storedKeys, docs, categories, onChange, onEdit, onUse }: {
+  provider: ProviderView; hidden: boolean; storedKeys: boolean; docs: string | null; categories: ModelCategoryView[];
   onChange: (next: ProvidersResponse) => void; onEdit: () => void; onUse: (category: ModelCategory, providerId: string) => Promise<void>;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -98,7 +98,7 @@ export function ProviderRow({ provider: p, storedKeys, docs, categories, onChang
             : <NextStep note={p.health.detail} />;
 
   return (
-    <li id={providerAnchor(p.id)} className="space-y-3 px-4 py-3">
+    <li id={providerAnchor(p.id)} hidden={hidden} className="space-y-3 px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
           <Bidi as="div" className="text-item font-semibold text-ink">{p.label}</Bidi>

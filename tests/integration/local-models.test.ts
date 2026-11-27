@@ -164,7 +164,7 @@ describe('testing a model for agent work, and the agent the guided flow creates'
 
   it('creates the provider once and a Codex profile pointed at its OpenAI-compatible address, ready to use', async () => {
     const ollama = await fake(responses([{ type: 'function_call', name: 'ping' }]));
-    const app = makeApp();
+    const app = makeApp({ ACC_CODEX_PATH: process.execPath });
     const provider = await addProvider(app, { label: 'Ollama on this computer', protocol: 'ollama', baseUrl: ollama, key: { kind: 'none' } });
     const tested = await send<AgentProbeResponse>(app, '/api/agents/probe', { providerId: provider.id, model: 'qwen3:8b' });
     expect(tested.body.ok).toBe(true);

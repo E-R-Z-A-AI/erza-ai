@@ -54,7 +54,7 @@ describe('workflow runs over HTTP', () => {
 
       const inbox = (await app.json<InboxResponse>('/api/inbox')).body;
       const item = inbox.items.find((i) => i.id.startsWith('workflow-approval:'))!;
-      expect(item).toMatchObject({ kind: 'approval', title: 'Release notes: approve', detail: 'Approve the draft?\ndraft: a draft of the notes', open: { view: 'workflows', workflowId, focus: id }, action: { label: 'Approve', method: 'POST' } });
+      expect(item).toMatchObject({ kind: 'approval', title: 'Release notes: approve', detail: 'Approve the draft?\ndraft: a draft of the notes', open: { view: 'workflows', workflowId, focus: id }, action: { label: 'Allow', method: 'POST' } });
       expect((await app.json('/api/inbox/dismiss', { method: 'POST', body: { id: item.id } })).status).toBe(409);
 
       expect((await app.json(item.action!.path, { method: 'POST', body: { decision: 'maybe' } })).status).toBe(400);

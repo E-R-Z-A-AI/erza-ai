@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { CatalogEntry, CatalogResponse, CatalogRuntime } from '../../../../contracts/api.ts';
+import { hasWords } from '../../shared/searchWords.ts';
 import { settings } from '../../shared/settings.ts';
 import { Button, Notice, Panel } from '../../shared/ui.tsx';
 import { useResource } from '../../shared/useResource.ts';
@@ -10,11 +11,12 @@ const PROVIDER_NAME: Record<string, string> = { anthropic: 'Anthropic', openai: 
 const yesNo = (v: boolean | null) => (v === null ? unknown : v ? 'yes' : 'no');
 const money = (e: CatalogEntry) => (e.price ? `${e.price.inPerM ?? unknown} in / ${e.price.outPerM ?? unknown} out per 1M` : unknown);
 
-export function CatalogSection() {
+export function CatalogSection({ words }: { words: string }) {
   const { data, error } = useResource<CatalogResponse>('/api/models/catalog');
   const [all, setAll] = useState(false);
   if (error) return <Notice tone="bad" title="The model catalog did not load">{error}</Notice>;
   if (!data) return null;
+  const entries = data.entries.filter((e) => hasWords(`${e.id} ${(e.aliases ?? []).join(' ')} ${e.provider} ${PROVIDER_NAME[e.provider] ?? ''} ${e.runtimes.map((r) => RUNTIME_NAME[r]).join(' ')} ${e.tier ?? ''}`, words));
   return (
     <Panel label="Model catalog" title="Model catalog">
       <p className="border-b border-rule px-4 py-2.5 text-body text-muted">
@@ -22,7 +24,7 @@ export function CatalogSection() {
       </p>
       {data.problem && <Notice tone="bad" title="Catalog file not used">{data.problem}</Notice>}
       <ul className="divide-y divide-rule">
-        {(all ? data.entries : data.entries.slice(0, settings.catalogRowsShown)).map((e) => (
+        {(all || words ? entries : entries.slice(0, settings.catalogRowsShown)).map((e) => (
           <li key={`${e.provider}/${e.id}`} className="px-4 py-2.5 text-body">
             <p className="font-medium text-ink">{e.id} <span className="font-normal text-muted">{PROVIDER_NAME[e.provider] ?? e.provider}{e.local ? ', on this computer' : ''}</span></p>
             <p className="text-meta text-muted">
@@ -36,7 +38,8 @@ export function CatalogSection() {
           </li>
         ))}
       </ul>
-      {!all && data.entries.length > settings.catalogRowsShown && (
+      {!!words && !entries.length && <p className="px-4 py-4 text-body text-muted">No setting matches. Try fewer words.</p>}
+      {!all && !words && data.entries.length > settings.catalogRowsShown && (
         <div className="border-t border-rule px-4 py-2.5"><Button tone="quiet" onClick={() => setAll(true)}>Show all {data.entries.length} models</Button></div>
       )}
     </Panel>

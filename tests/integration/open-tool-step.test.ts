@@ -10,7 +10,7 @@ const start = (app: ReturnType<typeof makeApp>) => async (name: string) => {
 };
 
 describe('a session that ends with a tool call still open', () => {
-  it('closes the step as ended without a result, on completion and on failure', async () => {
+  it('closes the step without a result, on completion and on failure', async () => {
     let ok = true;
     const open = scriptedProvider('open', async (ctx) => {
       ctx.emit({ kind: 'tool', phase: 'call', toolId: 'a', name: 'run_command', summary: 'Get-ChildItem' });
@@ -26,7 +26,7 @@ describe('a session that ends with a tool call still open', () => {
       expect(r.status).toBe(expected);
       const results = r.events.filter((e) => e.kind === 'tool' && e.phase === 'result');
       expect(results.map((e) => e.kind === 'tool' && e.toolId)).toEqual(['b', 'a']);
-      expect(results[1]).toMatchObject({ toolId: 'a', name: 'run_command', isError: true, output: expect.stringContaining('ended before') });
+      expect(results[1]).toMatchObject({ toolId: 'a', name: 'run_command', isError: expected === 'failed', output: expect.stringContaining(expected === 'failed' ? 'ended before' : 'No result') });
       expect(r.events.findLast((e) => e.kind === 'tool')!.seq).toBeLessThan(r.events.findLast((e) => e.kind === 'status')!.seq);
     }
   });

@@ -82,7 +82,7 @@ describe('talking with ERZA from Telegram', () => {
     w.chat.replies.push(routed('session', 'project:Shop'));
     w.say('delete the old logs folder in Shop');
     const card = await waitFor(async () => w.sent().find((b) => b.reply_markup && b.text?.includes('delete the old logs folder')));
-    expect(keys(card).map((k) => k.text)).toEqual(['Reject']);
+    expect(keys(card).map((k) => k.text)).toEqual(['Deny']);
     expect(card.text).toContain('off because it would delete');
     await settled(1_500);
     expect(w.app.sessions.list(w.project.id)).toEqual([]);
@@ -96,7 +96,7 @@ describe('talking with ERZA from Telegram', () => {
     w.chat.replies.push(routed('session', 'project:Shop'));
     w.say('delete the old logs folder in Shop');
     const card = await waitFor(async () => w.sent().find((b) => b.reply_markup && b.text?.includes('delete the old logs folder')));
-    expect(keys(card).map((k) => k.text)).toEqual(['Approve', 'Reject']);
+    expect(keys(card).map((k) => k.text)).toEqual(['Allow', 'Deny']);
     w.tap(keys(card)[0].callback_data);
     const confirm = await waitFor(async () => w.sent().find((b) => b.text?.startsWith('Confirm before it runs')));
     expect(confirm.text).toContain('Approving will: Start a session in Shop: delete the old logs folder in Shop');
@@ -114,7 +114,7 @@ describe('talking with ERZA from Telegram', () => {
     w.chat.replies.push(routed('session', 'project:Shop'));
     w.say('summarise the parser in Shop');
     const card = await waitFor(async () => w.sent().find((b) => b.reply_markup && b.text?.includes('summarise the parser')));
-    expect(keys(card).map((k) => k.text)).toEqual(['Approve', 'Reject']);
+    expect(keys(card).map((k) => k.text)).toEqual(['Allow', 'Deny']);
     await settled(2_000);
     expect(w.app.sessions.list(w.project.id)).toEqual([]);
   }, 60_000);

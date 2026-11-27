@@ -6,7 +6,7 @@ import { PolicyEditors, RuleEditors } from '../sessions/index.ts';
 import { LINK } from './Change.tsx';
 import { LAYER_TITLE } from './copy.ts';
 
-interface Props { view: LayerView; project: ProjectListItem; onChanged: () => void; decided: boolean; mark: string | null; open: boolean }
+interface Props { view: LayerView; project: ProjectListItem; onChanged: () => void; decided: boolean; mark: string | null; open: boolean; hidden: boolean }
 
 const WORDS: Record<PermissionLayer, { link?: [string, (id: string) => string] }> = {
   floor: {},
@@ -17,7 +17,7 @@ const WORDS: Record<PermissionLayer, { link?: [string, (id: string) => string] }
   rule: {},
 };
 
-export function LayerCard({ view, project, onChanged, decided, mark, open }: Props) {
+export function LayerCard({ view, project, onChanged, decided, mark, open, hidden }: Props) {
   const [editing, setEditing] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const marked = useRef<HTMLLIElement>(null);
@@ -34,7 +34,7 @@ export function LayerCard({ view, project, onChanged, decided, mark, open }: Pro
   useEffect(() => { if (open) setEditing(true); }, [open]);
 
   return (
-    <li>
+    <li hidden={hidden}>
       <section id={id} aria-labelledby={`${id}-h`} className={cx('rounded-panel border bg-paper px-4 py-3', decided ? 'border-live ring-2 ring-live/40' : 'border-rule')}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span aria-hidden className="grid size-6 place-items-center rounded-full bg-sunk text-meta font-semibold tabular-nums">{view.order}</span>

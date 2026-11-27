@@ -14,7 +14,11 @@ const flow = (readPaths: string[], projectId?: string): WorkflowDefinition => ({
 });
 
 const open: TestApp[] = [];
-afterEach(async () => { await Promise.all(open.splice(0).map((a) => a.services.databases.close())); });
+const saved = { APPDATA: process.env.APPDATA, LOCALAPPDATA: process.env.LOCALAPPDATA };
+afterEach(async () => {
+  for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  await Promise.all(open.splice(0).map((a) => a.services.databases.close()));
+});
 
 async function publish(app: TestApp, def: WorkflowDefinition) {
   const created = (await app.json<WorkflowResponse>('/api/workflows', { method: 'POST', body: { name: 'Reads' } })).body;
@@ -32,6 +36,8 @@ describe('a code step\'s read paths when the workflow is published', () => {
   });
 
   it('refuses a folder outside the workflow\'s project, and publishes one inside it', async () => {
+    // The temp folder lives under the app-data root, which is always denied; point that root elsewhere for this test.
+    process.env.APPDATA = process.env.LOCALAPPDATA = tempDir('code-read-appdata');
     const app = makeApp();
     open.push(app);
     const repo = tempDir('code-read-project');

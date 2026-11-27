@@ -19,8 +19,8 @@ describe('every reader of open cards sees what the board holds (AC-5)', () => {
       expect(home.projects.find((p) => p.project.id === w.projectId)!.openItems).toBe(2);
       const inbox = (await w.app.json<InboxResponse>('/api/inbox')).body;
       const item = inbox.items.find((i) => i.kind === 'card')!;
-      expect(item).toMatchObject({ id: `card:${w.projectId}:${b.id}`, action: { method: 'POST', path: `/api/projects/${w.projectId}/board/cards/${b.id}/done` } });
-      expect((await w.app.json(item.action!.path, { method: 'POST', body: item.action!.body })).status).toBe(200);
+      expect(item).toMatchObject({ id: `card:${w.projectId}:${b.id}`, action: null, open: { label: 'Open board' } });
+      await w.call(`/cards/${b.id}/done`, 'POST', {});
       expect((await w.app.json<InboxResponse>('/api/inbox')).body.items.filter((i) => i.kind === 'card')).toEqual([]);
     } finally { await w.close(); }
   }, 90_000);

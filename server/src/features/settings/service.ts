@@ -91,7 +91,7 @@ export class SettingsService {
     if (!shown.editable) throw new HttpError(`${name} cannot be changed here. ${shown.locked}`, 403);
     if (typeof raw !== 'string' || (!raw.trim() && !ruleFor(name).free)) throw new HttpError('value must be a non-empty string; Reset goes back to the environment value.');
     const value = raw.trim();
-    if (shown.options.length && !shown.options.some((o) => o.value === value)) throw new HttpError(`${name} must be one of ${shown.options.map((o) => o.value).join(', ')}.`);
+    if ((shown.options.length || this.deps.options?.[name]) && !shown.options.some((o) => o.value === value)) throw new HttpError(`${name} must be one of ${shown.options.map((o) => o.value).join(', ')}.`);
     return this.change(key, { ...this.saved, [name]: value }, confirmDangerous, `${name} = ${value}`);
   }
 

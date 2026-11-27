@@ -3,11 +3,12 @@ import { useState } from 'react';
 import type { ModelCategory, ModelCategoryView, ProvidersResponse, ProviderView } from '../../../../contracts/api.ts';
 import { Button, Panel } from '../../shared/ui.tsx';
 import { ProviderForm } from './ProviderForm.tsx';
+import { matchesProvider } from './modelsSearch.ts';
 import { ProviderRow } from './ProviderRow.tsx';
 
 // The one place API providers live: typed once here, then chosen by each model category and agent profile.
-export function ProvidersSection({ data, categories, onChange, onUse }: {
-  data: ProvidersResponse; categories: ModelCategoryView[]; onChange: (next: ProvidersResponse) => void; onUse: (category: ModelCategory, providerId: string) => Promise<void>;
+export function ProvidersSection({ data, words, categories, onChange, onUse }: {
+  data: ProvidersResponse; words: string; categories: ModelCategoryView[]; onChange: (next: ProvidersResponse) => void; onUse: (category: ModelCategory, providerId: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState<ProviderView | 'new' | null>(null);
   const saved = (next: ProvidersResponse) => { setEditing(null); onChange(next); };
@@ -22,7 +23,7 @@ export function ProvidersSection({ data, categories, onChange, onUse }: {
         </p>
         {data.providers.length === 0
           ? <p className="px-4 py-4 text-body text-muted">None yet. Add one from a known service such as Ollama or OpenRouter, or type your own.</p>
-          : <ul className="divide-y divide-rule">{data.providers.map((p) => <ProviderRow key={p.id} provider={p} storedKeys={data.storedKeys} docs={docsOf(p)} categories={categories} onChange={onChange} onEdit={() => setEditing(p)} onUse={onUse} />)}</ul>}
+          : <ul className="divide-y divide-rule">{data.providers.map((p) => <ProviderRow key={p.id} hidden={!matchesProvider(p, words)} provider={p} storedKeys={data.storedKeys} docs={docsOf(p)} categories={categories} onChange={onChange} onEdit={() => setEditing(p)} onUse={onUse} />)}</ul>}
       </Panel>
     </div>
   );

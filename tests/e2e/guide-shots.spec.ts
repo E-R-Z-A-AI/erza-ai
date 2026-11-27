@@ -31,7 +31,7 @@ test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => {
   removeTree(scratch);
   const history = seedDashboardHistory(path.join(scratch, 'data'));
-  notes = path.join(history.dataDir, 'seed-projects', 'notes');
+  notes = path.join(history.dataDir, 'projects-home', 'seed-projects', 'notes');
   const docs: Record<string, string> = {
     'weekly-sync-2026-11-09.md': '# Weekly sync, 9 November\n\nDecision: the checkout rollout moves to Thursday so support can prepare.\nAction items: Sara updates the runbook, Omar checks the refund rounding rule.\n',
     'refund-policy.md': '# Refund policy\n\nRefunds are issued to the original payment method within five working days. Amounts are rounded half-up to the cent.\n',

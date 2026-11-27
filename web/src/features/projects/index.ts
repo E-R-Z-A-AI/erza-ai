@@ -6,3 +6,4 @@ export { ProjectsView } from './ProjectsView.tsx';
 export { AddProjectDialog } from './AddProjectDialog.tsx';
 export { requestAddProject } from './addProjectRequest.ts';
 export { ProjectSettings } from './ProjectSettings.tsx';
+export { PersonOnly } from './PersonOnly.tsx';

@@ -10,6 +10,7 @@ export * from './routing.ts';
 export * from './routing-text.ts';
 export * from './board.ts';
 export * from './board-proposals.ts';
+export * from './scope-approval.ts';
 export * from './common.ts';
 export * from './dashboard.ts';
 export * from './documents.ts';

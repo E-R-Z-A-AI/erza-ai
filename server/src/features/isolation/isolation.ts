@@ -143,6 +143,7 @@ export class Isolation {
   }
 
   // Copies made for workflow item runs, for the integration step to check a branch against.
+  branchesOf(sessionIds: readonly string[]): string[] { return this.records.all().filter((w) => sessionIds.includes(w.sessionId)).map((w) => w.branch); }
   ofRuns(runIds: readonly string[]): IsolatedWorktree[] { return this.records.all().filter((w) => w.runId && runIds.includes(w.runId)); }
 
   async uncommitted(project: ProjectRecord): Promise<number> {

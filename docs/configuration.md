@@ -1390,6 +1390,12 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_TASK_LOG_FILE` | `task-log.jsonl` | File name of the task log inside the data folder. |
 | `ACC_TASK_LOG_MAX_BYTES` | `20000000` | Size at which the task log is moved to .1 and a new one is started. |
 | `ACC_TASK_PROTECTED_PATHS` | .agents/decisions, .agents/tasks, .claude, .codex, .git, src/BuildingBlocks | Comma-separated folders and files an allowed write may not cover without the owner confirming the exact paths; a project's protected scopes in .agents/harness/scopes.json are added. |
+| `ACC_TASK_SCOPE_BRANCH_SCAN` | `30` | Most card branches searched for an agent's scope request when the card does not name its branch. |
+| `ACC_TASK_SCOPE_DECISIONS_FILE` | (not set) | Project file where each approved scope request is recorded as one dated line. |
+| `ACC_TASK_SCOPE_DENIED` | .agents/harness, .agents/decisions, .claude, .codex, .git | Comma-separated folders a scope request can never widen a task into, whatever the owner is shown. |
+| `ACC_TASK_SCOPE_KIT_TIMEOUT_MS` | `120000` | How long the kit's task check may run before an approved scope request is taken back. |
+| `ACC_TASK_SCOPE_PATHS_MAX` | `20` | Most paths one scope request from a kit task is read for. |
+| `ACC_TASK_SCOPE_REASON_CHARS` | `1500` | Longest part of an agent's scope request quoted to the owner. |
 | `ACC_TASK_TEXT_CHARS` | `8000` | Longest goal, out-of-scope or agent-instructions text the Harness screen will write to a task. |
 | `ACC_TASK_TITLE_CHARS` | `200` | Longest task title the Harness screen will write to a task contract. |
 | `ACC_TAXONOMY_FILE` | `server/src/features/routing/taxonomy.json` | The shipped task taxonomy: domains with their words, kinds and knowledge sources, as JSON. Auto reads the domain of a request from it. |

@@ -9,6 +9,7 @@ import { useResource } from '../../shared/useResource.ts';
 import { ApprovalCard } from '../approvals/index.ts';
 import { DocDraftReview } from '../kit-numbers/index.ts';
 import { ProposalReview } from '../improvement/index.ts';
+import { SCOPE_FOCUS, ScopeRequestPanel } from '../scope-approval/index.ts';
 import { DraftReview } from '../skills/index.ts';
 import { DecidedLog } from './DecidedLog.tsx';
 import { folded, mergeRepeats } from './fold.ts';
@@ -146,6 +147,7 @@ function InboxItemLine({ item, onGo, expanded, onToggle }: { item: InboxLine; on
     <>
       <InboxRow item={item} onGo={onGo} expanded={expanded} onExpand={onToggle} />
       {expanded && item.id.startsWith(IMPROVEMENT) ? <ProposalReview id={item.id.slice(IMPROVEMENT.length)} onDone={() => { onToggle(); void refreshInbox(); }} />
+        : expanded && item.open.focus?.startsWith(SCOPE_FOCUS) && item.projectId ? <li className="bg-bubble px-3 pb-3"><ScopeRequestPanel projectId={item.projectId} cardId={item.open.focus.slice(SCOPE_FOCUS.length)} onDone={() => { onToggle(); void refreshInbox(); }} /></li>
         : expanded && (item.open.focus?.startsWith(KIT_DRAFT)
         ? <li className="bg-bubble px-3 pb-3"><DocDraftReview id={item.open.focus.slice(KIT_DRAFT.length)} onDone={() => { onToggle(); void refreshInbox(); }} /></li>
         : item.open.focus ? <DraftHere item={item} onDone={onToggle} />

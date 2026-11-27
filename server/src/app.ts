@@ -26,7 +26,8 @@ import { homeRoutes } from './features/home/index.ts';
 import { readHeadSha } from './shared/git-head.ts';
 import { EventBus, HeadWatcher, eventRoutes } from './features/events/index.ts';
 import { InboxMarks, InboxNotes, inboxReader, inboxRoutes, type InboxRouteDeps } from './features/inbox/index.ts';
-import { changedSinceBase, integratedIn, integrator, Isolation, isolationRoutes, withIsolation } from './features/isolation/index.ts';
+import { changedSinceBase, gitRunner, integratedIn, integrator, Isolation, isolationRoutes, withIsolation } from './features/isolation/index.ts';
+import { ScopeApprovals, scopeApprovalRoutes, scopeInboxItems } from './features/scope-approval/index.ts';
 import { dataGuardRoutes } from './features/data-guard/index.ts';
 import { EXECUTOR_RUNTIME, Executor, checkMcpCall, checkReadPaths, codeReadAllowed, executorRoutes, mcpProxyRoutes, proxySpecs, withExecutor } from './features/executor/index.ts';
 import { sandboxProblem } from './shared/docker.ts';
@@ -790,7 +791,7 @@ export function createApp(deps: AppDeps): Hono {
     docDrafts: () => deps.kit.drafts.list(),
     backgroundConsents: () => deps.background.inboxItems(),
     improvementProposals: () => deps.improvement.inboxItems(),
-    boardProposals: async () => (deps.databases.exists() ? proposalInboxItems(deps.board, (id) => registry.get(id)?.name ?? null) : []),
+    boardProposals: async () => (deps.databases.exists() ? [...await proposalInboxItems(deps.board, (id) => registry.get(id)?.name ?? null), ...await scopeInboxItems(scopeApprovals, (id) => registry.get(id)?.name ?? null)] : []),
     storeRecoveries: () => deps.databases.recovery(),
     notes: () => deps.inboxNotes.items(),
     workflowApprovals: async () => approvalItems(await deps.workflowRuns.runs.openIn(PERSONAL_SCOPE, { limit: config.workflowInboxPage }), await deps.approvalLook()),
@@ -879,6 +880,13 @@ export function createApp(deps: AppDeps): Hono {
   app.route('/', ritualRoutes({ rituals: deps.rituals.service, iterationsOn: (id) => deps.agile.settings(id).iterations, known, audit }));
   app.route('/', exchangeRoutes({ exchange: deps.agile.exchange, push: deps.agile.push, known, maxBytes: config.agileImportMaxBytes }));
   const kit = kitSource(config, registry, taskInstructions);
+  const scopeApprovals = new ScopeApprovals({
+    config, store: new Store(config.dataDir), git: gitRunner(config), audit,
+    kit: (cwd, args, timeoutMs) => runWorkflowArgs(config, cwd, args, timeoutMs),
+    project: (id) => registry.require(id), projects: () => registry.list(),
+    board: workExchangePort(deps.board, config), task: kit.find,
+    sessionBranches: (ids) => deps.isolation.branchesOf(ids),
+  });
   const starts = new CardStarts({ board: deps.board, config, route: (req) => deps.router.decide(req), kit, prefix: (id) => workPrefix(registry.require(id).name), uncommitted: (id) => deps.isolation.uncommitted(registry.require(id)), capacity, audit, passMs: config.agileOverrideSeconds * 1_000 });
   const boardProfile = (role: SmartRole) => (role === 'writer' ? config.boardWriterProfile : config.boardBreakdownProfile);
   const smart: SmartDeps = {
@@ -897,6 +905,7 @@ export function createApp(deps: AppDeps): Hono {
       const root = registry.require(id).path;
       return readWorkspace(root, readTaskDetails(root, config.fileLimitChars), new Map(), config.fileLimitChars, config.harnessRecordLimit).specs.filter((s) => !s.tasks.length).map((s) => ({ file: s.path, number: s.number, title: s.title }));
     } }));
+  app.route('/', scopeApprovalRoutes({ approvals: scopeApprovals, config, known: (id) => { registry.known(id); }, card: (projectId, cardId) => workExchangePort(deps.board, config).get(projectId, cardId) }));
   app.route('/', legacyItemRoutes({ board: deps.board, config, audit, view: (id) => registry.known(id) }));
   app.route('/', runsRoutes({ registry, review: deps.launchReview }));
   app.route('/', overviewRoutes({ ...overview, registry }));

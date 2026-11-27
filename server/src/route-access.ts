@@ -19,6 +19,7 @@ import { eventsAccess } from './features/events/index.ts';
 import { graphAccess } from './features/graph/index.ts';
 import { improvementAccess } from './features/improvement/index.ts';
 import { boardAccess } from './features/board/index.ts';
+import { scopeApprovalAccess } from './features/scope-approval/index.ts';
 import { agileAccess } from './features/agile/index.ts';
 import { guideAccess } from './features/guide/index.ts';
 import { harnessAccess } from './features/harness/index.ts';
@@ -85,6 +86,7 @@ export const routeAccess: AccessTable = {
   ...backgroundAccess,
   ...improvementAccess,
   ...boardAccess,
+  ...scopeApprovalAccess,
   ...agileAccess,
   ...eventsAccess,
   ...guideAccess,

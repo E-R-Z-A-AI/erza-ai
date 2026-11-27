@@ -4,6 +4,7 @@ import { Markdown } from '../../shared/Markdown.tsx';
 import { Bidi, Button, Notice, StateCell } from '../../shared/ui.tsx';
 import { flowLines } from '../../shared/words.ts';
 import { ApproveButton, fromKit, NO_REASON, TaskEditor, TaskInstructions, taskLook } from '../tasks/index.ts';
+import { ScopeRequestPanel } from '../scope-approval/index.ts';
 import { KitFile } from './KitFile.tsx';
 import type { CardActions } from './useCardActions.ts';
 import type { CardEdit } from './useCardEdit.ts';
@@ -35,6 +36,7 @@ export function KitTask({ projectId, card, kit, actions, edit, reload }: { proje
               {proposal === 'blocked' && <Markdown text={task.reason ?? NO_REASON} />}
             </Notice>
           )}
+          {card.status === 'blocked' && <ScopeRequestPanel projectId={projectId} cardId={card.id} onDone={() => void reload()} />}
           {!proposal && task.state === 'blocked' && <Markdown text={task.reason ?? NO_REASON} className="text-note text-muted [overflow-wrap:anywhere]" />}
           {task.goal && <Bidi as="p" className="whitespace-pre-line text-note text-muted [overflow-wrap:anywhere]">{flowLines(task.goal)}</Bidi>}
           {task.state !== 'done' && (

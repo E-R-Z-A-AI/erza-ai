@@ -39,6 +39,7 @@ import { improvementConfig, type ImprovementConfig } from './config/improvement.
 import { boardConfig, type BoardConfig } from './config/board.ts';
 import { agileConfig, type AgileConfig } from './config/agile.ts';
 import { tasksConfig, type TasksConfig } from './config/tasks.ts';
+import { scopeApprovalConfig, type ScopeApprovalConfig } from './config/scope-approval.ts';
 import { codeSandboxConfig, type CodeSandboxConfig } from './config/code-sandbox.ts';
 import { workflowEngineConfig, type WorkflowEngineConfig } from './config/workflow-engine.ts';
 import { workflowExpressionConfig, type WorkflowExpressionConfig } from './config/workflow-expression.ts';
@@ -126,6 +127,7 @@ export type Config = CoreConfig &
   BoardConfig &
   AgileConfig &
   TasksConfig &
+  ScopeApprovalConfig &
   CodeSandboxConfig &
   VoiceConfig &
   VoiceSpeechConfig &
@@ -222,6 +224,7 @@ function featureConfigs(env: NodeJS.ProcessEnv, core: CoreConfig, ctx: ConfigCon
     ...boardConfig(env),
     ...agileConfig(env, workflowAgentConfig(env)),
     ...tasksConfig(env),
+    ...scopeApprovalConfig(env),
     ...codeSandboxConfig(env),
     ...browserConfig(env, ctx),
     ...desktopConfig(env),

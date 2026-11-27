@@ -17,6 +17,7 @@ function Select-VerificationCommands {
     foreach ($item in @($Plan)) {
         $reason = $null
         if ($item.full -and -not $Full) { $reason = 'full profile only (pass -Full)' }
+        elseif ($item.hostOnly -and (Test-HostOnlySkipped)) { $reason = 'host-only: this check runs on the host gate after the card, not here' }
         elseif ($item.optional -and -not $IncludeTests) { $reason = 'optional (pass -IncludeTests)' }
         elseif ($item.reason -eq 'downstream' -and -not $IncludeDownstream) { $reason = 'downstream only (pass -IncludeDownstream)' }
         if ($reason) { $skipped.Add([pscustomobject]@{ item = $item; why = $reason }) } else { $selected.Add($item) }

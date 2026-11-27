@@ -13,6 +13,9 @@ import { codexProfile, linkedGitPaths, openGit, withoutGitMaintenance, HARNESS_S
 import { nugetHoldsSecrets } from './nuget.ts';
 import { registeredPythons, STORE_APPS, toolchainReadPaths } from './toolchains.ts';
 
+// Read by the harness kit: set (no Docker opened for the project), it skips the checks marked host-only and says they run on the host gate.
+export const HOST_ONLY_SKIP_ENV = 'HARNESS_ISOLATED';
+
 type Settings = Pick<Config, 'homeSecretPaths' | 'agentSandbox' | 'agentSandboxScope' | 'agentSandboxUnattendedOptOut' | 'agentSandboxUnattendedRequiredFrom' | 'agentSandboxPwshDir' | 'agentSandboxWindowsPowerShell' | 'agentSandboxReadPaths' | 'agentSandboxWritePaths' | 'agentSandboxDenyPaths' | 'agentSandboxDenyTools' | 'agentSandboxPrivateNetwork' | 'agentSandboxProbeMs' | 'agentSandboxClaudeDir' | 'agentSandboxDockerPaths' | 'agentSandboxToolchains' | 'agentSandboxRegistryMs' | 'agentSandboxRegistryKeepMs' | 'agentSandboxNugetDir' | 'codexWorkspaceNetwork' | 'executorReadOnlyModes' | 'fileLimitChars' | 'port' | 'runnerAdminPort' | 'browserLiveDir' | 'browserProfilesDir'>;
 export interface ProjectReach { id: string; path: string; isolation?: ProjectIsolation }
 export interface SandboxDeps { dataDir: string; appRoot: string; load: () => Promise<MxcModule | null>; codex: () => Promise<RuntimeSandbox>; platform?: NodeJS.Platform; now?: () => number; exists?: (file: string) => boolean; projects?: () => ProjectReach[]; pythons?: () => Promise<string[]> }
@@ -185,7 +188,8 @@ export class AgentSandbox {
     // shortcut: parallel MSBuild workers stop silently at restore inside the container (seen 2026-11-26, .NET SDK 10.0.401); drop once that is understood.
     const dotnetNote = noBash ? ' Run dotnet build and dotnet test with -m:1: parallel MSBuild workers stop silently at restore in this sandbox.' : '';
     const exitNote = noBash ? ' Inside this sandbox the tool shows "Exit code 5" even after a command that worked, so judge a command by its output, and when the exit code matters end the command with ; "EXIT=$LASTEXITCODE" and read that line.' : '';
-    const instructions = `This session runs inside an OS sandbox: you can write only in this project and cannot read ERZA's data folder. ${noBash ? 'The Bash tool is unavailable; use the PowerShell tool for commands' + (pwsh ? ' (PowerShell 7).' : ' (Windows PowerShell 5.1 syntax).') + plainNote + dotnetNote + exitNote : ''}`.trim();
+    const hostOnlyNote = isolation?.docker ? '' : ' Docker is not available here: a check the kit marks host-only (accept_host in a task contract, "hostOnly": true in scopes.json) is skipped in this sandbox and runs on the host gate after the card. Do not run it yourself, and do not try Docker or Testcontainers tests.';
+    const instructions = `This session runs inside an OS sandbox: you can write only in this project and cannot read ERZA's data folder.${hostOnlyNote} ${noBash ? 'The Bash tool is unavailable; use the PowerShell tool for commands' + (pwsh ? ' (PowerShell 7).' : ' (Windows PowerShell 5.1 syntax).') + plainNote + dotnetNote + exitNote : ''}`.trim();
     const pythons = await this.pythons();
     const powershell = pwsh ? { program: path.join(pwsh, 'pwsh.exe'), windows: false } : { program: this.cfg.agentSandboxWindowsPowerShell, windows: true };
     const projectSettings = isolatedProjectSettings(root, powershell, this.cfg.fileLimitChars, exists);
@@ -198,6 +202,7 @@ export class AgentSandbox {
     // Claude Code turns its PowerShell tool off along with Bash unless told otherwise, which would leave no shell at all.
     if (this.cfg.agentSandboxDenyTools.includes('Bash')) environment.CLAUDE_CODE_USE_POWERSHELL_TOOL = '1';
     withoutGitMaintenance(environment);
+    if (!input.isolation?.docker) environment[HOST_ONLY_SKIP_ENV] = '1';
     // Its shell tools record the working folder in their temp folder after each command, and the host's temp is shut here;
     // Claude Code's own folder is writable inside, and it makes the folder itself.
     environment.CLAUDE_CODE_TMPDIR = path.join(this.cfg.agentSandboxClaudeDir, 'tmp');

@@ -237,7 +237,7 @@ describe('preparing a turn', () => {
     expect(request.filesystem.deniedPaths.some((p) => p.endsWith('.credentials.json'))).toBe(false);
     expect(request.filesystem.readwritePaths[0]).toBe('D:/work/project');
     expect(request.filesystem.readonlyPaths).toContain('C:/Users/me/AppData/Local/agent-command-center/mcp-config/one.json');
-    expect(request.environment).toEqual({ PATH: 'C:\\Windows;C:\\Program Files\\Git\\cmd', KEEP: '1', CLAUDE_CODE_USE_POWERSHELL_TOOL: '1', CLAUDE_CODE_TMPDIR: expect.stringMatching(/[\\/]tmp$/), GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'maintenance.auto', GIT_CONFIG_VALUE_0: 'false', GIT_CONFIG_KEY_1: 'gc.auto', GIT_CONFIG_VALUE_1: '0' });
+    expect(request.environment).toEqual({ PATH: 'C:\\Windows;C:\\Program Files\\Git\\cmd', KEEP: '1', CLAUDE_CODE_USE_POWERSHELL_TOOL: '1', CLAUDE_CODE_TMPDIR: expect.stringMatching(/[\\/]tmp$/), GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'maintenance.auto', GIT_CONFIG_VALUE_0: 'false', GIT_CONFIG_KEY_1: 'gc.auto', GIT_CONFIG_VALUE_1: '0', HARNESS_ISOLATED: '1' });
     expect(request.inheritDefaultEnvironment).toBe(true);
     expect(pids).toEqual([4242]);
   });

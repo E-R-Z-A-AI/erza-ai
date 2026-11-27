@@ -209,10 +209,13 @@ export function claudeSessionRule(toolName: string, input: unknown, summaryChars
 // and wait open for a wake-up nobody needs, and reading a background command's output from its temp folder is refused.
 export const CLAUDE_NO_SELF_SCHEDULING = { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', CLAUDE_CODE_DISABLE_CRON: '1' } as const;
 
+// Claude Code's shell tool stops a command at these limits; the agent environment is an allowlist, so only these apply.
+export const bashLimitEnv = (o: Pick<ClaudeOptions, 'bashTimeoutMs' | 'bashMaxTimeoutMs'>): Record<string, string> => ({ ...(o.bashTimeoutMs ? { BASH_DEFAULT_TIMEOUT_MS: String(o.bashTimeoutMs) } : {}), ...(o.bashMaxTimeoutMs ? { BASH_MAX_TIMEOUT_MS: String(o.bashMaxTimeoutMs) } : {}) });
+
 // What Claude Code loads when it is given no setting sources (seen 2026-11-26: project hooks ran with none given).
 const ALL_SOURCES: ('user' | 'project' | 'local')[] = ['user', 'project', 'local'];
 
-interface ClaudeOptions { afterResultMs?: number; hookTimeoutSec?: number; executable: () => string | null; studyTools?: string[]; model: string | null; fallbackModels?: string[]; limits: EventLimits; agentEnv: AgentEnv; listTimeoutMs: number; stopGraceMs: number; inheritEndpoint?: boolean; effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null; settingSources?: ('user' | 'project' | 'local')[] | null; unattendedSettingSources?: ('user' | 'project' | 'local')[] | null; blockCompact?: boolean; mcpConfigDir?: string }
+interface ClaudeOptions { afterResultMs?: number; hookTimeoutSec?: number; bashTimeoutMs?: number; bashMaxTimeoutMs?: number; executable: () => string | null; studyTools?: string[]; model: string | null; fallbackModels?: string[]; limits: EventLimits; agentEnv: AgentEnv; listTimeoutMs: number; stopGraceMs: number; inheritEndpoint?: boolean; effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null; settingSources?: ('user' | 'project' | 'local')[] | null; unattendedSettingSources?: ('user' | 'project' | 'local')[] | null; blockCompact?: boolean; mcpConfigDir?: string }
 
 // Another Anthropic-compatible endpoint (an LLM gateway) through Claude Code's own variables. Only the key the profile
 // names is sent there: the person's Anthropic key and token are left out, so they never reach another host.
@@ -332,7 +335,7 @@ async function runTurn(ctx: TurnContext, options: ClaudeOptions): Promise<void> 
   const executable = options.executable();
   const model = ctx.model ?? options.model;
   // The SDK replaces the environment when given one: the endpoint's (or the inherited) one first, the identity on top.
-  const env = { ...claudeSessionEnv(ctx.launch, { ...options.agentEnv('claude', [ctx.launch?.keyEnv]), ...ctx.env }, options.inheritEndpoint ?? false), ...ctx.env };
+  const env = { ...bashLimitEnv(options), ...claudeSessionEnv(ctx.launch, { ...options.agentEnv('claude', [ctx.launch?.keyEnv]), ...ctx.env }, options.inheritEndpoint ?? false), ...ctx.env };
   // Denied tools are removed from the model's context by the runtime; allowed ones still pass the approval path, so they are logged.
   const sandbox = ctx.sandbox?.claude;
   const chosen = ctx.unattended ? unattendedSources(options.unattendedSettingSources, ctx) : options.settingSources;

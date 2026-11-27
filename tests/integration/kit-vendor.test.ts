@@ -251,4 +251,33 @@ describe('the vendored kit, installed for real', () => {
     expect(git(root, 'config', '--local', '--list')).not.toContain('core.hookspath');
     expect(kit(wt, 'doctor').stdout).not.toMatch(/linked worktree/);
   });
+
+  const isolated = <T>(run: () => T): T => {
+    process.env.HARNESS_ISOLATED = '1';
+    try { return run(); } finally { delete process.env.HARNESS_ISOLATED; }
+  };
+
+  it('H1: a scope command marked hostOnly is skipped with the reason in isolation, and the gate does not owe it', () => {
+    const root = harnessRepo('vendor-h1');
+    made.push(root);
+    configure(root, { fast: { operation: 'build', command: pass, workingDirectory: '.' }, docker: { operation: 'test', command: fail, workingDirectory: '.', hostOnly: true } }, ['fast', 'docker']);
+    fs.writeFileSync(path.join(root, 'src/app/main.py'), 'print(5)\n');
+    const inside = isolated(() => kit(root, 'verify', '-Execute'));
+    expect(inside.status).toBe(0);
+    expect(inside.stdout).toMatch(/host-only: this check runs on the host gate/);
+    expect(kit(root, 'verify', '-Execute').status).toBe(1);
+  });
+
+  it('H2: accept_host commands are not run in isolation, are recorded NOT RUN, and fail the host run of tasks accept', () => {
+    const root = harnessRepo('vendor-h2');
+    made.push(root);
+    openTask(root);
+    const dir = path.join(root, '.agents/tasks/S-001/T-001-change-app');
+    fs.writeFileSync(path.join(dir, 'contract.json'), JSON.stringify({ writes: ['src/**'], accept: [pass], accept_host: [fail], updates_docs: [] }));
+    git(root, 'add', '-A');
+    git(root, 'commit', '-qm', 'host accept', '--no-verify');
+    expect(isolated(() => kit(root, 'tasks', 'accept', 'S-001/T-001')).status).toBe(0);
+    expect(fs.readFileSync(path.join(dir, 'REPORT.md'), 'utf8')).toMatch(/NOT RUN \(host-only\)/);
+    expect(kit(root, 'tasks', 'accept', 'S-001/T-001').status).toBe(1);
+  });
 });

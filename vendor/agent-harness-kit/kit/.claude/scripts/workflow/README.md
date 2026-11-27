@@ -51,7 +51,7 @@ scopes and skips `optional` and `full` ones; `-IncludeDownstream`, `-IncludeTest
 
 | File | Owns |
 |---|---|
-| `.agents/harness/scopes.json` | `run` (timeout, output cap, `runsDirectory`, `reportPath`); `commands` (named commands with `operation`, `command`, `workingDirectory`, `optional`; `full: true` for the slow whole-project ones, run only by `verify -Execute -Full`); `scopes` (id, title, kind, paths, context, entryFiles, verification, dependsOn, parent, protected, `docs`); `derived` (one rule per folder of modules); `projectGraph`; `knowledge`; `productPaths` (regex for the files the completion gate watches); `protectedPaths` (`[{pattern, reason}]`) |
+| `.agents/harness/scopes.json` | `run` (timeout, output cap, `runsDirectory`, `reportPath`); `commands` (named commands with `operation`, `command`, `workingDirectory`, `optional`; `full: true` for the slow whole-project ones, run only by `verify -Execute -Full`; `hostOnly: true` for ones that need Docker or the host, skipped when `HARNESS_ISOLATED=1`); `scopes` (id, title, kind, paths, context, entryFiles, verification, dependsOn, parent, protected, `docs`); `derived` (one rule per folder of modules); `projectGraph`; `knowledge`; `productPaths` (regex for the files the completion gate watches); `protectedPaths` (`[{pattern, reason}]`) |
 | `.agents/harness/context.json` | `handoffMaximumLines`, `handoffMaximumCharacters`, `handoffStaleDays`, `instructionFileMaxBytes` (32768: Codex's `project_doc_max_bytes`), `claimLeaseMinutes`, `metricsMaxBytes`, `inventoryListLength`, `charactersPerToken`, `maximumTokens` |
 | environment | `HARNESS_AGENT`, `HARNESS_MODEL`, `HARNESS_SESSION`, `HARNESS_PARENT`: who is acting, set by the launcher; recorded in claims, accept evidence and check events |
 

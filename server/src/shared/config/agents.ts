@@ -16,6 +16,8 @@ export interface AgentsConfig {
   claudeEffort: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
   claudeAfterResultMs: number;
   claudeHookTimeoutSec: number;
+  claudeBashTimeoutMs: number;
+  claudeBashMaxTimeoutMs: number;
   claudeStudyTools: string[];
   codexModels: string[];
   agentModelsCacheMs: number;
@@ -76,6 +78,8 @@ export function agentsConfig(env: NodeJS.ProcessEnv, { dataDir }: ConfigContext)
     claudeUnattendedSettingSources: settingSources(env.ACC_CLAUDE_UNATTENDED_SETTING_SOURCES ?? 'project,local', 'ACC_CLAUDE_UNATTENDED_SETTING_SOURCES'),
     claudeAfterResultMs: int(env, 'ACC_CLAUDE_AFTER_RESULT_MS', 120_000, 1_000),
     claudeHookTimeoutSec: int(env, 'ACC_CLAUDE_HOOK_TIMEOUT_SEC', 30, 1),
+    claudeBashTimeoutMs: int(env, 'ACC_CLAUDE_BASH_TIMEOUT_MS', 300_000, 1_000),
+    claudeBashMaxTimeoutMs: int(env, 'ACC_CLAUDE_BASH_MAX_TIMEOUT_MS', 1_800_000, 1_000),
     claudeEffort: (() => { const e = choice(env, 'ACC_CLAUDE_EFFORT', ['', 'low', 'medium', 'high', 'xhigh', 'max'] as const, ''); return e || null; })(),
     claudeStudyTools: (env.ACC_CLAUDE_STUDY_TOOLS ?? 'Read,Glob,Grep').split(',').map((t) => t.trim()).filter(Boolean),
     codexModels: list(env.ACC_CODEX_MODELS),

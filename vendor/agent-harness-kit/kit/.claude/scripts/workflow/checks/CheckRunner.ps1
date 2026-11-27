@@ -5,6 +5,9 @@
 . "$PSScriptRoot/../metrics/MetricsLog.ps1"
 . "$PSScriptRoot/../evidence/Fingerprint.ps1"
 
+# ERZA sets HARNESS_ISOLATED inside its container, which has no Docker: host-only checks wait for the host gate.
+function Test-HostOnlySkipped { $env:HARNESS_ISOLATED -eq '1' }
+
 function Invoke-RecordedCheck {
     param(
         [Parameter(Mandatory)][string] $Command,

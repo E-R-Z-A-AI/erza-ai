@@ -2077,6 +2077,8 @@
     "internal": true
   },
   "ACC_TURN_START_TIMEOUT_MS": "How long a turn may go without a single event from its runtime before ERZA cancels it and says it never started. 0 turns the check off. Default 300000.",
+  "ACC_CLAUDE_BASH_TIMEOUT_MS": "How long a Claude Code shell command may run when the agent names no limit of its own (Claude Code's own default is two minutes). A command past it is stopped and the agent is told it timed out. Default 300000.",
+  "ACC_CLAUDE_BASH_MAX_TIMEOUT_MS": "The longest limit an agent may ask for on one Claude Code shell command (Claude Code's own ceiling is ten minutes). Builds and test suites that need longer should run on the host gate instead. Default 1800000.",
   "ACC_CLAUDE_HOOK_TIMEOUT_SEC": "How long Claude Code waits for ERZA's own tool-call check before it refuses the call. Claude Code's own limit is ten minutes, which a stalled check turns into ten lost minutes per call. Default 30.",
   "ACC_CANCEL_GRACE_MS": "How long a cancel waits for the agent before ending the chat as \"stop not confirmed\".",
   "ACC_PIPE_GRACE_MS": "How long to wait for a stopped process's output to close.",

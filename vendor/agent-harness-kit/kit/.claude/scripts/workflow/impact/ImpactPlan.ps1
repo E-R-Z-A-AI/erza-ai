@@ -100,6 +100,7 @@ function Get-ImpactPlan {
                     workingDirectory = if ($command.workingDirectory) { $command.workingDirectory } else { '.' }
                     optional         = [bool] $command.optional
                     full             = [bool] $command.full
+                    hostOnly         = [bool] $command.hostOnly
                     note             = $command.note
                     reason           = $reason
                     scopes           = @($id)

@@ -42,6 +42,7 @@ function ConvertFrom-TaskContract {
     $acceptBlock = [regex]::Match("$text", '(?s)```accept\r?\n(.*?)```')
     $accept = if ($acceptBlock.Success) { @($acceptBlock.Groups[1].Value -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') }) } else { @() }
     # The fields a task must not change live in contract.json; a contract from before 2.0.0 keeps them in CONTRACT.md.
+    $acceptHost = @()
     $machinePath = Join-Path $folder 'contract.json'
     $machine = if (Test-Path -LiteralPath $machinePath) {
         try { Read-TextFile $machinePath | ConvertFrom-Json } catch { $problems.Add("contract.json is not valid JSON: $($_.Exception.Message)"); $null }
@@ -50,6 +51,7 @@ function ConvertFrom-TaskContract {
         $lists.writes = @($machine.writes | Where-Object { $_ } | ForEach-Object { "$_".Trim() })
         $lists.updates_docs = @($machine.updates_docs | Where-Object { $_ } | ForEach-Object { "$_".Trim() })
         $accept = @($machine.accept | Where-Object { $_ } | ForEach-Object { "$_".Trim() })
+        $acceptHost = @($machine.accept_host | Where-Object { $_ } | ForEach-Object { "$_".Trim() })
     }
     $budget = 0
     if ($fields.context_budget -and -not [int]::TryParse($fields.context_budget, [ref]$budget)) {
@@ -70,6 +72,7 @@ function ConvertFrom-TaskContract {
         provides       = $lists.provides
         updates_docs   = $lists.updates_docs
         accept         = $accept
+        acceptHost     = $acceptHost
         folder         = $relativeFolder
         machine        = $(if (Test-Path -LiteralPath $machinePath) { "$relativeFolder/contract.json" } else { $null })
         size           = $fields.size
@@ -281,10 +284,10 @@ function Invoke-TaskAccept {
     param([Parameter(Mandatory)][string] $RepoRoot, [Parameter(Mandatory)][string] $Id, [int] $CommandTimeoutSeconds = 1800)
 
     $task = Get-TaskContract -RepoRoot $RepoRoot -Id $Id
-    if ($task.accept.Count -eq 0) { throw "$($task.path) has no ```accept``` block; a task with nothing to run cannot be accepted" }
+    if ($task.accept.Count + $task.acceptHost.Count -eq 0) { throw "$($task.path) has no ```accept``` block; a task with nothing to run cannot be accepted" }
 
     $cwd = Get-TaskWorkingDirectory -Task $task -RepoRoot $RepoRoot
-    $lock = Enter-Lock -RepoRoot $cwd -Name "accept-$($task.scope)-$($task.id)" -Seconds ($CommandTimeoutSeconds * $task.accept.Count + 60) -WaitSeconds 0
+    $lock = Enter-Lock -RepoRoot $cwd -Name "accept-$($task.scope)-$($task.id)" -Seconds ($CommandTimeoutSeconds * ($task.accept.Count + $task.acceptHost.Count) + 60) -WaitSeconds 0
     try { Invoke-AcceptCommands -Task $task -Id $Id -WorkingDirectory $cwd }
     finally { Exit-Lock $lock }
 }
@@ -293,7 +296,8 @@ function Invoke-AcceptBlock {
     param([Parameter(Mandatory)] $Task, [Parameter(Mandatory)][string] $WorkingDirectory, [string] $Source = 'accept')
     $run = (Import-ScopeConfig).run
     $files = @(Get-TaskChangedFiles -Task $Task -Root $WorkingDirectory)
-    foreach ($cmd in $Task.accept) {
+    $commands = @($Task.accept) + $(if (Test-HostOnlySkipped) { @() } else { @($Task.acceptHost) })
+    foreach ($cmd in $commands) {
         $r = Invoke-RecordedCheck -Command $cmd -WorkingDirectory $WorkingDirectory -RunSettings $run -Source $Source -RepoRoot $WorkingDirectory -Files $files -Name "$($Task.scope)/$($Task.id)"
         $output = "$($r.stdout)`n$($r.stderr)"
         [pscustomobject]@{ command = $cmd; exit = $(if ($r.timedOut) { 124 } else { $r.exitCode }); tail = (($output -split '\r?\n' | Where-Object { $_ } | Select-Object -Last 8) -join "`n") }
@@ -350,6 +354,7 @@ function Invoke-AcceptCommands {
         $lines += ($r.tail -split "`n" | ForEach-Object { "  $_" })
         $lines += '  ```'
     }
+    if (Test-HostOnlySkipped) { foreach ($h in @($task.acceptHost)) { $lines += "- NOT RUN (host-only) ``$h``: this check runs on the host gate after the card" } }
     foreach ($d in $stale) { $lines += "- FAIL updates_docs ``$($d.doc)``: unchanged since $($d.since); a task that names a doc updates it in the same change" }
     $report = if (Test-Path -LiteralPath $reportPath) { Get-Content -Encoding UTF8 -Raw -LiteralPath $reportPath } else { "# $Id report`n" }
     $report = [regex]::Replace($report, '(?s)## Evidence.*?(?=\r?\n## |\z)', '').TrimEnd() + "`n`n" + ($lines -join "`n") + "`n"
@@ -361,5 +366,5 @@ function Invoke-AcceptCommands {
         $c = [regex]::Replace($c, '(?m)^state:[^\r\n]*', 'state: review', 1)
         Write-AtomicFile -Path $contractPath -Value $c.TrimEnd("`r", "`n")
     }
-    [pscustomobject]@{ id = $Id; passed = $passed; fingerprint = $fingerprint; baseline = if ($baseline) { $baseline.status } else { 'none' }; workingDirectory = $cwd; results = @($results | Select-Object command, exit); docsNotUpdated = @($stale | ForEach-Object { $_.doc }) }
+    [pscustomobject]@{ id = $Id; passed = $passed; fingerprint = $fingerprint; baseline = if ($baseline) { $baseline.status } else { 'none' }; workingDirectory = $cwd; results = @($results | Select-Object command, exit); docsNotUpdated = @($stale | ForEach-Object { $_.doc }); hostOnlyNotRun = @($(if (Test-HostOnlySkipped) { $task.acceptHost })) }
 }

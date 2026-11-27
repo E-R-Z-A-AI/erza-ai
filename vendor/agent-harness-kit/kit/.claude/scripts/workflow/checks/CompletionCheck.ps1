@@ -38,7 +38,7 @@ function Get-CompletionPlan {
         if ($chain.Count -eq 0) { continue }
         foreach ($name in $chain[-1].verification) {
             $command = $config.commands.PSObject.Properties[$name]
-            if (-not $command -or $command.Value.full) { continue }
+            if (-not $command -or $command.Value.full -or ($command.Value.hostOnly -and (Test-HostOnlySkipped))) { continue }
             if (-not $owed.Contains($name)) { $owed[$name] = [pscustomobject]@{ name = $name; command = $command.Value.command } }
             if (-not $covered.Contains($p)) { $covered.Add($p) }
         }

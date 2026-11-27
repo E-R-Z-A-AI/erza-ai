@@ -27,7 +27,7 @@ import { ReviewMeter } from './ReviewMeter.tsx';
 import { prefixOf } from './prefix.ts';
 import { ProposalList } from './ProposalList.tsx';
 import { sessionLine } from './sessionLine.ts';
-import { LimitNotice, OpenEpicNotice, StartAll, UncommittedNotice, WaitingNotice } from './StartAll.tsx';
+import { LimitNotice, OpenEpicNotice, RemoveNotice, StartAll, UncommittedNotice, WaitingNotice } from './StartAll.tsx';
 import { TableView } from './TableView.tsx';
 import { useBoard } from './useBoard.ts';
 import { useBoardShortcuts, type BoardView } from './useBoardShortcuts.ts';
@@ -90,7 +90,7 @@ export function BoardPage({ project, onChanged, onGo, card }: { project: Project
   });
   const ctx: TileContext = {
     prefix, actions, picked, choices, links, assignee: nameOf, hint, open: setOpenId, openId, cursor,
-    said: (c) => (isWaiting(c.status) ? null : sessionLine(lastSession(c), now)),
+    said: (c) => (isWaiting(c.status) ? null : sessionLine(lastSession(c), now, c.sessionIds.reduce((n, id) => n + (byId.get(id)?.filesWritten ?? 0), 0))),
     waitsFor: (c) => board.cards.filter((o) => c.blockedBy.includes(o.id) && o.status !== 'done').map((o) => `${prefix}-${o.number}`),
   };
 
@@ -113,6 +113,7 @@ export function BoardPage({ project, onChanged, onGo, card }: { project: Project
       {error && <Notice tone="bad" title="That did not work">{error}</Notice>}
       <WaitingNotice actions={actions} />
       <OpenEpicNotice actions={actions} />
+      <RemoveNotice actions={actions} />
       <LimitNotice actions={actions} />
       <UncommittedNotice actions={actions} />
       {board.notice && <Notice tone="warn" title="This board is read-only for now">{board.notice}</Notice>}

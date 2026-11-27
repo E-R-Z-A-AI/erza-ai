@@ -132,7 +132,7 @@ export function McpView({ project, projects, health, onChanged, onGo }: { projec
               {project && (
                 <label className="flex items-start gap-2.5 px-1 text-body">
                   <input type="checkbox" className="mt-1 size-4" checked={project.keepRuntimeMcp === true}
-                    onChange={(e) => void act('runtime-mcp', async () => { await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { keepRuntimeMcp: e.target.checked } }); await onChanged(); })} />
+                    onChange={(e) => void act('runtime-mcp', async () => { await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { keepRuntimeMcp: e.target.checked, confirmDangerous: e.target.checked } }); await onChanged(); })} />
                   <span className="min-w-0">
                     <span className="block font-medium">Also give chats in <Bidi>{project.name}</Bidi> the servers Claude Code already has</span>
                     <span className="block text-note text-muted">Such as claude.ai connectors and plugin servers, which ERZA cannot list or test. Off: Claude Code chats here get only the connections turned on above. Codex always loads its own.</span>

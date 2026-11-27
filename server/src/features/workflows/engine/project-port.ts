@@ -7,12 +7,18 @@ export interface NewCardRow { title: string; description?: string; labels?: stri
 export interface ReadyItem { cardId: string; label: string; title: string; writes: string[] }
 export type IntegrateMode = 'check' | 'merge' | 'undo';
 export interface Integrated { outcome: 'clean' | 'merged' | 'conflict' | 'undone'; files: string[] }
+export type HostCheck =
+  | { outcome: 'none' }
+  | { outcome: 'off'; ref: string; commands: string[] }
+  | { outcome: 'passed' | 'failed'; ref: string; evidence: string }
+  | { outcome: 'timeout'; ref: string }
+  | { outcome: 'refused'; ref: string; why: string };
 export type CardMove = 'backlog' | 'todo' | 'blocked' | 'in_review';
 export const CARD_MOVES: readonly CardMove[] = ['backlog', 'todo', 'blocked', 'in_review'];
 
 // What the project, kit and board steps reach through; absent while ACC_WORKFLOW_PROJECT_NODES is off and in the exported runner.
 export interface ProjectBindings {
-  limits: { filesMax: number; hashBytes: number; cardsPerStep: number; cardsPerRun: number; commentChars: number };
+  limits: { filesMax: number; hashBytes: number; cardsPerStep: number; cardsPerRun: number; commentChars: number; commentsMax: number };
   files(projectId: string, q: { folder: string; pattern?: string; exclude?: string[]; changedSince?: string }): Promise<ProjectFile[]>;
   kitTasks(projectId: string, q: { states?: string[]; scope?: string }): Promise<KitTaskRow[]>;
   cards(projectId: string, q: { status?: CardStatus[]; label?: string; parent?: string; blocked?: boolean; limit?: number }): Promise<CardRow[]>;
@@ -22,6 +28,7 @@ export interface ProjectBindings {
   // exclude: cards a map already holds; running: those of them still at work, whose files and place stay taken.
   ready?(r: { runId: string; projectId: string; undeclared?: 'alone' | 'parallel'; dependsOn?: 'done' | 'integrated'; max?: number; exclude?: string[]; running?: string[] }): Promise<ReadyItem[]>;
   integrate?(r: { runId: string; projectId: string; branch: string; mode: IntegrateMode }): Promise<Integrated>;
+  hostCheck?(r: { runId: string; projectId: string; cardId: string }): Promise<HostCheck>;
   admit?(projectId: string, cardId: string): Promise<void>;
   // A session of the card's run started (In progress), and the run ended (In review, Blocked or To do).
   // own: the sessions of the run so far; a card the person holds is refused.

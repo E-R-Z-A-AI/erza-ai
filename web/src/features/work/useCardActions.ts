@@ -66,9 +66,12 @@ export function useCardActions({ projectId, prefix, choices, picked, personas, r
   });
 
   // A blocked card cannot be approved at all, so its reason and the way on are said where the button was pressed.
-  const refused = (card: ActionCard, e: ApiError) => toast(e.code === 'gate-blocked'
-    ? { tone: 'bad', title: `${label(card)} cannot be approved`, detail: `${e.message.replace(/^This card cannot be approved: /, '')} Move it back to To do and start it again.` }
-    : { tone: 'neutral', title: `${label(card)} needs a look before it is done`, detail: 'The review panel says why.' });
+  const refused = async (card: ActionCard, e: ApiError) => {
+    if (e.code === 'gate-blocked') { toast({ tone: 'bad', title: `${label(card)} cannot be approved`, detail: `${e.message.replace(/^This card cannot be approved: /, '')} Move it back to To do and start it again.` }); return; }
+    const gate = await boardApi.gate(projectId, card.id).catch(() => null);
+    const why = gate?.gate.reasons.map((r) => r.text).join(' ');
+    toast({ tone: 'neutral', title: `${label(card)} needs a look before it is done`, detail: `${why || 'The review panel says why.'} Open the card to approve it anyway with a reason.` });
+  };
   const openSession = (card: ActionCard) => { const id = card.sessionIds.at(-1); if (id) view(id); };
   const [closing, setClosing] = useState<{ card: ActionCard; text: string } | null>(null);
   const done = (card: ActionCard, confirmOpen = false) => act(card.id, async () => {
@@ -77,7 +80,7 @@ export function useCardActions({ projectId, prefix, choices, picked, personas, r
       if (!(e instanceof ApiError)) throw e;
       if (e.code === 'open-children') { setClosing({ card, text: e.message }); return; }
       if (e.code !== 'gate-blocked' && e.code !== 'needs-reason') throw e;
-      refused(card, e);
+      await refused(card, e);
       onOpen?.(card.id);
     }
   });
@@ -85,14 +88,21 @@ export function useCardActions({ projectId, prefix, choices, picked, personas, r
   const approve = (card: ActionCard) => act(card.id, async () => {
     try { await boardApi.approve(projectId, card.id); } catch (e) {
       if (!(e instanceof ApiError) || (e.code !== 'gate-blocked' && e.code !== 'needs-reason')) throw e;
-      refused(card, e);
+      await refused(card, e);
       onOpen?.(card.id);
     }
   });
   const moveTo = (card: ActionCard, status: CardStatus, beforeId?: string) => act(card.id, () => boardApi.move(projectId, card.id, status, beforeId));
-  const remove = (card: ActionCard) => act(card.id, async () => { await boardApi.remove(projectId, card.id); onGone?.(card.id); });
+  const [removing, setRemoving] = useState<{ card: ActionCard; text: string } | null>(null);
+  const remove = (card: ActionCard, confirmDependents = false) => act(card.id, async () => {
+    setRemoving(null);
+    try { await boardApi.remove(projectId, card.id, confirmDependents); onGone?.(card.id); } catch (e) {
+      if (e instanceof ApiError && e.code === 'has-dependents') { setRemoving({ card, text: e.message }); return; }
+      throw e;
+    }
+  });
 
-  return { busy, error, closing, dismissClosing: () => setClosing(null), waiting, uncommitted, full, queue: queue ?? null, limited, dismissLimited: () => setLimited(null), askOverride: (card: ActionCard) => setLimited({ card, text: queue ? `Review queue full (${queue.count} of ${queue.limit}). Review something before starting more.` : 'Review queue full.' }), dismissWaiting: () => setWaiting(null), dismissUncommitted: () => setUncommitted(null), begin, gate, startAnyway: (card: ActionCard) => startNow(card, true), startNow, view, clearError: () => setError(null), start, handOn, nextOf, openSession, done, approve, moveTo, remove, act };
+  return { busy, error, closing, removing, dismissRemoving: () => setRemoving(null), dismissClosing: () => setClosing(null), waiting, uncommitted, full, queue: queue ?? null, limited, dismissLimited: () => setLimited(null), askOverride: (card: ActionCard) => setLimited({ card, text: queue ? `Review queue full (${queue.count} of ${queue.limit}). Review something before starting more.` : 'Review queue full.' }), dismissWaiting: () => setWaiting(null), dismissUncommitted: () => setUncommitted(null), begin, gate, startAnyway: (card: ActionCard) => startNow(card, true), startNow, view, clearError: () => setError(null), start, handOn, nextOf, openSession, done, approve, moveTo, remove, act };
 }
 
 export type CardActions = ReturnType<typeof useCardActions>;

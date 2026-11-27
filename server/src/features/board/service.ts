@@ -40,6 +40,7 @@ export class Board {
   readonly gates: Gates;
   readonly proposals: ProposalStore;
   private readonly d: BoardDeps;
+  private readonly settling = new Set<Promise<void>>();
 
   constructor(d: BoardDeps) {
     this.d = d;
@@ -77,7 +78,18 @@ export class Board {
   }
 
   // sweep: a session that settled before this start, so a run already closed is left as it was.
-  async settled(sessionId: string, status: SessionStatus, sweep = false): Promise<void> {
+  settled(sessionId: string, status: SessionStatus, sweep = false): Promise<void> {
+    const run = this.moveCard(sessionId, status, sweep);
+    this.settling.add(run);
+    const done = () => { this.settling.delete(run); };
+    run.then(done, done);
+    return run;
+  }
+
+  // Resolves once every card move a session's end started has landed.
+  async idle(): Promise<void> { await Promise.allSettled([...this.settling]); }
+
+  private async moveCard(sessionId: string, status: SessionStatus, sweep: boolean): Promise<void> {
     if (!this.d.databases.exists()) return;
     const found = await this.runs.cardOf(sessionId);
     if (!found) return;
@@ -89,7 +101,7 @@ export class Board {
     if (!card || card.status !== 'in_progress' || !next) return;
     await this.cards.settle(PERSONAL_SCOPE, found.projectId, found.cardId, next, next === 'blocked' ? status : null, 'in_progress');
     await recordActivity(await this.db.open(), found.cardId, { kind: 'app' }, 'run', null, { outcome: status });
-    if (next === 'in_review') await this.gates.check(found.projectId, found.cardId).catch(() => {});
+    if (next === 'in_review') await this.gates.build(found.projectId, found.cardId).catch(() => {});
   }
 
   async forget(projectId: string): Promise<void> {

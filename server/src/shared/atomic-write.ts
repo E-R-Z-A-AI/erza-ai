@@ -17,8 +17,10 @@ export function renameRetrying(from: string, to: string): void {
 }
 
 // Write to a temp file, then rename: an interrupted write never leaves half a file behind.
-export function writeAtomic(file: string, text: string): void {
+export function writeAtomic(file: string, text: string, options: { mode?: number; sync?: boolean } = {}): void {
   const temp = `${file}.${process.pid}.${randomUUID()}.tmp`;
-  fs.writeFileSync(temp, text, 'utf8');
+  const fd = fs.openSync(temp, 'w', options.mode);
+  try { fs.writeFileSync(fd, text, 'utf8'); if (options.sync !== false) fs.fsyncSync(fd); } catch (e) { fs.closeSync(fd); fs.rmSync(temp, { force: true }); throw e; }
+  fs.closeSync(fd);
   try { renameRetrying(temp, file); } catch (e) { fs.rmSync(temp, { force: true }); throw e; }
 }

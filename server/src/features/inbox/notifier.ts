@@ -30,6 +30,7 @@ export async function send(target: NotifyTarget, note: Note, fetchFn: typeof fet
 export class InboxNotifier {
   private seen: Set<string> | null = null;
   private timer: NodeJS.Timeout | null = null;
+  private checking = false;
   private readonly gate: IdleGate;
   private readonly read: () => Promise<InboxResponse>;
   private readonly tell: (note: Note) => Promise<void>;
@@ -57,6 +58,12 @@ export class InboxNotifier {
   }
 
   async check(): Promise<void> {
+    if (this.checking) return;
+    this.checking = true;
+    try { await this.look(); } finally { this.checking = false; }
+  }
+
+  private async look(): Promise<void> {
     let items: InboxItem[];
     try { items = (await this.read()).items; } catch (error) { this.warn(`Inbox notifications: the inbox could not be read: ${(error as Error).message}`); return; }
     const fresh = this.seen ? items.filter((i) => !this.seen!.has(i.id)) : [];

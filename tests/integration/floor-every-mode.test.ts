@@ -36,7 +36,7 @@ const floorCommands = (app: TestApp) => [
 
 async function project(app: TestApp): Promise<string> {
   const p = (await app.json<{ project: { id: string } }>('/api/projects', { method: 'POST', body: { name: `P${Math.random().toString(36).slice(2, 8)}` } })).body.project;
-  expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: ALL_ALLOWED } })).status).toBe(200);
+  expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: ALL_ALLOWED } })).status).toBe(200);
   return p.id;
 }
 

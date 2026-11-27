@@ -95,6 +95,11 @@ export class RunStore {
     });
   }
 
+  async heldByKey(scope: Scope, key: string): Promise<string | null> {
+    const row = (await (await this.db()).query<{ id: string }>('SELECT id FROM run WHERE scope_kind = $1 AND scope_id = $2 AND idempotency_key = $3', [scope.kind, scope.id, key]))[0];
+    return row?.id ?? null;
+  }
+
   async get(id: string): Promise<RunRow | null> {
     if (!this.databases.exists()) return null;
     const row = (await (await this.db()).query<RawRun>('SELECT * FROM run WHERE id = $1', [id]))[0];
@@ -249,7 +254,7 @@ export class RunStore {
   }
 
   async sessionIds(id: string): Promise<string[]> {
-    const rows = await (await this.db()).query<{ sid: string }>("WITH RECURSIVE tree(id) AS (SELECT $1::text UNION SELECT r.id FROM run r JOIN tree t ON r.parent_run_id = t.id) SELECT DISTINCT s.handle->>'sessionId' AS sid FROM run_step s JOIN tree t ON s.run_id = t.id WHERE s.handle->>'sessionId' IS NOT NULL", [id]);
+    const rows = await (await this.db()).query<{ sid: string }>("WITH RECURSIVE tree(id) AS (SELECT $1::text UNION SELECT r.id FROM run r JOIN tree t ON r.parent_run_id = t.id) SELECT DISTINCT x.sid FROM run_step s JOIN tree t ON s.run_id = t.id CROSS JOIN LATERAL (SELECT s.handle->>'sessionId' AS sid UNION ALL SELECT jsonb_array_elements_text(CASE WHEN jsonb_typeof(s.handle->'earlier') = 'array' THEN s.handle->'earlier' ELSE '[]'::jsonb END)) x WHERE x.sid IS NOT NULL", [id]);
     return rows.map((r) => r.sid);
   }
 

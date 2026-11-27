@@ -27,7 +27,7 @@ const blind = scriptedProvider('blind', async (ctx) => { ctx.emit({ kind: 'resul
 const ALL_ALLOWED = { read: 'allow-logged', write: 'allow-logged', shell: 'allow-logged', network: 'allow-logged', external: 'allow-logged' };
 const project = async (app: TestApp) => {
   const p = (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name: `P${Math.random().toString(36).slice(2, 8)}` } })).body.project;
-  expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: ALL_ALLOWED } })).status).toBe(200);
+  expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: ALL_ALLOWED } })).status).toBe(200);
   return p;
 };
 const persona = (app: TestApp, body: Record<string, unknown>) => app.json<{ persona: Persona; error?: string }>('/api/personas', { method: 'POST', body: { name: 'Reviewer', instructions: 'Review only; never change files.', ...body } });

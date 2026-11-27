@@ -32,6 +32,7 @@ export const browserCookie = (port: number): string => `acc_browser_${port}`;
 export const PAIRING_ROUTE = '/api/pairing';
 export const PAIR_PAGE = '/pair';
 export const DEVICE_PAIRING_ROUTE = '/api/pairing/device';
+export const REVOKE_ROUTE = '/api/pairing/revoke-all';
 
 export type BrowserKind = 'local' | 'remote';
 export interface BrowserCredentials { kind(value: string | undefined): BrowserKind | undefined }

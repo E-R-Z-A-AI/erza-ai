@@ -31,6 +31,7 @@ export function kitRoutes({ board, config, kit, known, auto, specGaps }: { board
     if (!task) throw new HttpError('No such kit task in this project.', 404);
     if ((await linkedRefs(await board.db.open(), projectId)).has(ref)) throw new HttpError('A card is already linked to that task.', 409);
     const made = await imports.add(PERSONAL_SCOPE, projectId, [task], null, PERSON);
+    if (!made.cards.length) throw new HttpError('A card is already linked to that task.', 409);
     await board.announce(projectId, made.cards[0].id, made.cards[0].status);
     return c.json({ card: made.cards[0], skipped: made.skipped } satisfies KitCardResponse, 201);
   });
@@ -46,6 +47,7 @@ export function kitRoutes({ board, config, kit, known, auto, specGaps }: { board
     const tasks = inScope.filter((t) => !held.has(t.ref));
     if (!tasks.length) throw new HttpError('Every task of that scope already has a card.', 409);
     const made = await imports.add(PERSONAL_SCOPE, projectId, tasks, scopeTitle(scope, tasks[0].contract), PERSON);
+    if (!made.cards.length) throw new HttpError('Every task of that scope already has a card.', 409);
     for (const card of [made.parent!, ...made.cards]) await board.announce(projectId, card.id, card.status);
     return c.json({ parent: made.parent!, cards: made.cards, skipped: made.skipped } satisfies KitScopeResponse, 201);
   });

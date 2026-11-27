@@ -3,7 +3,7 @@ import type { ProviderDescriptor, SessionEventBody } from '../../../../../contra
 import { COMPACT_COMMAND } from '../handoff.ts';
 import { retellTurn } from '../handoff-record.ts';
 import { acpCommandTracker, type AcpCommandLimits } from './acp-commands.ts';
-import { clip, summarize, type EventLimits } from '../events.ts';
+import { clip, inputKey, summarize, type EventLimits } from '../events.ts';
 import { record, RpcProcess, text, type Loose } from './stdio-rpc.ts';
 import type { ApprovalDetail, McpLaunch, ProviderAdapter, TurnContext } from './types.ts';
 
@@ -76,7 +76,7 @@ export async function runAcpTurn(ctx: TurnContext, o: AcpOptions): Promise<void>
   const command = ctx.launch?.command;
   if (!command) throw new Error('This session has no ACP agent to start: choose an agent profile that names its command.');
   const brief = (s: string) => clip(s, o.limits.summaryChars);
-  const rpc = new RpcProcess({ command, args: ctx.launch?.args ?? [] }, ctx.root, () => {}, { name: 'The ACP agent', jsonrpc: true, env: { ...o.agentEnv('acp', ctx.launch?.envNames), ...ctx.env } });
+  const rpc = new RpcProcess({ command, args: ctx.launch?.args ?? [] }, ctx.root, () => {}, { name: 'The ACP agent', jsonrpc: true, tailChars: o.limits.outputChars, stopGraceMs: o.stopGraceMs, env: { ...o.agentEnv('acp', ctx.launch?.envNames), ...ctx.env } });
   const tools = new Map<string, ToolState>();
   const asking = new Map<string, AbortController>();
   let sessionId = '';
@@ -106,7 +106,7 @@ export async function runAcpTurn(ctx: TurnContext, o: AcpOptions): Promise<void>
         const s = merge(undefined, u);
         tools.set(id, s);
         const paths = FILE_KINDS.has(s.kind) && s.paths.length ? { paths: s.paths } : {};
-        const event: SessionEventBody = { kind: 'tool', phase: 'call', toolId: id, name: s.title || s.kind || 'tool', summary: summarize(s.rawInput ?? s.title, o.limits.summaryChars), ...paths };
+        const event: SessionEventBody = { kind: 'tool', phase: 'call', toolId: id, name: s.title || s.kind || 'tool', summary: summarize(s.rawInput ?? s.title, o.limits.summaryChars), inputKey: inputKey(s.rawInput), ...paths };
         ctx.emit(event);
         finish(id, s, u);
         return;
@@ -141,7 +141,10 @@ export async function runAcpTurn(ctx: TurnContext, o: AcpOptions): Promise<void>
     let allow: boolean;
     try {
       // The agent names its own kind and the host cannot check it, so the kind is a label and every call takes the highest tier.
-      ({ allow } = await ctx.requestApproval(`acp ${s.kind || 'tool'}`, brief(s.title || summarize(s.rawInput, o.limits.summaryChars)), withdrawn.signal, undefined, acpDetail(s)));
+      const tool = `acp ${s.kind || 'tool'}`;
+      const summary = brief(s.title || summarize(s.rawInput, o.limits.summaryChars));
+      const detail = acpDetail(s);
+      allow = ctx.floor?.(tool, summary, detail) ? false : (await ctx.requestApproval(tool, summary, withdrawn.signal, undefined, detail)).allow;
     } finally { asking.delete(String(requestId)); }
     if (ctx.signal.aborted) return cancelled;
     // Never an allow_always: the person allowed this call, not every later one the agent would remember.

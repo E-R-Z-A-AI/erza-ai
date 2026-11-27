@@ -9,8 +9,6 @@ import type { TurnContext } from './types.ts';
 export interface CliProcess { command: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv; stdin?: string }
 export type LineParser = (line: Loose) => SessionEventBody[];
 
-const STDERR_TAIL = 2_000;
-
 // One headless turn: a process that prints one JSON event per line and exits. It has no way to ask, so what it may do is fixed by its arguments.
 export function runCliProcess(ctx: Pick<TurnContext, 'signal' | 'emit'>, run: CliProcess, parse: LineParser, name: string, outputChars: number): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -22,7 +20,7 @@ export function runCliProcess(ctx: Pick<TurnContext, 'signal' | 'emit'>, run: Cl
     if (ctx.signal.aborted) stop();
     child.stdin.on('error', () => {});
     child.stdin.end(run.stdin ?? '');
-    readline.createInterface({ input: child.stderr }).on('line', (line) => { tail = `${tail}\n${line}`.slice(-STDERR_TAIL); });
+    readline.createInterface({ input: child.stderr }).on('line', (line) => { tail = `${tail}\n${line}`.slice(-outputChars); });
     readline.createInterface({ input: child.stdout }).on('line', (line) => {
       if (!line.trim()) return;
       let parsed: unknown;

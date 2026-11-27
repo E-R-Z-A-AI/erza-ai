@@ -38,7 +38,7 @@ const IMPROVEMENT = 'improvement:';
 const INBOX_SUB = 'What needs you, across every project.';
 
 export function InboxView({ onGo }: { onGo: Go }) {
-  const { data, error, items: all, waiting: allWaiting, moreApprovals, loadingMore } = useInbox();
+  const { data, error, counts, items: all, waiting: allWaiting, moreApprovals, loadingMore } = useInbox();
   const [expanded, setExpanded] = useState<string | null>(() => takeFocus('inbox'));
   const [only, setOnly] = useState<InboxKind | null>(null);
   const [chosen, setChosen] = useState<string | null>(readProject);
@@ -48,7 +48,7 @@ export function InboxView({ onGo }: { onGo: Go }) {
   const project = chosen && choices.some((c) => c.value === chosen) ? chosen : null;
   const items = inProject(all, project);
   const waiting = project ? items.length : allWaiting;
-  const count = (k: InboxKind) => (project ? items.filter((i) => i.kind === k).length : data.counts[k]);
+  const count = (k: InboxKind) => (project ? items.filter((i) => i.kind === k).length : (counts ?? data.counts)[k]);
   const pickProject = (value: string | null) => { setChosen(value); keepProject(value); };
   const kinds = INBOX_KINDS.filter((k) => count(k) > 0);
   const kind = only && kinds.includes(only) ? only : null;

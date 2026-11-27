@@ -58,7 +58,8 @@ export function loopDefinition({ personas, projectId, specsFolder, specsExclude,
         prompt: 'From the spec reviews you are handed, extract the tasks that must be done. Answer only with a JSON list of objects, each with "key" (a short id that stays the same for the same task, such as the spec file name and a slug of the title), "title" (short), "description", "criteria" (a list of checks that show it is done) and "spec" (the spec file it comes from). Answer [] when there is nothing to do. Do not add any other text, and no code fence.',
       },
     },
-    { id: 'cards', type: 'board.card.create', config: { cards: { lang: 'cel', src: 'json.parse(state.tasks)' }, status: 'backlog', output: 'made' } },
+    { id: 'cards', type: 'board.card.create', config: { cards: { lang: 'cel', src: 'json.parse(state.tasks)' }, status: 'backlog', output: 'made' }, onError: { route: 'unreadable' } },
+    { id: 'badplan', type: 'notify', config: { title: 'Project review: the plan could not be read', message: "The planner's answer was not a plain JSON list, so no cards were made. Its answer: {{ state.tasks }}" } },
     {
       id: 'qa', type: 'agent.persona',
       config: {
@@ -68,9 +69,9 @@ export function loopDefinition({ personas, projectId, specsFolder, specsExclude,
     },
     { id: 'note', type: 'notify', config: { title: 'Project review finished', message: '{{ state.qa }}' } },
   ];
-  const chain = ['start', ...nodes.map((n) => n.id), 'end'];
+  const chain = ['start', ...nodes.filter((n) => n.id !== 'badplan').map((n) => n.id), 'end'];
   return definition(
-    nodes, chain.slice(1).map((to, i) => edge(chain[i], to)),
+    nodes, [...chain.slice(1).map((to, i) => edge(chain[i], to)), edge('cards', 'badplan', 'unreadable'), edge('badplan', 'end')],
     { specs: { type: 'array' }, reviews: { type: 'array' }, failed: { type: 'array' }, items: { type: 'array' }, tasks: text, made: { type: 'array' }, qa: text },
     { message: { ...text, description: 'What to focus on, from the project chat.' } },
     { projectId, singleRun: true, chatStart: true },

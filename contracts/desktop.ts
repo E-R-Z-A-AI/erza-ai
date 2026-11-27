@@ -16,6 +16,8 @@ export type ShellToServer =
 // Set by the shell on the server it starts; it counts only together with the IPC channel only the shell holds.
 export const DESKTOP_SHELL_ENV = 'ERZA_DESKTOP_SHELL';
 // The installed app's login item: the shell sets it from the window, `erza autostart` from the command line, under one name.
+// Must equal appId in desktop/electron-builder.json: Windows shows toasts only for the app id its Start menu shortcut carries.
+export const APP_USER_MODEL_ID = 'erza.desktop';
 export const LOGIN_ITEM = { name: 'ERZA', args: ['--hidden'] } as const;
 
 // trusted: a certificate Windows trusts; test: one it does not (a test build); none: unsigned (a test build).

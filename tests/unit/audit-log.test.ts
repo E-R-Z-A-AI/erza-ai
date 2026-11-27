@@ -1,5 +1,6 @@
 import fs from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 import type { AuditRow } from '../../contracts/api.ts';
 import { AuditLog, rowHash, verifyChain } from '../../server/src/features/audit/log.ts';
 import type { AuditNote } from '../../server/src/shared/audit.ts';
@@ -112,6 +113,29 @@ describe('the audit chain', () => {
     const log = new AuditLog(config);
     fs.mkdirSync(config.auditFile);
     expect(() => log.record(note(1))).not.toThrow();
+  });
+});
+
+describe('the head beside the log', () => {
+  it('is replaced whole, so a failed write keeps the last good head and leaves no temp file', () => {
+    const { config, log } = filled(2);
+    const head = JSON.parse(fs.readFileSync(`${config.auditFile}.head`, 'utf8'));
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation(() => { throw new Error('locked'); });
+    log.record(note(3));
+    spy.mockRestore();
+    expect(JSON.parse(fs.readFileSync(`${config.auditFile}.head`, 'utf8'))).toEqual(head);
+    expect(fs.readdirSync(path.dirname(config.auditFile)).filter((n) => n.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('keeps rotating by size without asking the disk each time', () => {
+    const { config, log } = filled(1, { ACC_AUDIT_ROTATE_BYTES: '600' });
+    const stat = vi.spyOn(fs, 'statSync');
+    for (let n = 2; n <= 6; n++) log.record(note(n));
+    const sized = stat.mock.calls.filter(([p]) => String(p) === config.auditFile);
+    stat.mockRestore();
+    expect(fs.existsSync(`${config.auditFile}.1`)).toBe(true);
+    expect(log.chain().ok).toBe(true);
+    expect(sized.length).toBeLessThanOrEqual(5 * 2);
   });
 });
 

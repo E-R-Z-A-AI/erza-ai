@@ -29,6 +29,9 @@ export class TelegramPoller {
   private trouble: PollerProblem = null;
   private timer: NodeJS.Timeout | null = null;
   private wake: (() => void) | null = null;
+  private inflight: AbortController | null = null;
+  // Set only by stop(), unlike stopped, which is also true before the first start.
+  private closing = false;
 
   constructor(deps: PollerDeps) { this.d = deps; this.tick = deps.tick ?? (() => {}); }
 
@@ -37,6 +40,7 @@ export class TelegramPoller {
   start(): void {
     if (!this.stopped) return;
     this.stopped = false;
+    this.closing = false;
     this.poked = false;
     this.trouble = null;
     this.failures = 0;
@@ -49,7 +53,9 @@ export class TelegramPoller {
 
   stop(): void {
     this.stopped = true;
+    this.closing = true;
     if (this.timer) clearTimeout(this.timer);
+    this.inflight?.abort();
     this.wake?.();
   }
 
@@ -60,9 +66,13 @@ export class TelegramPoller {
 
   async once(): Promise<boolean> {
     if (!this.d.active()) return false;
-    const updates = await this.d.api.updates(this.offset, this.d.settings.seconds);
+    const call = new AbortController();
+    this.inflight = call;
+    let updates: TelegramUpdate[];
+    try { updates = await this.d.api.updates(this.offset, this.d.settings.seconds, call.signal); } finally { this.inflight = null; }
     this.heard = updates.length;
     for (const u of updates) {
+      if (this.closing) break;
       this.offset = Math.max(this.offset, u.update_id + 1);
       await this.d.handle(u).catch((e: unknown) => this.d.warn(`Telegram: ${e instanceof Error ? e.message : String(e)}`));
     }
@@ -96,6 +106,7 @@ export class TelegramPoller {
         if (polled) this.trouble = null;
         wait = polled ? this.afterPoll(Date.now() - began) : this.d.settings.idleWaitMs ?? this.d.settings.pauseMs;
       } catch (e) {
+        if (this.stopped && !(e instanceof TelegramError && e.status === 401)) return;
         if (e instanceof TelegramError && e.status === 401) {
           this.trouble = 'token-refused'; this.stopped = true;
           this.d.warn(REFUSED);

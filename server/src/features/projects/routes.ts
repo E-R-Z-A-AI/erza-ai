@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { PROJECT_AUTONOMY } from '../../../../contracts/api.ts';
 import { Hono } from 'hono';
 import type { DiscoverResponse, FoldersResponse, ProjectInspection, ProjectListItem, ProjectsResponse, ProjectSummary } from '../../../../contracts/api.ts';
 import type { Audit } from '../../shared/audit.ts';
@@ -74,8 +75,28 @@ export function projectRoutes({ config, registry, summarize, removalBlocker, onR
     const turnedOn = body.triggers === undefined ? [] : Object.keys(registry.triggersFor(c.req.param('id'), body.triggers) ?? {}).filter((k) => !triggersBefore?.[k as keyof typeof triggersBefore]);
     if (turnedOn.length && !byPersonHere(c, config)) throw new HttpError('Webhooks, schedules every few minutes and runs started by changes are turned on for a project only on this computer, from the ERZA page.', 403);
     if (turnedOn.length && body.confirmDangerous !== true) throw new HttpError(`Turning on ${turnedOn.join(' and ')} lets calls from outside, frequent schedules or changes to its board and files start runs in this project. Confirm to turn it on.`, 409);
+    const autonomyBefore = found?.autonomy;
+    if ((PROJECT_AUTONOMY as readonly unknown[]).includes(body.autonomy) && body.autonomy !== autonomyBefore) {
+      if (!byPersonHere(c, config)) throw new HttpError('How agents work in a project is loosened only on this computer, from the ERZA page.', 403);
+      if (body.confirmDangerous !== true) throw new HttpError(body.autonomy === 'bypass'
+        ? 'Agents in this project will start with approvals off whenever they are isolated: ERZA records but cannot stop what they run, dangerous commands included. Confirm to turn it on.'
+        : 'Agents in this project will read, change files, run commands and use the network without asking; in workflow steps only while isolated. Dangerous commands still ask. Confirm to turn it on.', 409);
+    }
+    const policyOpened = body.approvalPolicy && typeof body.approvalPolicy === 'object' ? Object.entries(body.approvalPolicy).filter(([tier, rule]) => rule === 'allow-logged' && found?.approvalPolicy?.[tier as keyof typeof found.approvalPolicy] !== 'allow-logged').map(([tier]) => `${tier} without asking`) : [];
+    const switched = [
+      ...policyOpened,
+      ...(body.fullAccess === true && !found?.fullAccess ? ['Codex full access'] : []),
+      ...(body.runUnreadable === true && !found?.runUnreadable ? ['commands ERZA cannot read in bypass mode'] : []),
+      ...(body.trustedScripts === true && !found?.trustedScripts ? ['trusted agent scripts'] : []),
+      ...(body.keepRuntimeMcp === true && !found?.keepRuntimeMcp ? ["the runtime's own MCP servers"] : []),
+    ];
+    if (switched.length && !byPersonHere(c, config)) throw new HttpError('What a project lets agents do without asking is loosened only on this computer, from the ERZA page.', 403);
+    if (switched.length && body.confirmDangerous !== true) throw new HttpError(`Turning on ${switched.join(', ')} lets agents in this project act with fewer checks. Confirm to turn it on.`, 409);
     if (body.unattendedWait !== undefined && !byPersonHere(c, config)) throw new HttpError('Whether requests in unattended runs wait for you is changed only on this computer, from the ERZA page.', 403);
     if (body.unattendedWait === true && !found?.unattendedWait && body.confirmDangerous !== true) throw new HttpError('Requests from runs nobody started by hand will wait in the Inbox and Telegram for your answer. Nothing is allowed without you. Confirm to turn it on.', 409);
+    const hostChecksOn = body.hostChecks === true && !found?.hostChecks;
+    if (hostChecksOn && !byPersonHere(c, config)) throw new HttpError("Running a project's own tests on this computer, outside the sandbox, is turned on only on this computer, from the ERZA page.", 403);
+    if (hostChecksOn && body.confirmDangerous !== true) throw new HttpError("The project's own tests and the code the agents wrote will run on this computer, outside the sandbox, with your user's access. Confirm to turn it on.", 409);
     const project = registry.update(c.req.param('id'), body);
     if (before && before !== project.kind) audit({ actor: 'person', area: 'projects', action: 'kind changed', projectId: project.id, detail: `${before} to ${project.kind}`, outcome: project.kind });
     if (was && project.path !== was) {
@@ -89,6 +110,8 @@ export function projectRoutes({ config, registry, summarize, removalBlocker, onR
     if (body.fullAccess !== undefined) audit({ actor: 'person', area: 'approvals', action: 'codex full access changed', projectId: project.id, detail: (project.fullAccess ? 'Codex may run without a sandbox or approvals in this project' : 'Codex runs only inside its sandbox here') + viaSuffix(c), outcome: project.fullAccess ? 'allowed' : 'off' });
     if (body.runUnreadable !== undefined) audit({ actor: 'person', area: 'approvals', action: 'unreadable commands changed', projectId: project.id, detail: (project.runUnreadable ? 'bypass mode may run a command ERZA cannot read; unattended runs still refuse it' : 'a command ERZA cannot read is refused in bypass mode and unattended runs') + viaSuffix(c), outcome: project.runUnreadable ? 'allowed' : 'refused' });
     if (body.trustedScripts !== undefined) audit({ actor: 'person', area: 'approvals', action: 'trusted scripts changed', projectId: project.id, detail: (project.trustedScripts ? 'a script a command wrote and runs, whose text reads clean, is allowed when the shell tier is allow-logged' : 'those commands ask again') + viaSuffix(c), outcome: project.trustedScripts ? 'trusted' : 'not trusted' });
+    if (body.autonomy !== undefined) audit({ actor: 'person', area: 'approvals', action: 'project autonomy changed', projectId: project.id, detail: `${autonomyBefore ?? 'ask'} -> ${project.autonomy ?? 'ask'}` + viaSuffix(c), outcome: project.autonomy ?? 'ask' });
+    if (body.hostChecks !== undefined) audit({ actor: 'person', area: 'approvals', action: 'host checks changed', projectId: project.id, detail: (project.hostChecks ? "each kit card's acceptance commands run on this computer, outside the sandbox" : 'acceptance commands are no longer run on this computer by workflows') + viaSuffix(c), outcome: project.hostChecks ? 'on' : 'off' });
     if (body.unattendedWait !== undefined) audit({ actor: 'person', area: 'approvals', action: 'unattended wait switched', projectId: project.id, detail: project.unattendedWait ? "a workflow run nobody started by hand asks you instead of refusing; nothing is allowed by itself" : 'requests in unattended runs are refused at once', outcome: project.unattendedWait ? 'on' : 'off' });
     if (body.privateHosts !== undefined) audit({ actor: 'person', area: 'approvals', action: 'private hosts changed', projectId: project.id, detail: (project.privateHosts?.length ? `a workflow step that names it may reach ${project.privateHosts.join(', ')}, never on ERZA's own ports` : 'no private address is reachable from this project') + viaSuffix(c), outcome: project.privateHosts?.length ? 'allowed' : 'none' });
     if (body.isolation !== undefined) audit({ actor: 'person', area: 'approvals', action: 'agent isolation changed', projectId: project.id, detail: (`${describeIsolation(isolated)} -> ${describeIsolation(project.isolation)}` + viaSuffix(c)).slice(0, config.auditDetailChars), outcome: opens.length ? `loosened: ${opens.length}` : 'narrowed or unchanged' });

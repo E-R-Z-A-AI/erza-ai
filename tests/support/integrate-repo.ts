@@ -27,10 +27,10 @@ export function integrateWorld(more: Partial<ProjectWork> = {}) {
   const config = loadConfig(isolatedEnv(tempDir('integrate-data')));
   const audit: { action: string; detail: string }[] = [];
   const copies = ['a', 'b', 'c'].map((k) => ({ runId: `item-${k}`, branch: `${RUN_BRANCH}-${k}` }));
-  const work = { ready: async () => [], admit: async () => {}, working: async () => {}, ended: async () => true, freeSlots: () => 9, freeCopies: () => 9, dropEmpty: async () => 0, undeclared: 'alone' as const, copies: (ids: string[]) => copies.filter((c) => ids.includes(c.runId)), integrate: integrator(config), merged: async () => false, lockMs: 5_000, ...more };
+  const work = { ready: async () => [], admit: async () => {}, working: async () => {}, ended: async () => true, freeSlots: () => 9, freeCopies: () => 9, dropEmpty: async () => 0, releaseMerged: async () => 0, undeclared: 'alone' as const, copies: (ids: string[]) => copies.filter((c) => ids.includes(c.runId)), integrate: integrator(config), merged: async () => false, lockMs: 5_000, ...more };
   const bindings = projectBindings({
-    limits: { filesMax: 10, hashBytes: 10, cardsPerStep: 1, cardsPerRun: 1, commentChars: 100 }, root: () => repo, listFiles: async () => [], kit: {} as never, board: {} as never, label: () => 'X-1',
-    work, db: async () => ({}) as never, audit: (r) => { audit.push(r as never); }, children: async (id) => (id === RUN ? copies.map((c) => c.runId) : []), cardOf: async () => null, runBranch: () => RUN_BRANCH,
+    limits: { filesMax: 10, hashBytes: 10, cardsPerStep: 1, cardsPerRun: 1, commentChars: 100, commentsMax: 100 }, root: () => repo, listFiles: async () => [], kit: {} as never, board: {} as never, label: () => 'X-1',
+    work, db: async () => ({}) as never, audit: (r) => { audit.push(r as never); }, children: async (id) => (id === RUN ? copies.map((c) => c.runId) : []), cardOf: async () => null, rootOf: async (id) => id, runBranch: () => RUN_BRANCH,
   });
   const integrate = (branchName: string, mode: 'check' | 'merge' | 'undo') => bindings.integrate!({ runId: RUN, projectId: 'p', branch: branchName, mode });
   const ref = (name: string) => git(repo, 'rev-parse', name).trim();

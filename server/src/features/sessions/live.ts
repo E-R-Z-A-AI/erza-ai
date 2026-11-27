@@ -40,6 +40,8 @@ export interface Live {
   egressRefused?: Set<string>;
   // The runtime moved the session into a mode that acts without asking while it ran unsandboxed; the next turn must be sandboxed or refused.
   escalated?: boolean;
+  // The session's one log line about the project's Bypass setting has been written.
+  bypassSaid?: boolean;
   estimate?: TurnEstimate;
   // What the last cost event said, so a small rise does not add an event.
   costShown?: number | null;

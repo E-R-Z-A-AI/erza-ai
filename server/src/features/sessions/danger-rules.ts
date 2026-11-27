@@ -92,6 +92,11 @@ const PS_OPERATOR = /^(-[ci]?(eq|ne|gt|ge|lt|le|like|notlike|match|notmatch|cont
 const builtName = (s: Segment) => !/^\$[\w:]+=/.test(s.raw) && !PS_OPERATOR.test(s.args[0] ?? '')
   && (/^[$%]/.test(s.raw) ? s.args.length > 0 : /[$%]/.test(s.raw.slice(1)));
 const ASSIGNS = /^\s*\$[\w:]+\s*[-+*/%]?=(?!=)/;
+// PowerShell reads a lone quoted string ("== $x", "----") or a [type] expression ([void]$sb.Append(...)) as a value, not a command to run.
+// Text another shell, a substitution or a wrapper carried keeps its own rules.
+const psValue = (s: Segment, check: DangerCheck) => !!check.powershell && !s.nested && !s.via && !s.afterSub && ((s.string && s.args.length === 0) || s.raw.startsWith('['));
+// What an expression leaves where a command name would stand: dashes, a number or a PowerShell operator, unless a substitution's result comes right before it.
+const dashWord = (s: Segment) => !s.afterSub && (/^-+$/.test(s.cmd) || /^-\d+(\.\d+)?$/.test(s.cmd) || PS_OPERATOR.test(s.cmd));
 const builtLine = (line: string) => /^\s*[$%]/.test(line) && !ASSIGNS.test(line);
 const BUILT_TEXT = /(?:^|[;&|\n(])\s*\{[^{}\s]*,[^{}\s]*\}|(?:^|[;|{\n])\s*&\s*[($]/;
 // Programs and libraries a program starts or loads because a variable names them; a pager of cat or less stays out.
@@ -157,7 +162,7 @@ export const RULES: Rule[] = [
     return runsCode(s) && (s.fed || (readsStdin(s) && upstream(s).slice(1).some(isDownload)));
   } },
   { reason: 'runs an encoded command that cannot be read', opaque: true, segment: (s) => (s.cmd === 'pwsh' || s.cmd === 'powershell') && s.args.some(isEncodedFlag) },
-  { reason: 'runs a command it builds at run time', opaque: true, soft: 'kit', segment: (s) => builtName(s) || builtLine(shellLine(s.cmd, s.args) ?? ''), whole: (t) => BUILT_TEXT.test(t) },
+  { reason: 'runs a command it builds at run time', opaque: true, soft: 'kit', segment: (s, _all, check) => (!psValue(s, check) && builtName(s)) || builtLine(shellLine(s.cmd, s.args) ?? ''), whole: (t) => BUILT_TEXT.test(t) },
   { reason: 'runs a command named in an environment variable', segment: commandVar },
   { reason: 'runs inline code that hides what it does', opaque: true, segment: (s) => isCodeRunner(s.cmd)
     && (s.args.some((a, i) => codeFlag(a) && opaqueCode(s.cmd, s.args[i + 1] ?? '')) || (readsStdin(s) && upstream(s).some((u) => u.stdin.some((t) => opaqueCode(s.cmd, t))))) },
@@ -172,7 +177,7 @@ export const RULES: Rule[] = [
   { reason: 'writes to a protected place', segment: (s, _all, check) => !!check.protects && s.writes.some(check.protects) },
   { reason: 'sends a protected file off the machine', segment: (s, _all, check) => !!check.protects && SENDERS.has(s.cmd) && s.args.some((a) => [a, a.slice(a.lastIndexOf('@') + 1)].some((p) => p !== '' && check.protects!(p))) },
   // $(echo rm) -rf ~ leaves no command name to read: what runs is only known when it runs.
-  { reason: 'runs a command whose name is built when it runs', opaque: true, segment: (s) => s.cmd.startsWith('-') },
+  { reason: 'runs a command whose name is built when it runs', opaque: true, segment: (s, _all, check) => s.cmd.startsWith('-') && !dashWord(s) && !psValue(s, check) },
   { reason: 'runs a script it wrote in the same command', soft: 'body', segment: (s, all) => SCRIPT_RUNNERS.has(s.cmd) && s.args.some((a) => all.some((o) => o !== s && o.writes.includes(a))) },
   { reason: 'carries a password or key inline', segment: (s) => credentialFlag(s.args) },
   { reason: 'carries a password or key inline', whole: (t) => AUTH_HEADER.test(t) || redactSecrets(t).redacted > 0 },

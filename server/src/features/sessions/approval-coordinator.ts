@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import type { ProjectAutonomy } from '../../../../contracts/api.ts';
 import type { ApprovalPolicy, ApprovalState, AuditActor, DecidedBy, DecisionRef, RiskTier, SessionEvent, SessionEventBody, SessionRecord } from '../../../../contracts/api.ts';
 import type { Audit } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
@@ -42,6 +43,7 @@ interface Deps {
   policy: (projectId: string) => ApprovalPolicy | undefined;
   rules: CommandRules;
   trusted: (projectId: string) => boolean;
+  autonomy?: (projectId: string) => ProjectAutonomy | undefined;
   runUnreadable: (projectId: string) => boolean;
   unattendedAllow?: (projectId: string) => string[];
   emit: (live: Live, body: SessionEventBody) => void;
@@ -162,7 +164,7 @@ export class ApprovalCoordinator {
     };
     // A check that cannot decide refuses: an error is never an allow.
     return (tool, summary, detail) => {
-      if (!turn.open()) return null;
+      if (!turn.open()) return 'The turn was stopped.';
       let said: string | null;
       try { said = check(tool, summary, detail); } catch (e) {
         said = `ERZA could not check this call, so it was refused: ${(e as Error).message}`;
@@ -225,7 +227,8 @@ export class ApprovalCoordinator {
     const granted = (k: string) => live.grants.has(k);
     const kinds = () => [...live.grants].filter((k) => k.startsWith(KIND_GRANT)).map((k) => k.slice(KIND_GRANT.length));
     const waits = turn.unattended && r.origin === 'workflow' && this.deps.unattendedWait?.(r.projectId) === true;
-    const decided = decideRequest({ waits, mustAsk: required || detail?.ask === 'person' || this.risky(r, tool, found, detail, { servers: turn.servers, granted }), study: live.study === true, tool, tier, command, danger: found, unattended: turn.unattended, denies: turn.policy.deniedTiers, opaque: detail?.opaque, servers: turn.servers, get policy() { return policy(r.projectId); }, rule: (c) => rules.match(r.projectId, c, r.root), offer, get trusted() { return trusted(r.projectId); }, kit: command !== undefined && isKitCommand(command, r.root), granted, kind: (c) => { const held = kinds(); return held.length ? rules.matchKind(held, c, r.root) : null; } });
+    const auto = this.deps.autonomy?.(r.projectId) !== undefined && (!turn.unattended || r.sandbox?.active === true);
+    const decided = decideRequest({ waits, auto, mustAsk: required || detail?.ask === 'person' || this.risky(r, tool, found, detail, { servers: turn.servers, granted }), study: live.study === true, tool, tier, command, danger: found, unattended: turn.unattended, denies: turn.policy.deniedTiers, opaque: detail?.opaque, servers: turn.servers, get policy() { return policy(r.projectId); }, rule: (c) => rules.match(r.projectId, c, r.root), offer, get trusted() { return trusted(r.projectId); }, kit: command !== undefined && isKitCommand(command, r.root), granted, kind: (c) => { const held = kinds(); return held.length ? rules.matchKind(held, c, r.root) : null; } });
     const shellStray = decided?.allow === true && shellOutsideScope(r, tool, command, this.readOnly);
     const stray = shellStray || (decided?.allow === true && outsideWriteScope(r, tier, detail?.paths));
     if (stray) emit(live, { kind: 'status', status: r.status, message: `${shellStray ? shellScopeRefusal(r.teamWrites!) : scopeRefusal(r.teamWrites!)} The person decides.` });
@@ -235,7 +238,7 @@ export class ApprovalCoordinator {
       settled(verdict.allow, verdict.reason, { ...(verdict.scope ? { scope: verdict.scope } : {}), ...(verdict.decidedBy ? { decidedBy: verdict.decidedBy } : {}), ...(verdict.ref ? { ref: verdict.ref } : {}) }, verdict.outcome);
       return;
     }
-    const suggest = command !== undefined && !danger && !detail?.opaque ? rules.offer(r.projectId, r.id, command, r.root) : null;
+    const suggest = command !== undefined && !danger && !detail?.opaque && !required && detail?.ask !== 'person' ? rules.offer(r.projectId, r.id, command, r.root) : null;
     if (waits) this.deps.audit({ actor: 'app', area: 'approvals', action: 'unattended request waits', projectId: r.projectId, sessionId: r.id, detail: `${tier} · ${tool}`, outcome: 'pending' });
     const waited = live.approvalWaitMs !== undefined;
     // A question is the person's decision, not a permission: it waits longer, and unanswered the agent must not guess.

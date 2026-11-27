@@ -10,7 +10,7 @@ import { HttpError } from '../../server/src/shared/http.ts';
 import { makeApp, waitFor } from '../support/app.ts';
 import { tempDir } from '../support/fixture.ts';
 
-const timing = { startTimeoutMs: 15_000, pollMs: 100, backoffMs: 20, backoffMaxMs: 40, restartLimit: 2 };
+const timing = { startTimeoutMs: 15_000, pollMs: 100, backoffMs: 20, backoffMaxMs: 40, restartLimit: 2, minUptimeMs: 60_000 };
 const supervisors: Supervisor[] = [];
 afterEach(() => { for (const s of supervisors.splice(0)) s.stop(); });
 
@@ -52,6 +52,18 @@ describe('the managed-service supervisor', () => {
     await waitFor(async () => s.states()[0].state === 'gave-up', 20_000);
     expect(lines.filter((l) => /restarting in/.test(l))).toHaveLength(timing.restartLimit);
     expect(lines.at(-1)).toMatch(/stopped 3 times in a row \(last exit 3\)/);
+  });
+});
+
+describe('a service that crashes after it started', () => {
+  it('keeps counting failures until it has stayed up long enough', async () => {
+    const lines: string[] = [];
+    const code = "import http from 'node:http'; http.createServer((q, r) => r.end('ok')).listen(Number(process.argv[2]), '127.0.0.1'); setTimeout(() => { console.error('boom'); process.exit(4); }, 400);";
+    const sup = new Supervisor([fakeService('flaky', code, 4595)], timing, (l) => lines.push(l));
+    supervisors.push(sup);
+    void sup.start();
+    await waitFor(async () => sup.states()[0].state === 'gave-up', 30_000);
+    expect(lines.join(' ')).toMatch(/said before it exited: boom/);
   });
 });
 

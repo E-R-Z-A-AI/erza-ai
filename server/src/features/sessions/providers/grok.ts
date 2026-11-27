@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { ProviderDescriptor, SessionEventBody } from '../../../../../contracts/api.ts';
-import { clip, summarize, type EventLimits } from '../events.ts';
+import { clip, inputKey, summarize, type EventLimits } from '../events.ts';
 import { cliCommand } from '../../../shared/cli-binary.ts';
 import { runCliProcess } from './cli-run.ts';
 import { grokDenyRules, grokShellAllowed } from './grok-rules.ts';
@@ -51,7 +51,7 @@ export function grokParser(limits: EventLimits): (line: Loose) => SessionEventBo
         const id = text(e.toolCallId);
         const entry = { name: text(e.toolName) || text(e.title) || 'tool', paths: located(e), kind: text(e.kind) };
         calls.set(id, entry);
-        return [...flush(), { kind: 'tool', phase: 'call', toolId: id, name: entry.name, summary: summarize(e.rawInput ?? e.title, limits.summaryChars), ...(FILE_KINDS.has(entry.kind) && entry.paths.length ? { paths: entry.paths } : {}) }];
+        return [...flush(), { kind: 'tool', phase: 'call', toolId: id, name: entry.name, summary: summarize(e.rawInput ?? e.title, limits.summaryChars), inputKey: inputKey(e.rawInput), ...(FILE_KINDS.has(entry.kind) && entry.paths.length ? { paths: entry.paths } : {}) }];
       }
       case 'tool_call_update': {
         const id = text(e.toolCallId);
@@ -103,6 +103,7 @@ export interface GrokOptions {
   runDir: string;
   sandbox: string;
   protectedPaths: string[];
+  writeOnly: string[];
   dataDir: string;
 }
 
@@ -118,7 +119,7 @@ async function runGrokTurn(ctx: TurnContext, o: GrokOptions): Promise<void> {
     const sessionId = ctx.resume ?? randomUUID();
     const shell = grokShellAllowed(o.sandbox, ctx.study);
     if (o.sandbox && !shell && !ctx.study) ctx.emit({ kind: 'log', text: 'The shell stays denied: it is offered only in the workspace or strict sandbox profile on Linux or macOS.' });
-    const args = grokArgs(ctx, { model: ctx.model ?? o.model, promptFile, sessionId, denyRules: grokDenyRules(o.protectedPaths, o.dataDir, shell), allowRules: shell ? ['Bash'] : [], sandbox: o.sandbox });
+    const args = grokArgs(ctx, { model: ctx.model ?? o.model, promptFile, sessionId, denyRules: grokDenyRules(o.protectedPaths, o.dataDir, shell, o.writeOnly), allowRules: shell ? ['Bash'] : [], sandbox: o.sandbox });
     ctx.emit({ kind: 'init', providerSessionId: sessionId, cwd: ctx.root, permissionMode: ctx.study ? 'plan' : ctx.mode });
     await runCliProcess(ctx, { ...cliCommand(exe, args), cwd: ctx.root, env: { ...o.agentEnv('grok'), ...ctx.env } }, grokParser(o.limits), 'Grok Build', o.limits.outputChars);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }

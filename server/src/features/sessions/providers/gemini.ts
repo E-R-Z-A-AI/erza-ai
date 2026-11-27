@@ -2,7 +2,7 @@ import type { AgentEnv } from './agent-env.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ProviderDescriptor, SessionEventBody } from '../../../../../contracts/api.ts';
-import { clip, summarize, type EventLimits } from '../events.ts';
+import { clip, inputKey, summarize, type EventLimits } from '../events.ts';
 import { cliCommand } from '../../../shared/cli-binary.ts';
 import { runCliProcess } from './cli-run.ts';
 import { shellChoice } from './sandbox-shell.ts';
@@ -51,7 +51,7 @@ export function geminiParser(limits: EventLimits): (line: Loose) => SessionEvent
         names.set(id, name);
         const given = record(e.parameters);
         const file = FILE_TOOLS.has(name) && text(given.file_path) ? { paths: [text(given.file_path)] } : {};
-        return [...flush(), { kind: 'tool', phase: 'call', toolId: id, name, summary: summarize(given, limits.summaryChars), ...file }];
+        return [...flush(), { kind: 'tool', phase: 'call', toolId: id, name, summary: summarize(given, limits.summaryChars), inputKey: inputKey(given), ...file }];
       }
       case 'tool_result': {
         const id = text(e.tool_id);

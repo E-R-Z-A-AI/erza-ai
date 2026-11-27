@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { HandoffRecord, HandoffState, SessionRecord } from '../../../../contracts/api.ts';
+import type { HandoffRecord, HandoffRecordSummary, HandoffState, SessionRecord } from '../../../../contracts/api.ts';
 import { redactSecrets } from '../../shared/redact.ts';
-import { fenceUntrusted, withUntrustedNotice } from '../../shared/untrusted.ts';
+import { fenceUntrusted, UNTRUSTED_NOTICE, withUntrustedNotice } from '../../shared/untrusted.ts';
 import { isRecord, type Store } from '../../shared/store.ts';
 import { DAY_MS } from '../../shared/time.ts';
 import { clip } from './events.ts';
@@ -13,6 +13,8 @@ const NUMBERS = `${DIR}/numbers.json`;
 export interface HandoffRecordLimits { handoffRecordChars: number; handoffRecordFiles: number; handoffArchiveDays: number }
 
 const clean = (text: string, limit: number) => clip(redactSecrets(text).text.trim(), limit);
+const CARD_LEAD = /^Card (?=[A-Z][A-Z0-9]*-\d+:)/;
+const meaningful = (prompt: string) => (prompt.startsWith(UNTRUSTED_NOTICE) ? prompt.slice(UNTRUSTED_NOTICE.length) : prompt).trim().replace(CARD_LEAD, '');
 const slug = (text: string) => text.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'session';
 
 // One record per session, written by code after every finished turn: the current state is rewritten and the one it
@@ -22,6 +24,14 @@ export class HandoffRecords {
   private readonly limits: HandoffRecordLimits;
 
   constructor(store: Store, limits: HandoffRecordLimits) { this.store = store; this.limits = limits; }
+
+  list(projectId: string, limit: number): { records: HandoffRecordSummary[]; total: number } {
+    const dir = path.join(this.store.dir, DIR);
+    const names = fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'numbers.json') : [];
+    const mine = names.flatMap((n) => { const r = this.get(n.slice(0, -'.json'.length)); return r && r.projectId === projectId ? [r] : []; })
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return { total: mine.length, records: mine.slice(0, limit).map((r) => ({ id: r.id, sessionId: r.sessionId, goal: r.goal, updatedAt: r.updatedAt, open: r.open.length })) };
+  }
 
   private file(sessionId: string): string { return `${DIR}/${sessionId}.json`; }
 
@@ -40,7 +50,7 @@ export class HandoffRecords {
   afterTurn(r: SessionRecord, files: string[], now = new Date()): HandoffRecord {
     const held = this.get(r.id);
     const chars = this.limits.handoffRecordChars;
-    const goal = held?.goal ?? clean(r.events.find((e) => e.kind === 'prompt')?.text ?? r.title, chars);
+    const goal = held?.goal ?? clean(meaningful(r.events.find((e) => e.kind === 'prompt')?.text ?? '') || r.title, chars);
     const said = r.events.findLast((e) => e.turn === r.turn && (e.kind === 'text' || (e.kind === 'result' && !!e.text)));
     const shown = files.slice(0, this.limits.handoffRecordFiles);
     const state: HandoffState = {

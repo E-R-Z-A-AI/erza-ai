@@ -37,6 +37,7 @@ export function permissionsOf(p: ProjectRecord, { config, rules, personas, sandb
     { text: `Codex full access: ${p.fullAccess ? 'allowed in this project' : 'off'}`, key: 'fullAccess', link: here(p.id, 'policy'), loose: p.fullAccess === true },
     { text: `Commands ERZA cannot read: ${p.runUnreadable ? 'run in bypass mode' : 'refused (recommended)'}; unattended runs always refuse them. You can change this any time. It does nothing under Codex full access.`, key: 'runUnreadable', link: here(p.id, 'policy'), loose: p.runUnreadable === true },
     ...(sandbox ? [sandboxItem(sandbox)] : []),
+    { text: p.autonomy === 'bypass' ? 'Bypass while isolated: in sessions that run inside the sandbox approvals are off, so ERZA cannot ask before a command runs, dangerous ones included; it still refuses what it never runs and records dangerous commands. Anywhere else the session works as Automatic.' : p.autonomy ? 'Automatic: agents here work without asking, and it is logged. Dangerous commands, unknown tools, questions and team steps that must ask still come to you. In unattended runs (workflow steps, schedules) only while the session is isolated.' : 'Automatic: off. Agents ask as set above.', key: 'autonomy', link: `#/project-settings/${encodeURIComponent(p.id)}`, loose: p.autonomy !== undefined },
     { text: 'Per-tool rules for MCP servers are set on the MCP screen', link: `#/mcp/${encodeURIComponent(p.id)}` },
   ];
   const kept = rules.list(p.id);

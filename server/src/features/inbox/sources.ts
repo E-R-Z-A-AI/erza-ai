@@ -163,7 +163,7 @@ export function scheduleItems(schedules: ScheduleView[], ctx: SourceContext): In
   });
 }
 
-// Board cards whose session ended: only the person marks one done, so each waits here, not only on its project's board.
+// Board cards whose session ended: each waits here for the person to review, not only on its project's board.
 export function cards(projects: Project[], session: (id: string) => SessionSummary | undefined, ctx: SourceContext): InboxItem[] {
   return projects.flatMap((p) => (p.items ?? []).filter((i) => workStatus(i) === 'in_review').map((i): InboxItem => {
     const last = i.sessionIds?.at(-1);
@@ -174,7 +174,7 @@ export function cards(projects: Project[], session: (id: string) => SessionSumma
       detail: s ? `Its chat finished${files ? ` and changed ${files} file${files === 1 ? '' : 's'}` : ' without changing a file'}${s.costUsd ? `, for $${s.costUsd.toFixed(2)}` : ''}.` : 'Its chat finished.',
       since: s?.updatedAt ?? i.createdAt, tone: 'warn',
       open: last ? { label: 'Review', view: 'sessions', projectId: p.id, sessionId: last, details: true } : { label: 'Open board', view: 'work', projectId: p.id },
-      action: { label: 'Mark done', done: 'Marked done', method: 'POST', path: `/api/projects/${encodeURIComponent(p.id)}/board/cards/${encodeURIComponent(i.id)}/done`, body: {} }, dismiss: null,
+      action: null, dismiss: null,
     };
   }));
 }

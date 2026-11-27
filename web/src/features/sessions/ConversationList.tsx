@@ -26,7 +26,7 @@ export function ConversationList({ groups, current, pinned, nameOf, onSelect, on
             <span aria-hidden>·</span><When at={s.updatedAt} />
             {typeof s.liveCostUsd === 'number' && isActiveSession(s.status) && <><span aria-hidden>·</span><span data-testid="live-cost" className="tabular-nums" title="Estimate of the running turn">{`≈ ${liveCostMoney(s.liveCostUsd)}`}</span></>}
             {s.unattended && <><span aria-hidden>·</span><span>{s.origin === 'workflow' ? 'from a workflow' : 'scheduled'}</span></>}
-            {s.withoutIsolation && <><span aria-hidden>·</span><span className="font-medium text-warn">Not isolated (your choice)</span></>}
+            {s.withoutIsolation && <><span aria-hidden>·</span><span className="font-medium text-warn">Not sandboxed (your choice)</span></>}
           </span>
           {s.pendingApprovals > 0 && <span className="mt-0.5 block text-meta font-semibold text-warn">{s.pendingApprovals} waiting for you</span>}
           {s.failure && <Bidi className="mt-0.5 line-clamp-1 text-meta text-bad">{s.failure}</Bidi>}

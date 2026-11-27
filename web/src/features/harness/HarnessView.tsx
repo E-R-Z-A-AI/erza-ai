@@ -43,7 +43,7 @@ export function HarnessView({ projectId, onGo }: { projectId: string; onGo: (vie
     setChosen(next);
     keepTab(projectId, next);
     if (key !== undefined) setPicked((p) => ({ ...p, [next]: key }));
-    window.history.replaceState(null, '', `#/harness/${projectId}/${next}`);
+    window.history.pushState(null, '', `#/harness/${projectId}/${next}`);
   };
   const desk: Desk = {
     projectId,

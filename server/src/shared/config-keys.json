@@ -96,6 +96,14 @@
     "text": "A remote user's first request in this window is written to Activity; refused requests always are.",
     "locked": "Phone access is set only in .env on this computer."
   },
+  "ACC_API_BODY_BYTES": {
+    "default": "10000000",
+    "text": "Largest JSON request body an API route reads. Uploads, voice recordings and chat-history imports keep their own larger limits."
+  },
+  "ACC_API_BODY_TIMEOUT_MS": {
+    "default": "60000",
+    "text": "How long a JSON request body may take to arrive before the request is refused."
+  },
   "ACC_DATABASE_URL": {
     "text": "Where new structured data (scopes, graph, workflows, runs) is kept. Empty: an embedded database in the data folder, opened by one ERZA process only. A `postgres://` address: that Postgres server.",
     "hidden": "The address can carry a password, so it is not shown.",
@@ -1148,6 +1156,14 @@
     "text": "Lets a project switch on that requests in runs nobody started by hand wait for you; 0 turns it off everywhere.",
     "internal": true
   },
+  "ACC_WORKFLOW_HOST_CHECK_TIMEOUT_MS": {
+    "text": "Longest one card's acceptance commands may run on this computer in a host check before they are stopped and the card goes back to To do.",
+    "internal": true
+  },
+  "ACC_WORKFLOW_HOST_CHECK_EVIDENCE_CHARS": {
+    "text": "Most characters of a host check's output kept in the card's comment.",
+    "internal": true
+  },
   "ACC_WORKFLOW_FILE_BATCH_MS": {
     "text": "How long files must stay quiet before a batched file trigger starts one run.",
     "internal": true
@@ -2060,6 +2076,8 @@
     "text": "Characters of each message in a conversation `session_search` reads.",
     "internal": true
   },
+  "ACC_TURN_START_TIMEOUT_MS": "How long a turn may go without a single event from its runtime before ERZA cancels it and says it never started. 0 turns the check off. Default 300000.",
+  "ACC_CLAUDE_HOOK_TIMEOUT_SEC": "How long Claude Code waits for ERZA's own tool-call check before it refuses the call. Claude Code's own limit is ten minutes, which a stalled check turns into ten lost minutes per call. Default 30.",
   "ACC_CANCEL_GRACE_MS": "How long a cancel waits for the agent before ending the chat as \"stop not confirmed\".",
   "ACC_PIPE_GRACE_MS": "How long to wait for a stopped process's output to close.",
   "ACC_HANDOFF_CONTEXT_CHARS": {
@@ -2083,6 +2101,7 @@
     "internal": true
   },
   "ACC_HANDOFF_RECORD_FILES": "Changed files named in a handoff record's current state; the rest are counted.",
+  "ACC_HANDOFF_RECORDS_LISTED": "Most automatic handoff records, newest first, the project Handoffs tab lists; the rest are only counted.",
   "ACC_HANDOFF_AGENT_DECISIONS": "Most decisions an agent may keep in one chat's handoff record with its record_decision tool; past it the tool is refused. The person's own Keep is not limited.",
   "ACC_ACP_COMMANDS_MAX": "Most slash commands kept from the list an ACP agent offers for a session; the rest are ignored.",
   "ACC_ACP_COMMAND_NAME_CHARS": "Longest command name kept from an ACP agent's list; a longer name is ignored.",
@@ -2143,6 +2162,26 @@
   },
   "ACC_ISOLATION_CARRY_FILE_BYTES": {
     "text": "Largest uncommitted file taken over into a copy; a bigger one is left out.",
+    "internal": true
+  },
+  "ACC_ISOLATION_SEED_DIRS": {
+    "text": "Folder names (such as obj) a new copy takes from the main checkout when git ignores them, so a build starts from the last build's files. Empty is off. Secrets and links are never copied.",
+    "internal": true
+  },
+  "ACC_ISOLATION_SEED_SKIP_DIRS": {
+    "text": "Folders the search for seed folders does not enter.",
+    "internal": true
+  },
+  "ACC_ISOLATION_SEED_DEPTH": {
+    "text": "How many folders deep the search for seed folders goes.",
+    "internal": true
+  },
+  "ACC_ISOLATION_SEED_MAX_FILES": {
+    "text": "Most files a new copy takes as seed; a seed folder that would pass it is left out.",
+    "internal": true
+  },
+  "ACC_ISOLATION_SEED_MAX_BYTES": {
+    "text": "Most bytes a new copy takes as seed; a seed folder that would pass it is left out.",
     "internal": true
   },
   "ACC_RESTORE_DIR": "Where restore points are kept: one git object store for every project, never inside a project.",
@@ -4687,6 +4726,11 @@
     "text": "How long setup waits for an agent program it downloads from the npm registry.",
     "internal": true
   },
+  "ACC_SETUP_NPM_REGISTRY": {
+    "default": "https://registry.npmjs.org/",
+    "text": "The npm registry address a lockfile entry must come from before setup downloads an agent program from it.",
+    "locked": "Where agent programs are downloaded from: set it only in .env on this computer."
+  },
   "ACC_SETUP_SEARCH_DIRS": {
     "default": "(both Program Files folders, the Programs folder in LocalAppData, the WinGet Links and WindowsApps folders, the npm global folder, the .local bin folder in your profile and scoop shims)",
     "text": "Folders setup also looks in for a program that is not on PATH, comma-separated; `%NAME%` is read from the environment and a folder naming an unset variable is skipped. A program found there shows as Found and is never offered for install.",
@@ -4745,5 +4789,25 @@
   "ACC_DESKTOP_SIGN_TIMESTAMP_URL": {
     "text": "For `npm run desktop:package`: the RFC 3161 time-stamp server your certificate's issuer names. Empty: signatures are not time-stamped and stop counting as valid when the certificate expires; the build warns.",
     "locked": "Used only when building the installer. Set it in the environment of the build."
-  }
+  },
+  "ACC_DANGER_CHECK_DATA_CHARS": {
+    "text": "How much of a quoted data argument one danger check reads before it stops looking inside it. 0 reads none.",
+    "locked": "A safety check. Change it in .env if you must."
+  },
+  "ACC_PERSONA_COMPILED_CHARS": "Most characters of one compiled persona text, with the notes and extra instructions a project adds.",
+  "ACC_PERSONA_ITEM_CHARS": "Most characters of one item in a persona list (a rule, a tone word, a boundary).",
+  "ACC_PERSONA_LIST_ITEMS": "Most items in one persona list.",
+  "ACC_PERSONA_TESTS": "Most test prompts a persona keeps.",
+  "ACC_PERSONA_TEST_CHECKS": "Most checks one persona test prompt carries.",
+  "ACC_PERSONA_TEST_PROMPT_CHARS": "Most characters of one persona test prompt.",
+  "ACC_PERSONA_TEST_REPLY_CHARS": "Most characters of one reply kept when a persona is tried or tested.",
+  "ACC_PERSONA_TRY_TURNS": "Most back-and-forth turns kept when you try a persona in a conversation.",
+  "ACC_PERSONA_TRY_MAX_TOKENS": "Most tokens one reply may use when you try a persona.",
+  "ACC_PERSONA_TRY_TIMEOUT_MS": "Time limit of one model call when you try a persona.",
+  "ACC_PERSONA_TRY_CALLS_PER_MINUTE": "Most model calls per minute when trying or testing personas.",
+  "ACC_PERSONA_TRY_CALLS_PER_DAY": "Most model calls per day when trying or testing personas.",
+  "ACC_PERSONA_ARABIC_SHARE_MIN": "Share of Arabic letters, from 0 to 1, a reply must reach for a persona test that expects Arabic.",
+  "ACC_PERSONA_ARABIC_SHARE_MAX": "Share of Arabic letters, from 0 to 1, a reply must stay under for a persona test that expects English.",
+  "ACC_DESKTOP_STOP_TIMEOUT_MS": "In the installed app: how long the window waits for ERZA to stop after you quit before it ends the process.",
+  "ACC_SERVICE_MIN_UPTIME_MS": "A local service that stays up this long counts as healthy again; one that dies sooner keeps counting toward its restart limit."
 }

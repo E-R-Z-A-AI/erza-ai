@@ -149,7 +149,7 @@ export function SessionDetail({ id, providers, approvalTimeoutMs = null, handoff
   // A bypassed session asks once per visit before it takes more work.
   const send = (prompt: string) => { if (dangerous && !dangerAck) setPending(prompt); else void resume(prompt); };
   sendNext.current = (text) => { fromQueue.current = text; send(text); };
-  const modeLabel = provider?.modes.find((m) => m.value === record.mode)?.label ?? record.mode;
+  const modeLabel = record.bypassed ? 'Bypass (isolated)' : provider?.modes.find((m) => m.value === record.mode)?.label ?? record.mode;
   const hidden = Math.max(0, entries.length - shown);
   const jumpTo = (key: string) => { setShown(entries.length); if (!wide()) setDetails(false); requestAnimationFrame(() => document.getElementById(`turn-${key}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })); };
   const continuable = Boolean(record.providerSessionId && provider?.capabilities.resume);

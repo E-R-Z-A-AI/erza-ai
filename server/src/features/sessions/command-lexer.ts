@@ -1,7 +1,9 @@
-export interface Word { text: string; quoted: boolean; subs: string[] }
+// lead: the word opens with a quote, as a string does; quoted: a quote appears anywhere in it.
+export interface Word { text: string; quoted: boolean; lead: boolean; subs: string[] }
 // stdin: heredoc and here-string bodies the command reads; literal: characters of its heredocs with a quoted delimiter,
-// which the shell does not expand; fed: the command line holds a substitution or subexpression.
-export interface Piece { words: Word[]; piped: boolean; stdin: string[]; literal: number; fed: boolean }
+// which the shell does not expand; fed: the command line holds a substitution or subexpression; afterSub: the piece begins
+// right after a $(...) or `...` closed, so its first word may carry that substitution's result.
+export interface Piece { words: Word[]; piped: boolean; stdin: string[]; literal: number; fed: boolean; afterSub: boolean }
 
 // The home folder as POSIX, PowerShell and cmd spell it, a regular-expression source.
 export const HOME_SPELLING = String.raw`~|\$HOME|\$\{HOME\}|\$env:USERPROFILE|\$\{env:USERPROFILE\}|%USERPROFILE%|(?:\$env:HOMEDRIVE|\$\{env:HOMEDRIVE\}|%HOMEDRIVE%)?(?:\$env:HOMEPATH|\$\{env:HOMEPATH\}|%HOMEPATH%)`;
@@ -25,18 +27,21 @@ export function cmdName(word: string): string {
 // A heredoc's body goes to the command it feeds; one without its closing line is left to be read as commands.
 export function split(text: string): Piece[] {
   const out: Piece[] = [];
-  let piece: Piece = { words: [], piped: false, stdin: [], literal: 0, fed: false };
+  let piece: Piece = { words: [], piped: false, stdin: [], literal: 0, fed: false, afterSub: false };
+  const opens: boolean[] = [];
+  let tick = false;
   let word = null as Word | null;
   let hereString = false;
   const docs: { end: string; strip: boolean; quoted: boolean; to: Piece }[] = [];
-  const part = () => (word ??= { text: '', quoted: false, subs: [] });
+  const part = () => (word ??= { text: '', quoted: false, lead: false, subs: [] });
+  const quote = () => { const first = !word; const w = part(); w.quoted = true; if (first) w.lead = true; return w; };
   const endWord = () => {
     if (word && hereString) piece.stdin.push(word.text);
     else if (word) piece.words.push(word);
     word = null;
     hereString = false;
   };
-  const endPiece = (pipe: boolean) => { endWord(); if (piece.words.length) out.push(piece); piece = { words: [], piped: pipe, stdin: [], literal: 0, fed: false }; };
+  const endPiece = (pipe: boolean) => { endWord(); if (piece.words.length) out.push(piece); piece = { words: [], piped: pipe, stdin: [], literal: 0, fed: false, afterSub: false }; };
   const bodies = (from: number): number => {
     let at = from;
     for (const doc of docs) {
@@ -61,12 +66,12 @@ export function split(text: string): Piece[] {
     if (c === "'") {
       const end = text.indexOf("'", i + 1);
       const stop = end < 0 ? text.length : end;
-      const w = part(); w.text += text.slice(i + 1, stop); w.quoted = true;
+      const w = quote(); w.text += text.slice(i + 1, stop);
       i = stop;
       continue;
     }
     if (c === '"') {
-      const w = part(); w.quoted = true;
+      const w = quote();
       let j = i + 1;
       let raw = '';
       for (; j < text.length && text[j] !== '"'; j++) {
@@ -97,11 +102,13 @@ export function split(text: string): Piece[] {
     if (c === '>' && word && !/^(\d*|&)>?$/.test(word.text)) endWord();
     if (c === '&' && (word?.text.endsWith('>') || text[i + 1] === '>')) { part().text += c; continue; }
     if (c === '|' && word && !word.quoted && word.text.endsWith('>')) { part().text += c; continue; }
-    if (['$(', '<(', '>('].includes(two)) { piece.fed = true; endPiece(false); i++; continue; }
+    if (['$(', '<(', '>('].includes(two)) { piece.fed = true; endPiece(false); opens.push(true); i++; continue; }
     if (two === '&&' || two === '||') { endPiece(false); i++; continue; }
     if (c === '|') { endPiece(true); continue; }
     if (c === '\n') { endPiece(false); if (docs.length) i = bodies(i + 1) - 1; continue; }
-    if (c === '(' || c === '`') { piece.fed = true; endPiece(false); continue; }
+    if (c === '`') { piece.fed = true; endPiece(false); tick = !tick; piece.afterSub = !tick; continue; }
+    if (c === '(') { piece.fed = true; endPiece(false); opens.push(false); continue; }
+    if (c === ')') { endPiece(false); piece.afterSub = opens.pop() === true; continue; }
     if (';&){}'.includes(c)) { endPiece(false); continue; }
     part().text += c;
   }

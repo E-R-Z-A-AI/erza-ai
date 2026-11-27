@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import type { ApprovalCard } from '../../../../../contracts/inbox.ts';
 import type { RunTraceResponse, RunTraceStepsResponse, RunTrigger, WorkflowRunsResponse } from '../../../../../contracts/workflows.ts';
+import type { Audit } from '../../../shared/audit.ts';
 import { HttpError, readBody } from '../../../shared/http.ts';
 import { LocalIdentity, PERSONAL_SCOPE } from '../../access/index.ts';
 import type { InterruptAnswer } from './port.ts';
@@ -14,7 +15,7 @@ const text = (v: unknown, field: string, max: number): string | undefined => {
 };
 
 export interface RunRouteDeps {
-  service: RunService; listLimit: number; textChars: number;
+  service: RunService; audit: Audit; listLimit: number; textChars: number;
   versionNumbers: (workflowId: string) => Promise<Map<string, number>>;
   runsPage: number; runsPageMax: number;
   approvals: (page?: { limit?: number; after?: { createdAt: string; id: string } }) => Promise<ApprovalCard[]>;
@@ -31,7 +32,7 @@ const costOf = (r: { costUsd: number | null; unpricedSessions: string[] }, sessi
 
 const triggerOf = (kind: string, parent: string | null): RunTrigger => (parent ? 'sub-workflow' : kind === 'manual' || kind === 'webhook' || kind === 'schedule' || kind === 'form' ? kind : 'event');
 
-export function runRoutes({ service, listLimit, textChars, versionNumbers, runsPage, runsPageMax, approvals, approvalsPage, trace, sessionCost, traceSteps }: RunRouteDeps): Hono {
+export function runRoutes({ service, audit, listLimit, textChars, versionNumbers, runsPage, runsPageMax, approvals, approvalsPage, trace, sessionCost, traceSteps }: RunRouteDeps): Hono {
   const app = new Hono();
   const actor = (c: Context) => {
     const a = new LocalIdentity().resolve(c);
@@ -44,6 +45,8 @@ export function runRoutes({ service, listLimit, textChars, versionNumbers, runsP
     const optional = (key: 'runAs' | 'projectId' | 'idempotencyKey' | 'stopAfter') => { const v = text(b[key], key, textChars); return v ? { [key]: v } : {}; };
     const cardId = text(b.cardId, 'cardId', textChars);
     const runId = await service.start({ workflowId: c.req.param('wid'), input: b.input, scope: PERSONAL_SCOPE, actor: actor(c), ...optional('runAs'), ...optional('projectId'), ...optional('idempotencyKey'), ...optional('stopAfter'), ...(cardId ? { item: { index: 0, label: null, parallel: false, cardId } } : {}) });
+    const projectId = text(b.projectId, 'projectId', textChars);
+    audit({ actor: 'person', area: 'workflows', action: cardId ? 'run started on a card' : 'run started', ...(projectId ? { projectId } : {}), detail: `workflow ${c.req.param('wid')}, run ${runId}${cardId ? `, card ${cardId}` : ''}`, outcome: 'started' });
     return c.json({ runId }, 201);
   });
 
@@ -105,12 +108,15 @@ export function runRoutes({ service, listLimit, textChars, versionNumbers, runsP
     const b = await readBody(c);
     if (typeof b.decision !== 'string' || !ANSWERS.includes(b.decision as InterruptAnswer)) throw new HttpError(`decision: one of ${ANSWERS.join(', ')}.`);
     await service.answer(c.req.param('rid'), PERSONAL_SCOPE, c.req.param('iid'), b.decision as InterruptAnswer, b.value, actor(c));
+    const remembered = b.decision === 'approve' && (b.value as { remember?: boolean } | undefined)?.remember === true;
+    audit({ actor: 'person', area: 'workflows', action: remembered ? 'step approved and remembered' : 'step answered', detail: `run ${c.req.param('rid')}, step ${c.req.param('iid')}: ${b.decision}`, outcome: String(b.decision) });
     return c.json({ answered: true });
   });
 
   app.post('/api/workflow-runs/:rid/cancel', async (c) => {
     const b = await readBody(c);
     await service.cancel(c.req.param('rid'), PERSONAL_SCOPE, text(b.reason, 'reason', textChars) ?? 'Cancelled by the person.');
+    audit({ actor: 'person', area: 'workflows', action: 'run cancelled', detail: `run ${c.req.param('rid')}`, outcome: 'cancelled' });
     return c.json({ cancelled: true });
   });
 

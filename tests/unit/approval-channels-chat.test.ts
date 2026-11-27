@@ -123,7 +123,7 @@ describe('what a chat may approve', () => {
     w.open.push(card({ step: 'Delete the old logs folder', interruptId: 'del' }));
     await w.channels.sync();
     const message = w.sent()[0];
-    expect(w.keyboard(message).map((b) => b.text)).toEqual(['Reject']);
+    expect(w.keyboard(message).map((b) => b.text)).toEqual(['Deny']);
     expect(message.text).toContain('Approve deleting from Telegram');
     const forged = w.channels.tokens.issue({ runId: 'r1', interruptId: 'del', decision: 'approve', step: 'answer', expiresAt: w.clock.t + 60_000 });
     await w.tap(forged);
@@ -137,7 +137,7 @@ describe('what a chat may approve', () => {
     w.open.push(card({ step: 'Delete the old logs folder', interruptId: 'del', risk: 'Deletes the folder logs/2019 on this computer.' }));
     await w.channels.sync();
     const [approve] = w.keyboard(w.sent()[0]);
-    expect(approve.text).toBe('Approve');
+    expect(approve.text).toBe('Allow');
     await w.tap(approve.callback_data);
     expect(w.decided).toEqual([]);
     const confirm = w.sent().at(-1)!;
@@ -170,7 +170,7 @@ describe('session approvals', () => {
     const sessions = { records: () => [record()], get: () => record(), decide: (s: string, a: string, d: string) => { decided.push(`${s}/${a}/${d}`); }, waitMs: () => 600_000 };
     const off = await world({}, { sessions });
     await off.channels.sync();
-    expect(off.keyboard(off.sent()[0]).map((b) => b.text)).toEqual(['Reject']);
+    expect(off.keyboard(off.sent()[0]).map((b) => b.text)).toEqual(['Deny']);
     const on = await world({ ACC_APPROVAL_CHANNEL_ALLOW_RUN_CODE: '1' }, { sessions });
     await on.channels.sync();
     await on.tap(on.keyboard(on.sent()[0])[0].callback_data);
@@ -204,10 +204,10 @@ describe('after the security review', () => {
     const sessions = (r: SessionRecord) => ({ records: () => [r], get: () => r, decide: () => {}, waitMs: () => 600_000 });
     const outside = await world({ ACC_APPROVAL_CHANNEL_ALLOW_RUN_CODE: '1' }, { sessions: sessions(record('external', 'to the team')) });
     await outside.channels.sync();
-    expect(outside.keyboard(outside.sent()[0]).map((b) => b.text)).toEqual(['Reject']);
+    expect(outside.keyboard(outside.sent()[0]).map((b) => b.text)).toEqual(['Deny']);
     const long = await world({ ACC_APPROVAL_CHANNEL_ALLOW_RUN_CODE: '1', ACC_APPROVAL_CHANNEL_TEXT_CHARS: '100' }, { sessions: sessions(record('shell', `echo ${'x'.repeat(200)}`)) });
     await long.channels.sync();
-    expect(long.keyboard(long.sent()[0]).map((b) => b.text)).toEqual(['Reject']);
+    expect(long.keyboard(long.sent()[0]).map((b) => b.text)).toEqual(['Deny']);
   });
 
   it('masks a key in a card and keeps the address a command would fetch', async () => {

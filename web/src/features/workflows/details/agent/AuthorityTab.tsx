@@ -22,7 +22,7 @@ function Grants({ workflowId, readOnly }: { workflowId: string; readOnly: boolea
     <section aria-label="Remembered approvals" className="space-y-2 border-t border-rule pt-3">
       <h3 className="text-label font-medium text-faint">Approvals remembered now</h3>
       {list.error && <p className="text-note text-bad">They did not load: {list.error}</p>}
-      {!list.error && grants.length === 0 && <p className="text-note text-muted">None. When you choose “Approve and remember” in the Inbox, it appears here.</p>}
+      {!list.error && grants.length === 0 && <p className="text-note text-muted">None. When you choose “Allow and remember” in the Inbox, it appears here.</p>}
       <ul className="space-y-1.5">
         {grants.map((g) => (
           <li key={g.id} data-grant={g.id} className="flex items-center justify-between gap-2 rounded-box border border-rule px-2.5 py-1.5">
@@ -53,7 +53,7 @@ export function AuthorityTab({ config, update, f, at }: { config: AgentConfig; u
       </Row>
       <div className="space-y-1.5">
         <label className="flex items-start gap-2 text-body"><input type="checkbox" className="mt-0.5 size-4 shrink-0" disabled={ro} checked={remember !== null} onChange={(e) => update(setAuthority(config, { remember: e.target.checked ? { ttlHours: settings.builderGrantHours } : null }))} />
-          <span>Let me remember approvals<span className="block text-note text-muted">The Inbox offers “Approve and remember” so the same tool does not ask again for a while.</span></span></label>
+          <span>Let me remember approvals<span className="block text-note text-muted">The Inbox offers “Allow and remember” so the same tool does not ask again for a while.</span></span></label>
         {remember && (
           <label className="ms-6 flex items-center gap-2 text-note text-muted">Remember approvals for
             <input aria-label="Hours to remember approvals" type="number" min={1} max={8760} className={`${INPUT} w-24!`} disabled={ro} value={remember.ttlHours} onChange={(e) => update(setAuthority(config, { remember: { ttlHours: Math.max(1, Number(e.target.value) || 1) } }))} /> hours

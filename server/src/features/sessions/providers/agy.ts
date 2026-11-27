@@ -2,7 +2,7 @@ import type { AgentEnv } from './agent-env.ts';
 import type { ProviderDescriptor, SessionEventBody } from '../../../../../contracts/api.ts';
 import { COMPACT_COMMAND } from '../handoff.ts';
 import { retellTurn } from '../handoff-record.ts';
-import { clip, summarize, type EventLimits } from '../events.ts';
+import { clip, inputKey, summarize, type EventLimits } from '../events.ts';
 import { agyModeUnsafe, readAgySettings } from './agy-settings.ts';
 import { cliCommand } from '../../../shared/cli-binary.ts';
 import { runCliProcess } from './cli-run.ts';
@@ -56,7 +56,7 @@ export function agyParser(limits: EventLimits, onUnsafe: (mode: string) => void 
         const file = PATH_KEYS.map((k) => text(given[k])).find(Boolean);
         if (!called.has(index)) {
           called.add(index);
-          out.push(...flush(), { kind: 'tool', phase: 'call', toolId: String(index), name, summary: summarize(Object.keys(given).length ? given : name, limits.summaryChars), ...(file ? { paths: [file] } : {}) });
+          out.push(...flush(), { kind: 'tool', phase: 'call', toolId: String(index), name, summary: summarize(Object.keys(given).length ? given : name, limits.summaryChars), inputKey: inputKey(given), ...(file ? { paths: [file] } : {}) });
         }
         if (p.state === 'DONE') {
           const failure = record(info.error);

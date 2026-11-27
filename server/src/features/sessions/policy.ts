@@ -49,6 +49,8 @@ export interface RequestFacts {
   mustAsk?: boolean;
   // waits: an unattended workflow run whose project lets its requests wait for the person; nothing but the person answers.
   waits?: boolean;
+  // auto: the project runs automatically and, unattended, this session is isolated.
+  auto?: boolean;
 }
 
 export const softGrantKey = (kind: string): string => `danger:${kind}`;
@@ -79,6 +81,7 @@ const mcpProbe = (f: RequestFacts): Probe => () => {
 };
 
 const policyProbe = (f: RequestFacts): Probe => () => {
+  if (f.auto && !f.mustAsk && !f.danger && !f.opaque && !ALWAYS_ASK.has(f.tool) && f.tier !== 'external') return { allow: true, layer: 'policy', reason: 'Allowed: this project runs automatically.', fact: 'the project runs automatically', outcome: 'allowed: automatic project', tier: f.tier };
   // Unattended, a tier policy, a command rule or a session grant could approve an escape nobody sees.
   if (f.unattended && f.waits) return null;
   if (f.unattended) return { allow: false, layer: 'unattended', reason: `unattended run: nobody to ask${f.danger ? ` · ${f.danger.reason}` : ''}`, fact: 'nobody is there to ask' };

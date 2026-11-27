@@ -17,11 +17,19 @@ describe('the Project review loop template', () => {
 
     const loop = loopDefinition({ personas, projectId: 'proj', specsFolder: '.agents/specs', reviewWorkflowId: 'wf-item' });
     expect(loop.settings).toEqual({ projectId: 'proj', singleRun: true, chatStart: true });
-    expect(loop.nodes.map((n) => n.type)).toEqual(['trigger.manual', 'project.files', 'flow.map', 'agent.persona', 'board.card.create', 'agent.persona', 'notify', 'flow.end']);
+    expect(loop.nodes.map((n) => n.type)).toEqual(['trigger.manual', 'project.files', 'flow.map', 'agent.persona', 'board.card.create', 'notify', 'agent.persona', 'notify', 'flow.end']);
     expect(loop.nodes.find((n) => n.type === 'project.files')?.config).toMatchObject({ folder: '.agents/specs' });
     expect(loop.nodes.find((n) => n.type === 'flow.map')?.config).toMatchObject({ workflowId: 'wf-item', onItemError: 'collect-errors' });
     expect(loop.nodes.filter((n) => n.type === 'agent.persona').map((n) => (n.config as { personaId: string }).personaId)).toEqual(['p-plan', 'p-qa']);
     expect(loop.inputs).toMatchObject({ properties: { message: expect.anything() } });
+  });
+
+  it('routes a planner answer that is not a plain JSON list to a notice instead of failing the run after the paid reviews', () => {
+    const loop = loopDefinition({ personas, projectId: 'p', specsFolder: 'f', reviewWorkflowId: 'w' });
+    expect(loop.nodes.find((n) => n.id === 'cards')?.onError).toEqual({ route: 'unreadable' });
+    expect(loop.edges).toContainEqual({ from: 'cards', fromPort: 'unreadable', to: 'badplan', toPort: 'in' });
+    expect(loop.edges).toContainEqual({ from: 'badplan', fromPort: 'next', to: 'end', toPort: 'in' });
+    expect(loop.edges.filter((e) => e.from === 'cards' && e.fromPort === 'next')).toHaveLength(1);
   });
 
   it('is a definition the contract accepts, with every edge between its own nodes', () => {

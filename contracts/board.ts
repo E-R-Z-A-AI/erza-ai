@@ -30,6 +30,8 @@ export const KIT_TASK_DONE = 'done';
 export const KIT_TASK_CANCELLED = 'cancelled';
 export const KIT_CLOSED_STATES: readonly string[] = [KIT_TASK_DONE, KIT_TASK_CANCELLED];
 
+export const KIT_NOT_READY_STATES: readonly string[] = ['draft', 'blocked'];
+
 // The kit locks a contract once someone holds the task.
 export const KIT_EDITABLE_STATES: readonly string[] = ['draft', 'ready', 'blocked'];
 

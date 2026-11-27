@@ -3,7 +3,7 @@ import { settings } from '../../shared/settings.ts';
 import { dismissToast, hasToast, toast } from '../../shared/toast.tsx';
 import { openItem, useInbox } from '../inbox/index.ts';
 import { approvalToast, newNudgeState, nudges, timeLeft, waitingOf, type Waiting } from './nudge.ts';
-import { notifyEnabled } from './notify.ts';
+import { away, notifyEnabled, raiseApp } from './notify.ts';
 
 const APPROVALS = 'approvals';
 // These screens show every waiting approval as a card with its own countdown.
@@ -22,9 +22,9 @@ export function ApprovalNudges({ onGo, view }: { onGo: (view: string, projectId?
 
   const check = useCallback(() => {
     const notify = (w: Waiting, title: string, detail: string) => {
-      if (!document.hidden || !notifyEnabled()) return;
+      if (!away() || !notifyEnabled()) return;
       const n = new Notification(title, { body: detail, tag: `${w.id}:${title}` });
-      n.onclick = () => { window.focus(); n.close(); openItem(w.item, go.current); };
+      n.onclick = () => { raiseApp(); n.close(); openItem(w.item, go.current); };
     };
     const now = Date.now();
     const waiting = waitingOf(latest.current);

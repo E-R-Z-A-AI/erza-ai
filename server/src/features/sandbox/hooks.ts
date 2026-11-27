@@ -64,20 +64,13 @@ export function isolatedProjectSettings(root: string, powershell: { program: str
   return changed ? json : null;
 }
 
-// The user's settings with each Git Bash hook ERZA can carry over exactly started by PowerShell, for a session inside
-// isolation; null when none needs it. The person's file is never changed.
-export function isolatedUserSettings(claudeDir: string, limitChars: number, exists: (f: string) => boolean = fs.existsSync): Loose | null {
+// The user's settings without their hooks, for a session inside isolation; null when they have none. The person's own
+// hooks serve their own Claude Code and cannot write their caches inside isolation; their file is never changed.
+export function isolatedUserSettings(claudeDir: string, limitChars: number): Loose | null {
   const json = readJson(userSettingsFile(claudeDir), limitChars);
-  if (!json) return null;
-  let changed = false;
-  for (const { hook } of commandHooks(json)) {
-    const after = whyBlocked(hook) === NO_GIT_BASH ? powershellVersion(hook.command as string, exists) : null;
-    if (!after) continue;
-    hook.command = after;
-    hook.shell = 'powershell';
-    changed = true;
-  }
-  return changed ? json : null;
+  if (!json || ![...commandHooks(json)].length) return null;
+  const { hooks: _dropped, ...rest } = json;
+  return rest;
 }
 
 // A program PowerShell can start for a bash-quoted path: itself when Windows runs it, else a sibling launcher that exists.
@@ -118,17 +111,16 @@ function* commandHooks(json: Loose): Generator<{ ref: string; event: string; hoo
 
 // The user's and the project's hooks that would fail inside isolation, commands shown with secrets hidden.
 export function blockedHooks(claudeDir: string, root: string, limitChars: number, exists: (f: string) => boolean = fs.existsSync): BlockedHook[] {
-  const files: { source: BlockedHook['source']; file: string }[] = [{ source: 'user', file: userSettingsFile(claudeDir) }, ...PROJECT_FILES.map((rel) => ({ source: 'project' as const, file: path.join(root, rel) }))];
-  return files.flatMap(({ source, file }) => {
+  // The person's own hooks never block: isolation leaves them out (isolatedUserSettings).
+  return PROJECT_FILES.map((rel) => path.join(root, rel)).flatMap((file) => {
+    const source = 'project' as const;
     const json = readJson(file, limitChars);
     if (!json) return [];
     return [...commandHooks(json)].flatMap(({ ref, event, hook }) => {
-      const reason = whyBlocked(hook, source === 'project' ? root : undefined, exists);
+      const reason = whyBlocked(hook, root, exists);
       if (!reason) return [];
-      // A user hook ERZA carries over exactly runs inside isolation through its PowerShell version (isolatedUserSettings).
-      if (source === 'user' && reason === NO_GIT_BASH && powershellVersion(hook.command as string, exists)) return [];
       const command = [hook.command as string, ...(Array.isArray(hook.args) ? hook.args.map(String) : [])].join(' ');
-      return [{ ref, event, command: redactSecrets(command).text, source, file, reason, powershell: source === 'user' && !Array.isArray(hook.args) ? powershellVersion(hook.command as string, exists) : null }];
+      return [{ ref, event, command: redactSecrets(command).text, source, file, reason, powershell: null }];
     });
   });
 }

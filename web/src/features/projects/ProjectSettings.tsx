@@ -5,23 +5,27 @@ import { SourceChip } from '../../shared/SourceChip.tsx';
 import { toast, toastError } from '../../shared/toast.tsx';
 import { Bidi, Button, Notice, PageHeader, Pending } from '../../shared/ui.tsx';
 import { useResource } from '../../shared/useResource.ts';
+import { PersonOnly } from './PersonOnly.tsx';
+import { ProjectHostChecks } from './ProjectHostChecks.tsx';
 import { ProjectIsolation } from './ProjectIsolation.tsx';
 import { ProjectPrivateHosts } from './ProjectPrivateHosts.tsx';
 import { ProjectRoutingSlot } from './ProjectRoutingSlot.tsx';
 import { ProjectSettingsEdit } from './ProjectSettingsEdit.tsx';
 import { ProjectTriggers } from './ProjectTriggers.tsx';
+import { ProjectAutonomy } from './ProjectAutonomy.tsx';
 import { ProjectUnattendedWait } from './ProjectUnattendedWait.tsx';
 
 const TITLE: Record<ScopeGroup, string> = { team: 'Who works here', spend: 'Spending', knowledge: 'What it knows', connections: 'Connections', board: 'Board', safety: 'Safety' };
 const LIMIT_OF: Record<string, string> = { 'spend.budget': 'monthlyUsdCap', 'spend.models': 'allowedModels' };
+const REVIEW_LIMIT = 'board.review';
 const READER_GROUP: Record<string, ScopeGroup> = { spend: 'spend', knowledge: 'knowledge', connections: 'connections', board: 'board', safety: 'safety', personas: 'team', background: 'knowledge', apps: 'connections' };
 
 function Row({ row, projectId, onChanged }: { row: ScopedValue; projectId: string; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
-  const inline = row.id in LIMIT_OF;
+  const inline = row.id in LIMIT_OF || row.id === REVIEW_LIMIT;
   const resetUrl = row.id.startsWith('team.persona.') ? `/api/personas/${row.id.slice('team.persona.'.length)}/placement/${projectId}` : `/api/projects/${projectId}/limits/${LIMIT_OF[row.id]}`;
   const reset = async () => {
-    try { await api(resetUrl, { method: 'DELETE' }); toast({ title: `Back to ${row.inherited ?? 'your default'}` }); onChanged(); } catch (e) { toastError('Could not reset', e); }
+    try { await (row.id === REVIEW_LIMIT ? api(`/api/projects/${projectId}`, { method: 'PATCH', body: { agile: { reviewLimit: null } } }) : api(resetUrl, { method: 'DELETE' })); toast({ title: `Back to ${row.inherited ?? 'your default'}` }); onChanged(); } catch (e) { toastError('Could not reset', e); }
   };
   return (
     <li className="py-2.5">
@@ -65,10 +69,12 @@ export function ProjectSettings({ project, onChanged }: { project: ProjectListIt
           </section>
         );
       })}
-      <ProjectIsolation key={JSON.stringify([project.isolation ?? {}, project.unattendedAllow ?? []])} project={project} onChanged={onChanged} />
+      <PersonOnly><ProjectIsolation key={JSON.stringify([project.isolation ?? {}, project.unattendedAllow ?? []])} project={project} onChanged={onChanged} /></PersonOnly>
       <ProjectTriggers project={project} onChanged={onChanged} />
-      <ProjectUnattendedWait project={project} onChanged={onChanged} />
-      <ProjectPrivateHosts key={JSON.stringify(project.privateHosts ?? [])} project={project} onChanged={onChanged} />
+      <PersonOnly><ProjectAutonomy project={project} onChanged={onChanged} /></PersonOnly>
+      <PersonOnly><ProjectHostChecks project={project} onChanged={onChanged} /></PersonOnly>
+      <PersonOnly><ProjectUnattendedWait project={project} onChanged={onChanged} /></PersonOnly>
+      <PersonOnly><ProjectPrivateHosts key={JSON.stringify(project.privateHosts ?? [])} project={project} onChanged={onChanged} /></PersonOnly>
       <ProjectRoutingSlot projectId={project.id} />
     </div>
   );

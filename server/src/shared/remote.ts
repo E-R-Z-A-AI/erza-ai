@@ -42,7 +42,7 @@ export const CLI_ALLOWED: readonly { method: string; path: RegExp }[] = [
   { method: 'POST', path: /^\/api\/mcp\/connections\/[^/]+\/test$/ },
   { method: 'POST', path: /^\/api\/memory\/proposed$/ },
   { method: 'PUT', path: /^\/api\/projects\/[^/]+\/skills\/[^/]+$/ },
-  { method: 'POST', path: /^\/api\/lifecycle\/(stop|update|restart)$/ },
+  { method: 'POST', path: /^\/api\/lifecycle\/(stop|update|restart|structured-dump)$/ },
   { method: 'POST', path: /^\/api\/user-tools\// },
 ];
 // Widening changes the command line still makes: registering a folder, update and restart.
@@ -62,6 +62,8 @@ export const REMOTE_DENIED: readonly RemoteDenial[] = [
   { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => b.privateHosts !== undefined, what: 'Letting a project reach a private address' },
   { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => b.isolation !== undefined, what: "Changing a project's agent isolation" },
   { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => b.unattendedAllow !== undefined, what: "Changing a project's unattended commands" },
+  { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => b.autonomy === 'auto' || b.autonomy === 'bypass', what: "Letting a project's agents work without asking" },
+  { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => b.hostChecks === true, what: "Running a project's own tests on this computer outside the sandbox" },
   { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => b.keepRuntimeMcp === true, what: "Keeping the runtime's own MCP servers" },
   { method: 'PATCH', path: /^\/api\/projects\/[^/]+$/, when: (b) => !!b.triggers && typeof b.triggers === 'object' && Object.values(b.triggers).includes(true), what: 'Letting a project take webhooks or schedules every few minutes' },
   // A registered folder is one agents may then work in; a new general project gets a fresh empty one.
@@ -142,8 +144,20 @@ export const REMOTE_DENIED: readonly RemoteDenial[] = [
   // A setting can raise a limit or make new chats bypass permissions.
   { method: 'PUT', path: /^\/api\/settings\/[^/]+$/, what: 'Changing a setting' },
   { method: 'DELETE', path: /^\/api\/settings\/[^/]+$/, what: 'Resetting a setting' },
+  // A phone that can approve commands, a connected account, a service ERZA calls, a persona's limits, notes agents read, an installer that runs.
+  { method: 'PUT', path: /^\/api\/approval-channels\/telegram\/token$/, what: 'Connecting a Telegram bot' },
+  { method: 'POST', path: /^\/api\/approval-channels\/telegram\/pair$/, what: 'Pairing a phone to approve commands' },
+  { method: 'POST', path: /^\/api\/connections$/, what: 'Connecting an app account' },
+  { method: 'POST', path: /^\/api\/connections\/services$/, what: 'Adding a service definition' },
+  { method: 'PUT', path: /^\/api\/connections\/apps\/[^/]+$/, what: "Changing an app's sign-in details" },
+  { method: 'PUT', path: /^\/api\/personas\/[^/]+$/, what: "Changing a persona's profile, limits or budget" },
+  { method: 'POST', path: /^\/api\/memory\/entries$/, what: 'Writing a memory entry' },
+  { method: 'POST', path: /^\/api\/memory\/proposed\/accept-all$/, what: 'Accepting every proposed memory' },
+  { method: 'POST', path: /^\/api\/setup\/install\/[^/]+$/, what: 'Installing a program' },
+  { method: 'POST', path: /^\/api\/pairing\/revoke-all$/, what: 'Signing out every paired device' },
   // The route refuses it too, even with ACC_REMOTE_FULL=1: a restart that fails can be fixed only at the computer.
   { method: 'POST', path: /^\/api\/lifecycle\/(update|restart)$/, what: 'Updating or restarting ERZA' },
+  { method: 'POST', path: /^\/api\/lifecycle\/structured-dump$/, what: 'Dumping the whole database' },
 ];
 
 const HOST_NAME = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d{1,5})?$/;

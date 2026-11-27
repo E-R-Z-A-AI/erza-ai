@@ -6,6 +6,7 @@ export type { WorkRecord } from './history.ts';
 export type { GatePort } from './gates.ts';
 export { boardRoutes } from './routes.ts';
 export { proposalInboxItems } from './proposal-routes.ts';
+export { readyReport } from './ready-report.ts';
 export { CardStarts, withinWrites, writesOverlap } from './start.ts';
 export { Board, type BoardDeps } from './service.ts';
 export type { KitSource } from './kit.ts';

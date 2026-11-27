@@ -75,7 +75,7 @@ describe('Gemini CLI launch', () => {
 });
 
 describe('Gemini CLI admin policy', () => {
-  const floor = { protectedPaths: ['.env', '.env.*', '!.env.example', '*.pem', 'C:/Users/me/.ssh', '.git/hooks'], dataDir: 'C:/Users/me/AppData/Local/erza', insensitive: true };
+  const floor = { protectedPaths: ['.env', '.env.*', '!.env.example', '*.pem', 'C:/Users/me/.ssh', '.git/hooks'], dataDir: 'C:/Users/me/AppData/Local/erza', writeOnly: [], insensitive: true };
   const toml = geminiPolicy(floor);
   const patterns = [...toml.matchAll(/toolName = (.*)\nargsPattern = '(.*)'/g)].map((m) => ({ tool: m[1], re: new RegExp(m[2]) }));
   const blocks = (tool: string, args: Record<string, unknown>) => patterns.some((p) => p.tool.includes(tool) && p.re.test(JSON.stringify(args)));
@@ -164,7 +164,7 @@ describe('Grok Build launch', () => {
 
   it('denies the shell, edits to protected places and reads of the data folder in Grok\'s own rule syntax', () => {
     expect(grokDenyRules(['.env', '!.env.example', 'C:\\Users\\me\\.ssh', '.git/hooks'], 'C:\\data\\erza')).toEqual([
-      'Edit(**/.env)', 'Edit(C:/Users/me/.ssh/**)', 'Edit(**/.git/hooks/**)', 'Edit(C:/data/erza/**)', 'Read(C:/data/erza/**)', 'Bash',
+      'Edit(**/.env)', 'Edit(C:/Users/me/.ssh/**)', 'Edit(**/.git/hooks/**)', 'Read(**/.env)', 'Read(C:/Users/me/.ssh/**)', 'Read(**/.git/hooks/**)', 'Edit(C:/data/erza/**)', 'Read(C:/data/erza/**)', 'Bash',
     ]);
   });
 });
@@ -225,7 +225,7 @@ describe('finding the programs', () => {
   });
 
   it('lists the two runtimes with their own modes and no approvals', () => {
-    const adapters = [createGeminiProvider({ agentEnv: passEnv, executable: () => null, model: null, limits, models: async () => ({ models: [], problem: null }), runDir: tempDir('r'), sandbox: false, dockerHealthy: async () => true, floor: { protectedPaths: [], dataDir: '/d', insensitive: false } }), createGrokProvider({ agentEnv: passEnv, executable: () => null, model: null, limits, models: async () => ({ models: [], problem: null }), runDir: tempDir('r'), sandbox: '', protectedPaths: [], dataDir: '/d' })];
+    const adapters = [createGeminiProvider({ agentEnv: passEnv, executable: () => null, model: null, limits, models: async () => ({ models: [], problem: null }), runDir: tempDir('r'), sandbox: false, dockerHealthy: async () => true, floor: { protectedPaths: [], dataDir: '/d', writeOnly: [], insensitive: false } }), createGrokProvider({ agentEnv: passEnv, executable: () => null, model: null, limits, models: async () => ({ models: [], problem: null }), runDir: tempDir('r'), sandbox: '', protectedPaths: [], writeOnly: [], dataDir: '/d' })];
     expect(adapters.map((a) => a.descriptor.id)).toEqual(['gemini', 'grok']);
     expect(adapters.every((a) => !a.descriptor.capabilities.approvals && a.descriptor.defaultMode === 'plan')).toBe(true);
   });

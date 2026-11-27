@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { KitDecisionInput, KitRecord, MemoryKitResponse } from '../../../../contracts/api.ts';
+import { writeAtomic } from '../../shared/atomic-write.ts';
 import type { Config } from '../../shared/config.ts';
 import { HttpError } from '../../shared/http.ts';
 import { isWithin, PathError, readText, resolveInside } from '../../shared/paths.ts';
@@ -72,7 +73,7 @@ export function writeDecision(root: string, body: Record<string, unknown>, today
   if (fs.existsSync(readme) && inside(readme)) {
     const current = fs.readFileSync(readme, 'utf8');
     if (/\| File \| Ruling \| Status \|/.test(current) && current.trimEnd().split('\n').at(-1)?.startsWith('|')) {
-      fs.writeFileSync(readme, `${current.trimEnd()}\n| \`${name}.md\` | ${oneLine(input.ruling).replace(/\|/g, '\\|')} | SETTLED |\n`, 'utf8');
+      writeAtomic(readme, `${current.trimEnd()}\n| \`${name}.md\` | ${oneLine(input.ruling).replace(/\|/g, '\\|')} | SETTLED |\n`);
     }
   }
   return { path: `${DECISIONS}/${name}.md` };

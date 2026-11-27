@@ -30,7 +30,7 @@ export function NowStrip({ now, scoped, projectName, onGo }: { now: DashboardAct
     <section aria-label="Now" className="grid grid-cols-1 divide-rule overflow-hidden surface rounded-panel shadow-card max-md:divide-y md:grid-cols-3 md:divide-x rtl:md:divide-x-reverse">
       <Cell icon={Inbox} count={data ? waiting : null} label={waiting === 1 ? 'item in the Inbox' : 'items in the Inbox'} hot={waiting > 0}
         sub={scoped ? 'across all projects' : waiting ? 'approvals, memories, failed runs and more' : 'nothing waits for you'} onOpen={() => onGo('inbox')} open="Open the Inbox" />
-      <Cell icon={Hand} count={now.waiting} label={now.waiting === 1 ? 'request waits for your answer' : 'requests wait for your answer'} hot={now.waiting > 0}
+      <Cell icon={Hand} count={now.waiting} label={now.waiting === 1 ? 'chat request waits for your answer' : 'chat requests wait for your answer'} hot={now.waiting > 0}
         sub={now.waitingSince ? <>the oldest asked <When at={now.waitingSince} /></> : 'no agent is waiting on you'} onOpen={() => onGo('inbox')} open="Answer in the Inbox" />
       <Cell icon={Loader2} count={now.running} label={now.running === 1 ? 'chat running' : 'chats running'} hot={now.running > 0}
         sub={now.running ? (one ? <>in {projectName(one)}</> : `in ${now.projects.length} projects`) : 'none right now'}

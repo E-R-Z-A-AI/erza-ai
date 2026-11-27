@@ -20,6 +20,8 @@ export interface CoreConfig {
   remoteFull: boolean;
   cliFull: boolean;
   remoteAuditMs: number;
+  apiBodyBytes: number;
+  apiBodyTimeoutMs: number;
   databaseUrl: string;
   databaseMaxConnections: number;
   databaseRetryMs: number;
@@ -60,6 +62,8 @@ export function coreConfig(env: NodeJS.ProcessEnv): { core: CoreConfig; ctx: Con
     remoteFull: flag(env, 'ACC_REMOTE_FULL', false),
     cliFull: flag(env, 'ACC_CLI_FULL', false),
     remoteAuditMs: int(env, 'ACC_REMOTE_AUDIT_MS', 3_600_000),
+    apiBodyBytes: int(env, 'ACC_API_BODY_BYTES', 10_000_000),
+    apiBodyTimeoutMs: int(env, 'ACC_API_BODY_TIMEOUT_MS', 60_000),
     databaseUrl: env.ACC_DATABASE_URL?.trim() ?? '',
     databaseMaxConnections: int(env, 'ACC_DATABASE_MAX_CONNECTIONS', 10),
     databaseRetryMs: int(env, 'ACC_DATABASE_RETRY_MS', 1_000, 0),

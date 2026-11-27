@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HandoffRecordResponse, Project, SessionResponse } from '../../contracts/api.ts';
+import type { HandoffRecordListResponse, HandoffRecordResponse, Project, SessionResponse } from '../../contracts/api.ts';
 import type { TurnContext } from '../../server/src/features/sessions/providers/types.ts';
 import { makeApp, waitFor, type TestApp } from '../support/app.ts';
 import { scriptedProvider } from '../support/providers.ts';
@@ -56,5 +56,24 @@ describe('the agent records a decision', () => {
     expect((await app.json<HandoffRecordResponse>(`/api/sessions/${id}/handoff-record`)).body.record!.decisions.map((d) => [d.text, d.by])).toEqual([['Use soft delete', 'agent'], ['Keep the API stable', 'agent'], ['Ship on Friday', 'person']]);
     release();
     await waitFor(async () => app.sessions.get(id)?.status === 'completed');
+  });
+});
+
+describe('the project handoff record list', () => {
+  it('shows this project\'s automatic records newest first, bounded by config, with a readable goal', async () => {
+    const app = makeApp({ ACC_HANDOFF_RECORDS_LISTED: '1' }, [working]);
+    const project = (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name: 'Listed' } })).body.project;
+    const ids: string[] = [];
+    for (const prompt of ['first chat', 'second chat']) {
+      const s = (await app.json<SessionResponse>('/api/sessions', { method: 'POST', body: { projectId: project.id, provider: 'working', prompt } })).body.session;
+      ids.push(s.id);
+      await waitFor(async () => app.sessions.get(s.id)?.status === 'running');
+      release();
+      await waitFor(async () => app.sessions.get(s.id)?.status === 'completed');
+      await waitFor(async () => (await app.json<HandoffRecordResponse>(`/api/sessions/${s.id}/handoff-record`)).body.record !== null);
+    }
+    const list = (await app.json<HandoffRecordListResponse>(`/api/projects/${project.id}/handoff-records`)).body;
+    expect(list).toMatchObject({ total: 2 });
+    expect(list.records).toEqual([expect.objectContaining({ sessionId: ids[1], goal: 'second chat', open: 0 })]);
   });
 });

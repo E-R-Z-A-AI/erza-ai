@@ -2,7 +2,7 @@ import type { Knowledge } from '../../../../contracts/workflow-agent.ts';
 import type { WorkflowDefinition } from '../../../../contracts/workflows.ts';
 
 const ERZA_TOOLS = 'erza-tools';
-const PROJECT_STEPS = ['project.files', 'kit.tasks', 'board.cards', 'board.card.create', 'board.card', 'board.ready', 'git.integrate'];
+const PROJECT_STEPS = ['project.files', 'kit.tasks', 'board.cards', 'board.card.create', 'board.card', 'board.ready', 'git.integrate', 'project.accept'];
 const projectless = (k: unknown) => (k as Knowledge).kind === 'project' && !(k as { projectId?: string }).projectId;
 
 // Why a step cannot work without the run's project, or null.

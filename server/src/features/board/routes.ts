@@ -27,8 +27,6 @@ export interface BoardRouteDeps {
   known: (projectId: string) => void;
   // Throws when a linked spec path is not a Markdown file inside the project.
   checkSpec: (projectId: string, file: string) => void;
-  // The letters the project's card numbers carry, such as NOVA.
-  prefix: (projectId: string) => string;
   starts: CardStarts;
   kitGeneration: (projectId: string) => number | null;
   specGaps: (projectId: string) => KitSpecGap[];
@@ -37,15 +35,15 @@ export interface BoardRouteDeps {
 
 const PERSON = { kind: 'person' } as const;
 
-export function boardRoutes({ board, config, audit, kit, known, checkSpec, prefix, starts, kitGeneration, specGaps, smart }: BoardRouteDeps): Hono {
+export function boardRoutes({ board, config, audit, kit, known, checkSpec, starts, kitGeneration, specGaps, smart }: BoardRouteDeps): Hono {
   const app = new Hono();
   const schemas = cardSchemas(config);
   const { cards } = board;
   const note = (projectId: string, action: string, detail: string, outcome: string) => audit({ actor: 'person', area: 'board', action, projectId, detail, outcome });
-  const auto = new KitAuto({ board, scope: PERSONAL_SCOPE, config, kit, imports: new KitImport(board.cards, board.db, kit, config), generation: kitGeneration });
+  const auto = new KitAuto({ board, scope: PERSONAL_SCOPE, config, kit, audit, imports: new KitImport(board.cards, board.db, kit, config), generation: kitGeneration });
   app.route('/', kitRoutes({ board, config, kit, known, auto, specGaps }));
   app.route('/', startRoutes({ starts, config, known, note }));
-  app.route('/', reviewRoutes({ board, config, audit, known, prefix }));
+  app.route('/', reviewRoutes({ board, config, audit, known }));
   app.route('/', proposalRoutes({ board, config, audit, known, scope: PERSONAL_SCOPE }));
   if (smart) app.route('/', smartRoutes({ board, config, known, scope: PERSONAL_SCOPE, ...smart }));
   const must = async (projectId: string, id: string) => {
@@ -59,7 +57,7 @@ export function boardRoutes({ board, config, audit, kit, known, checkSpec, prefi
     known(c.req.param('id'));
     await auto.sync(c.req.param('id'));
     const list = await cards.list(PERSONAL_SCOPE, c.req.param('id'), parseQuery(c.req.query(), config));
-    const reason = await board.db.reason(c.req.param('id'));
+    const reason = (await board.db.reason(c.req.param('id'))) ?? auto.problem(c.req.param('id'));
     const states = list.cards.some((card) => card.links.task) ? new Map(kit.list(c.req.param('id')).map((t) => [t.ref, t.state])) : null;
     const cardsOut = states ? list.cards.map((card) => (card.links.task ? { ...card, kitState: states.get(card.links.task) ?? null } : card)) : list.cards;
     return c.json({ ...list, cards: cardsOut, ...(reason ? { notice: reason } : {}) });
@@ -99,7 +97,7 @@ export function boardRoutes({ board, config, audit, kit, known, checkSpec, prefi
   app.delete('/api/projects/:id/board/cards/:cid', async (c) => {
     const { id: projectId, cid } = c.req.param();
     const card = await must(projectId, cid);
-    await cards.remove(PERSONAL_SCOPE, projectId, cid);
+    await cards.remove(PERSONAL_SCOPE, projectId, cid, c.req.query('confirmDependents') === '1');
     note(projectId, 'card removed', `card ${card.number}`, 'removed');
     return c.json({ removed: true });
   });

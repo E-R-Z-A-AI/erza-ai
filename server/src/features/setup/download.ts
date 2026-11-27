@@ -6,17 +6,16 @@ import type { DownloadOffer } from '../../../../contracts/api.ts';
 
 // The agent programs the installer leaves out; setup fetches the copy the SDK expects, at the version the lockfile pins.
 export const RUNTIME_PACKAGES: Record<string, string> = { claude: '@anthropic-ai/claude-agent-sdk-win32-x64', codex: '@openai/codex-win32-x64' };
-const REGISTRY = 'https://registry.npmjs.org/';
 
 interface Locked { version?: string; resolved?: string; integrity?: string }
 
 // Only a package the lockfile pins, from the npm registry, with a sha512 to check it against.
-export function downloadOffer(root: string, id: string): DownloadOffer | null {
+export function downloadOffer(root: string, id: string, registry: string): DownloadOffer | null {
   if (process.platform !== 'win32' || !Object.hasOwn(RUNTIME_PACKAGES, id)) return null;
   const name = RUNTIME_PACKAGES[id];
   let locked: Locked | undefined;
   try { locked = (JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')) as { packages?: Record<string, Locked> }).packages?.[`node_modules/${name}`]; } catch { return null; }
-  if (!locked?.version || !locked.resolved?.startsWith(REGISTRY) || !locked.integrity?.startsWith('sha512-')) return null;
+  if (!locked?.version || !locked.resolved?.startsWith(registry) || !locked.integrity?.startsWith('sha512-')) return null;
   return { package: name, version: locked.version, url: locked.resolved, integrity: locked.integrity, target: path.join(root, 'node_modules', ...name.split('/')) };
 }
 

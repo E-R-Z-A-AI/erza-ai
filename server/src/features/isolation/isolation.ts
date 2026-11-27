@@ -14,6 +14,7 @@ import type { ProjectRecord } from '../projects/index.ts';
 import { gitRunner, ok, readGitdir, said, worktreeGit, type Git } from './git.ts';
 import { IsolationRecords } from './records.ts';
 import { readReview } from './review.ts';
+import { seedBuildOutputs } from './seed.ts';
 import { carryUncommitted } from './uncommitted.ts';
 import { runBranchCopy, throwawayCopy, type CopyPlace, type DisposableCopy } from './throwaway.ts';
 import { branchWords, cwdIn, type CardBranch } from './names.ts';
@@ -34,6 +35,8 @@ export class Isolation {
   private readonly projects: () => KnownProject[];
   private readonly clean = new Map<string, { stamp: string; at: number; value: boolean }>();
   private preparing: Promise<unknown> = Promise.resolve();
+  private disposable = 0;
+  private readonly locks = new Map<string, Promise<unknown>>();
 
   constructor(config: Config, store: Store, audit: Audit = () => {}, projects: () => KnownProject[] = () => []) {
     this.config = config;
@@ -79,6 +82,10 @@ export class Isolation {
       try { const c = await carryUncommitted(this.git, this.config, repo, folder); carried = `, ${c.copied} uncommitted files carried over${c.left.length ? ` (${c.left.length} left behind: protected, large or not plain files)` : ''}`; }
       catch (error) { await this.git(repo, ['worktree', 'remove', '--force', folder]); await this.git(repo, ['branch', '-D', branch]); throw error; }
     }
+    try {
+      const seeded = await seedBuildOutputs(this.git, this.config, repo, folder);
+      if (seeded.dirs.length) carried += `, ${seeded.files} build files seeded from ${seeded.dirs.length} folders${seeded.left.length ? ` (${seeded.left.length} left out)` : ''}`;
+    } catch (error) { this.note('app', 'copy seed failed', project.id, sessionId, error instanceof Error ? error.message : String(error), 'failed'); }
 
     const baseBranch = card?.from ?? (ok(current) && current.stdout.trim() !== 'HEAD' ? current.stdout.trim() : null);
     const uncommittedAtStart = ok(status) ? status.stdout.split(/\r?\n/).filter(Boolean).length : 0;
@@ -90,13 +97,31 @@ export class Isolation {
   // A detached copy at a workflow run's branch, for a step that checks what was merged there; null while the branch does not exist.
   async runCopy(project: ProjectRecord, branch: string, discard = false): Promise<DisposableCopy | null> {
     if (!branch.startsWith(`${this.config.boardBranchPrefix}/`)) throw new HttpError(`${branch} is not a card branch name.`, 400);
-    return runBranchCopy(await this.place(project), branch, discard);
+    return this.counted(await runBranchCopy(await this.place(project), branch, discard));
   }
 
   // A copy for a read-only step on a runtime that cannot be kept from writing; with a runId, a copy of that workflow item's own copy.
   async throwaway(project: ProjectRecord, runId?: string): Promise<DisposableCopy> {
     const held = runId ? this.records.all().find((w) => w.runId === runId && w.projectId === project.id && w.state === 'active') : undefined;
-    return throwawayCopy(await this.place(project), held);
+    return this.counted(await throwawayCopy(await this.place(project), held));
+  }
+
+  // Throwaway and run copies count against the copy limit until their release has run.
+  private counted<T extends DisposableCopy | null>(copy: T): T {
+    if (!copy) return copy;
+    this.disposable++;
+    let released = false;
+    const release = copy.release;
+    return { ...copy, release: async () => { try { await release(); } finally { if (!released) { released = true; this.disposable--; } } } };
+  }
+
+  // One merge, keep or discard at a time per session; the caller re-checks the session is idle inside.
+  exclusive<T>(sessionId: string, run: () => Promise<T>): Promise<T> {
+    const next = (this.locks.get(sessionId) ?? Promise.resolve()).then(run);
+    const tail = next.catch(() => undefined);
+    this.locks.set(sessionId, tail);
+    void tail.then(() => { if (this.locks.get(sessionId) === tail) this.locks.delete(sessionId); });
+    return next;
   }
 
   private async place(project: ProjectRecord): Promise<CopyPlace> {
@@ -112,7 +137,7 @@ export class Isolation {
     const top = await this.git(project.path, ['rev-parse', '--show-toplevel']);
     if (top.outcome === 'not-found') throw new HttpError(`git was not found ('${this.config.git}'), so no separate copy can be made.`, 409);
     if (!ok(top)) throw new HttpError(`${project.name} is not a git repository, so it cannot run in a separate copy. Start the session without that option.`, 409);
-    const active = this.records.all().filter((w) => w.state === 'active').length;
+    const active = this.records.all().filter((w) => w.state === 'active').length + this.disposable;
     if (active >= this.config.isolationWorktreeLimit) throw new HttpError(`${active} separate copies exist, the limit is ${this.config.isolationWorktreeLimit}. Merge, keep or discard one from its session first.`, 409);
     return { dir, repo: path.resolve(top.stdout.trim()) };
   }
@@ -138,8 +163,7 @@ export class Isolation {
     const w = this.records.get(sessionId);
     if (!w) return;
     const removed = ok(await this.git(w.repo, ['worktree', 'remove', w.path]));
-    if (removed) await this.git(w.repo, ['branch', '-d', w.branch]);
-    this.records.drop(sessionId);
+    if (removed) { await this.git(w.repo, ['branch', '-d', w.branch]); this.records.drop(sessionId); }
     this.note('app', 'copy released', w.projectId, sessionId, `${w.branch}: the session did not start`, removed ? 'removed' : 'left for cleanup');
   }
 
@@ -209,6 +233,19 @@ export class Isolation {
     return this.finish(w, 'merged', message, how);
   }
 
+  // A workflow item's copy whose branch is already inside the run's branch: the folder goes, the branch stays for undo and review.
+  // git refuses to remove a folder with changes, so anything not committed keeps the copy.
+  async releaseMerged(runId: string, into: string): Promise<number> {
+    let released = 0;
+    for (const w of this.records.all().filter((c) => c.runId === runId && c.state === 'active')) {
+      if (!ok(await this.git(w.repo, ['merge-base', '--is-ancestor', `refs/heads/${w.branch}`, `refs/heads/${into}`]))) continue;
+      if (fs.existsSync(w.path) && !ok(await this.git(w.repo, ['worktree', 'remove', w.path]))) continue;
+      this.finish(w, 'merged', `${w.branch} is merged into ${into}; the copy was removed and the branch kept.`, 'removed', 'app');
+      released++;
+    }
+    return released;
+  }
+
   async keep(sessionId: string, title: string): Promise<{ worktree: IsolatedWorktree; message: string }> {
     const w = this.requireActive(sessionId);
     const committed = await this.commitPending(w, `ERZA session: ${title}`, false);
@@ -218,13 +255,13 @@ export class Isolation {
   }
 
   // Deleting a branch that was never merged needs git's -D; the person confirmed exactly that.
-  async discard(sessionId: string): Promise<{ worktree: IsolatedWorktree; message: string }> {
+  async discard(sessionId: string, actor: 'person' | 'app' = 'person'): Promise<{ worktree: IsolatedWorktree; message: string }> {
     const w = this.requireActive(sessionId);
     await this.commitPending(w, 'ERZA: discarded session changes', true);
     const removed = await this.git(w.repo, ['worktree', 'remove', w.path]);
     if (!ok(removed)) throw this.refuse(w, 'discard', `git could not remove the copy: ${said(removed)}. Nothing was deleted.`);
     const deleted = await this.git(w.repo, ['branch', '-D', w.branch]);
-    return this.finish(w, 'discarded', ok(deleted) ? `The copy and the branch ${w.branch} were deleted.` : `The copy was removed, but the branch ${w.branch} could not be deleted: ${said(deleted)}`, ok(deleted) ? 'discarded' : 'branch left');
+    return this.finish(w, 'discarded', ok(deleted) ? `The copy and the branch ${w.branch} were deleted.` : `The copy was removed, but the branch ${w.branch} could not be deleted: ${said(deleted)}`, ok(deleted) ? 'discarded' : 'branch left', actor);
   }
 
   // Copies ERZA made that nothing will clean up: their session or project is gone, their folder is missing, or git
@@ -307,10 +344,10 @@ export class Isolation {
     return new HttpError(message, status);
   }
 
-  private finish(w: IsolatedWorktree, state: IsolatedWorktree['state'], message: string, outcome: string): { worktree: IsolatedWorktree; message: string } {
+  private finish(w: IsolatedWorktree, state: IsolatedWorktree['state'], message: string, outcome: string, actor: 'person' | 'app' = 'person'): { worktree: IsolatedWorktree; message: string } {
     const worktree = { ...w, state, endedAt: new Date().toISOString(), note: message };
     this.records.put(worktree);
-    this.note('person', `changes ${state}`, w.projectId, w.sessionId, message, outcome);
+    this.note(actor, `changes ${state}`, w.projectId, w.sessionId, message, outcome);
     return { worktree, message };
   }
 

@@ -26,3 +26,9 @@ export function writeTargetPatterns(entries: string[], key: string, insensitive:
 
 // A folder named anywhere in the arguments: a read of it is refused.
 export const anywhere = (folder: string, insensitive: boolean): string => `${pathFragment(folder, insensitive)}(?:${SEP}|")`;
+
+// A protected place named anywhere in a read tool's arguments (a path, a list of paths or a glob); a !name entry is left out, which only makes this stricter.
+export const readTargetPatterns = (entries: string[], insensitive: boolean): string[] => entries.filter((e) => e && !e.startsWith('!')).map((entry) => {
+  const named = !ANY_SEP.test(entry);
+  return `${named ? `(?:"|${SEP})` : ''}${pathFragment(entry, insensitive)}(?:${SEP}|")`;
+});

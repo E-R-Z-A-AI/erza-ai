@@ -82,7 +82,7 @@ export class RunService {
       throw new HttpError('This workflow already has a run going in this project; it starts again when that one ends.', 409, 'run-open', { openRunId: open });
     };
     if (single) await refuseOpen();
-    if (r.item?.cardId) await this.admitCard(r.item.cardId, projectId);
+    if (r.item?.cardId && !(r.idempotencyKey && await this.d.runs.heldByKey(r.scope, r.idempotencyKey))) await this.admitCard(r.item.cardId, projectId);
     const trigger = r.trigger ?? { kind: 'manual', id: null };
     const attended = await this.attended(r, trigger);
     const item = r.item ?? await this.inheritedItem(r.parentRunId);

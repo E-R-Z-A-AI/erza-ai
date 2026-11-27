@@ -5,7 +5,7 @@ import { loadEnvFile } from '../server/src/shared/env-file.ts';
 import { findOnPath } from '../server/src/shared/executables.ts';
 import { lockHolder } from '../server/src/shared/process-lock.ts';
 import { applySaved } from '../server/src/shared/saved-settings.ts';
-import { LOGIN_ITEM } from '../contracts/desktop.ts';
+import { APP_USER_MODEL_ID, LOGIN_ITEM } from '../contracts/desktop.ts';
 import { appendLog, childEnv, choosePort, portFree, ServerChild } from './bridge.ts';
 import { readShellState, writeShellState, type ShellState } from './state.ts';
 import { createTray } from './tray.ts';
@@ -165,6 +165,7 @@ async function boot(): Promise<void> {
     quit: () => void quit(),
   });
 
+  ipcMain.handle('erza:show', (event) => { fromPage(event); show(); });
   ipcMain.handle('erza:start-at-login', (event) => { fromPage(event); return loginOn(); });
   ipcMain.handle('erza:set-start-at-login', (event, on: unknown) => {
     fromPage(event);
@@ -174,7 +175,7 @@ async function boot(): Promise<void> {
   });
 
   const node = app.isPackaged ? path.join(process.resourcesPath, 'node', 'node.exe') : findOnPath('node') ?? 'node';
-  server = new ServerChild({ node, main: path.join(ROOT, 'server', 'src', 'main.ts'), cwd: ROOT, env: childEnv(STARTED_WITH, port, envFile), outputLog: config.updateOutputLog }, {
+  server = new ServerChild({ node, main: path.join(ROOT, 'server', 'src', 'main.ts'), cwd: ROOT, env: childEnv(STARTED_WITH, port, envFile), outputLog: config.updateOutputLog, logBytes: config.desktopLogBytes, stopTimeoutMs: config.desktopStopTimeoutMs }, {
     message: (m) => {
       if (m.type === 'ready') {
         ready = true;
@@ -204,6 +205,7 @@ async function boot(): Promise<void> {
 }
 
 app.enableSandbox();
+app.setAppUserModelId(APP_USER_MODEL_ID);
 app.setPath('userData', path.join(shellDir, 'profile'));
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

@@ -75,7 +75,7 @@ export class SpeechSetup {
     const url = `http://127.0.0.1:${port}`;
     const launch = this.d.launch ?? ((f, n) => ({ command: f.exe, args: ['-m', f.model, '--host', '127.0.0.1', '--port', String(n), ...splitArgs(config.speechArgs)] }));
     const spec: ManagedServiceSpec = { name: WHISPER_SERVICE, ...launch({ exe: this.files.exe, model: this.files.model }, port), cwd: null, healthUrl: url };
-    const supervisor = new Supervisor([spec], { startTimeoutMs: config.serviceStartTimeoutMs, pollMs: config.serviceHealthPollMs, backoffMs: config.serviceBackoffMs, backoffMaxMs: config.serviceBackoffMaxMs, restartLimit: config.serviceRestartLimit }, this.d.log);
+    const supervisor = new Supervisor([spec], { startTimeoutMs: config.serviceStartTimeoutMs, pollMs: config.serviceHealthPollMs, backoffMs: config.serviceBackoffMs, backoffMaxMs: config.serviceBackoffMaxMs, restartLimit: config.serviceRestartLimit, minUptimeMs: config.serviceMinUptimeMs }, this.d.log);
     this.running = supervisor;
     config.services.push(spec);
     this.d.models.point(url);

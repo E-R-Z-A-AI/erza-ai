@@ -3,6 +3,7 @@ import type { CheckResult, GettingStartedSteps, LifecycleChecksResponse, StopRes
 import type { Audit } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
 import { HttpError } from '../../shared/http.ts';
+import { viaRemote } from '../../shared/remote.ts';
 import { allowedHost } from '../../shared/security.ts';
 import { runChecks, type Bridge, type ModelTarget } from './checks.ts';
 import { machineProbes, REPO_ROOT } from './probes.ts';
@@ -66,7 +67,8 @@ export function lifecycleRoutes(deps: LifecycleDeps): Hono {
     return c.json({ stopping: true, running } satisfies StopResponse, 202);
   });
 
-  app.get('/api/lifecycle/structured-dump', async (c) => {
+  app.post('/api/lifecycle/structured-dump', async (c) => {
+    if (!allowedHost(c.req.header('host'), config.port) || viaRemote(c, config)) throw new HttpError('The database is dumped only on this computer.', 403);
     const dump = await deps.structuredDump?.() ?? null;
     return c.json({ dump: dump ? Buffer.from(dump).toString('base64') : null });
   });

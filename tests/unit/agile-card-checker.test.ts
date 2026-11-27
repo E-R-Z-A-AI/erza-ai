@@ -24,7 +24,7 @@ describe('the card checker', () => {
       session: () => record,
       verdict: (c) => checkDoneWhen({ doneWhen: c.doneWhen, output: c.output, req, deps: { model, gate: async () => null, profileId: c.profileId, prompt: 'CHECK', maxUsd: 0.05, timeoutMs: 1_000, outputChars: 1_000 } }),
     });
-    const verdict = await checker.check({ cardId: 'k', sessionId: 's', doneWhen: 'it rounds', signal: new AbortController().signal });
+    const verdict = await checker.check({ cardId: 'k', sessionIds: ['s'], doneWhen: 'it rounds', signal: new AbortController().signal });
     expect(verdict).toMatchObject({ result: 'met', costUsd: 0.01 });
     expect(prompt).toBe('CHECK\n\nRequirement: it rounds\n\n<<<OUTPUT\nThe final report.\nOUTPUT>>>');
     for (const leaked of ['sk-secret-123', 'SECRET_FILE_CONTENT', 'a comment that must not']) expect(prompt).not.toContain(leaked);
@@ -32,6 +32,18 @@ describe('the card checker', () => {
 
   it('is unchecked when the session is gone', async () => {
     const checker = cardChecker({ session: () => undefined, verdict: async () => { throw new Error('not called'); } });
-    expect((await checker.check({ cardId: 'k', sessionId: 'x', doneWhen: 'x', signal: new AbortController().signal })).result).toBe('unchecked');
+    expect((await checker.check({ cardId: 'k', sessionIds: ['x'], doneWhen: 'x', signal: new AbortController().signal })).result).toBe('unchecked');
+  });
+
+  it('judges the reports of every session together', async () => {
+    let output = '';
+    const records: Record<string, SessionRecord> = {
+      a: { ...record, id: 'a', events: [ev(1, { kind: 'result', ok: true, subtype: 'success', text: 'Built the rounding.' })] } as unknown as SessionRecord,
+      b: { ...record, id: 'b', events: [ev(1, { kind: 'result', ok: true, subtype: 'success', text: 'Review: looks fine.' })] } as unknown as SessionRecord,
+    };
+    const checker = cardChecker({ session: (id) => records[id], verdict: async (c) => { output = c.output; return { result: 'met', reason: 'ok', costUsd: null }; } });
+    await checker.check({ cardId: 'k', sessionIds: ['a', 'b'], doneWhen: 'it rounds', signal: new AbortController().signal });
+    expect(output).toContain('Built the rounding.');
+    expect(output).toContain('Review: looks fine.');
   });
 });

@@ -11,7 +11,7 @@ const lane = (w: BoardWorld) => {
   const app = new Hono();
   const kit = { find: () => null, list: () => [] };
   const starts = new CardStarts({ board: w.app.services.board, config: w.app.config, kit, prefix: () => 'T', uncommitted: async () => 0, capacity: { check: async () => ({ ok: true }) }, audit: () => {}, passMs: 1_000 });
-  app.route('/', boardRoutes({ board: w.app.services.board, config: w.app.config, audit: () => {}, kit, starts, checkSpec: () => {}, known: () => {}, prefix: () => 'T', kitGeneration: () => null, specGaps: () => [],
+  app.route('/', boardRoutes({ board: w.app.services.board, config: w.app.config, audit: () => {}, kit, starts, checkSpec: () => {}, known: () => {}, kitGeneration: () => null, specGaps: () => [],
     smart: { smart: { model: { ask: async () => { throw new Error('no model in this test'); } }, profile: () => 'p', timeoutMs: 1_000, labelChars: 40 }, stepProblem: () => null } }));
   app.route('/', legacyItemRoutes({ board: w.app.services.board, config: w.app.config, audit: () => {}, view: () => w.app.registry.get(w.projectId)! }));
   return app;

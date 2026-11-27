@@ -49,7 +49,7 @@ describe('AC-S41: waiting allows nothing by itself', () => {
   it('no tier policy, command rule or trusted project answers a request of an unattended run; only the person does', async () => {
     const app = makeApp({}, [asker]);
     const p = await newProject(app);
-    expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: { shell: 'allow-logged', write: 'allow-logged' }, trustedScripts: true } })).status).toBe(200);
+    expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { shell: 'allow-logged', write: 'allow-logged' }, trustedScripts: true } })).status).toBe(200);
     expect((await app.json(`/api/projects/${p.id}/command-rules`, { method: 'POST', body: { pattern: 'npm test' } })).status).toBeLessThan(300);
     expect((await turnOn(app, p.id)).status).toBe(200);
     script = [{ tool: 'Bash', summary: 'npm test', command: 'npm test' }, { tool: 'Edit', summary: 'notes.md' }];

@@ -1,6 +1,7 @@
 import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
-import type { HarnessStream, HarnessWorkspace, StreamLook, StreamStates } from '../../../../contracts/api.ts';
+import type { HandoffRecordListResponse, HarnessStream, HarnessWorkspace, StreamLook, StreamStates } from '../../../../contracts/api.ts';
+import { when } from '../../shared/format.ts';
 import { Markdown } from '../../shared/Markdown.tsx';
 import { STATUS, type StateLook } from '../../shared/status.ts';
 import { useResource } from '../../shared/useResource.ts';
@@ -23,6 +24,7 @@ const STREAM_COLUMNS = [{ label: 'Stream and next step', className: 'flex-1' }, 
 
 export function HandoffsTab({ ws, desk, selected, onSelect, onChanged }: { ws: HarnessWorkspace; desk: Desk; selected: string | null; onSelect: (id: string | null) => void; onChanged: () => void | Promise<void> }) {
   const states = useResource<StreamStates>(`/api/projects/${desk.projectId}/harness/streams`);
+  const auto = useResource<HandoffRecordListResponse>(`/api/projects/${desk.projectId}/handoff-records`);
   const [said, setSaid] = useState<string | null>(null);
   const open = ws.handoffs.find((h) => h.id === selected) ?? null;
   const look = (id: string) => states.data?.looks.find((l) => l.id === id);
@@ -47,6 +49,18 @@ export function HandoffsTab({ ws, desk, selected, onSelect, onChanged }: { ws: H
                   {!open && <Field label="Updated" className="sm:w-32">{h.fields.updated || '—'}{h.stale && <span className="ms-1.5"><StateText look={STALE} /></span>}</Field>}
                 </Strip>
               ))}
+            </Bay>
+            <Bay title="Automatic handoffs" count={auto.data?.total ?? 0} sub="Written by ERZA after each chat turn, newest first."
+              empty="No chat of this project has written a handoff record yet.">
+              {auto.data?.records.map((r) => (
+                <li key={r.id} className="px-3 py-1.5">
+                  <a href={`#/sessions/${encodeURIComponent(desk.projectId)}/${encodeURIComponent(r.sessionId)}`} className="block min-w-0 hover:underline">
+                    <Bidi className="line-clamp-2 text-body break-words">{r.goal}</Bidi>
+                  </a>
+                  <div className="mt-0.5 text-meta text-faint">{when(r.updatedAt)} · {r.open} open {r.open === 1 ? 'item' : 'items'}</div>
+                </li>
+              ))}
+              {auto.data && auto.data.total > auto.data.records.length && <li className="px-3 py-1.5 text-meta text-faint">and {auto.data.total - auto.data.records.length} older</li>}
             </Bay>
             {closed.length > 0 && (
               <Bay title="Closed recently" sub={`Deleted in the last ${states.data!.closedDays} days, read from git.`}>

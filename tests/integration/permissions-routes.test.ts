@@ -23,7 +23,7 @@ describe('GET /permissions shows the six layers in evaluation order', () => {
     expect(body.layers[0]).toMatchObject({ editable: false });
     expect(body.layers[0].items.every((i) => !i.link && !i.key)).toBe(true);
     expect(body.layers.some((l) => l.risk)).toBe(false);
-    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: { shell: 'allow-logged' }, trustedScripts: true } });
+    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { shell: 'allow-logged' }, trustedScripts: true } });
     const looser = (await app.json<ProjectPermissions>(`/api/projects/${p.id}/permissions`)).body;
     expect(looser.layers.find((l) => l.layer === 'policy')).toMatchObject({ risk: 'loosens' });
     expect(looser.layers.find((l) => l.layer === 'policy')!.items.find((i) => i.key === 'shell')).toMatchObject({ loose: true });
@@ -75,7 +75,7 @@ describe('POST /permissions/test', () => {
   it('applies the tier policy, a persona limit and the unattended refusal', async () => {
     const app = makeApp({}, [asker]);
     const p = await project(app);
-    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: { shell: 'allow-logged' } } });
+    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { shell: 'allow-logged' } } });
     expect((await test(app, p.id, { tool: 'Bash', command: 'npm run build' })).body).toMatchObject({ decision: 'allow', ref: { layer: 'policy', tier: 'shell' } });
     expect((await test(app, p.id, { tool: 'Bash', command: 'npm run build', unattended: true })).body).toMatchObject({ decision: 'allow', ref: { layer: 'unattended' } });
     expect((await test(app, p.id, { tool: 'Bash', command: 'sh .claude/scripts/workflow/workflow verify -Execute', unattended: true })).body).toMatchObject({ decision: 'refuse', ref: { layer: 'unattended', fact: expect.stringContaining('ACC_EXECUTOR_ALLOWLIST') } });
@@ -134,7 +134,7 @@ describe('POST /permissions/test', () => {
   it('Codex full access changes nothing for a never-allowed command (AC-10)', async () => {
     const app = makeApp();
     const p = await project(app);
-    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { fullAccess: true } });
+    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, fullAccess: true } });
     const view = (await app.json<ProjectPermissions>(`/api/projects/${p.id}/permissions`)).body.layers.find((l) => l.layer === 'policy')!;
     expect(view.items.find((i) => i.key === 'fullAccess')).toMatchObject({ loose: true, text: expect.stringContaining('allowed') });
     expect(view.risk).toBe('loosens');
@@ -147,10 +147,10 @@ describe('POST /permissions/test', () => {
     const p = await project(app);
     const item = async () => (await app.json<ProjectPermissions>(`/api/projects/${p.id}/permissions`)).body.layers.find((l) => l.layer === 'policy')!.items.find((i) => i.key === 'runUnreadable')!;
     expect(await item()).toMatchObject({ loose: false, text: expect.stringContaining('refused (recommended)') });
-    expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { runUnreadable: 'yes' } })).status).toBe(400);
-    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { runUnreadable: true } });
+    expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, runUnreadable: 'yes' } })).status).toBe(400);
+    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, runUnreadable: true } });
     expect(await item()).toMatchObject({ loose: true, text: expect.stringContaining('run in bypass mode') });
-    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { runUnreadable: false } });
+    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, runUnreadable: false } });
     expect(await item()).toMatchObject({ loose: false });
     expect(audit(app, 'unreadable commands changed').map((r) => r.outcome)).toEqual(['refused', 'allowed']);
   });
@@ -181,16 +181,16 @@ describe('every change from the screen is audited with where it came from (AC-17
     const app = makeApp();
     const p = await project(app);
     const via = { 'x-erza-via': 'permissions-screen' };
-    await app.request(`/api/projects/${p.id}`, { method: 'PATCH', headers: via, body: { approvalPolicy: { write: 'allow-logged' }, trustedScripts: true } });
+    await app.request(`/api/projects/${p.id}`, { method: 'PATCH', headers: via, body: { confirmDangerous: true, approvalPolicy: { write: 'allow-logged' }, trustedScripts: true } });
     await app.request(`/api/projects/${p.id}/command-rules`, { method: 'POST', headers: via, body: { pattern: 'npm test' } });
-    await app.request(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: { write: 'ask' } } });
+    await app.request(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { write: 'ask' } } });
     const rows = app.services.audit.snapshot({ area: 'approvals', projectId: p.id }).rows;
     const find = (action: string) => rows.filter((r) => r.action === action).map((r) => r.detail);
     expect(find('approval policy changed')).toEqual(['every tier asks', 'allowed and logged: write · via: permissions-screen']);
     expect(find('trusted scripts changed')[0]).toMatch(/ · via: permissions-screen$/);
     expect(find('command rule added')[0]).toBe('npm test · via: permissions-screen');
-    await app.request(`/api/projects/${p.id}`, { method: 'PATCH', headers: via, body: { fullAccess: true } });
-    await app.request(`/api/projects/${p.id}`, { method: 'PATCH', body: { fullAccess: false } });
+    await app.request(`/api/projects/${p.id}`, { method: 'PATCH', headers: via, body: { confirmDangerous: true, fullAccess: true } });
+    await app.request(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, fullAccess: false } });
     const access = app.services.audit.snapshot({ area: 'approvals', projectId: p.id }).rows.filter((r) => r.action === 'codex full access changed');
     expect(access.map((r) => [r.actor, r.outcome, r.detail.endsWith('via: permissions-screen')])).toEqual([['person', 'off', false], ['person', 'allowed', true]]);
     const removed = (await app.json<{ rules: { id: string }[] }>(`/api/projects/${p.id}/command-rules`)).body.rules[0];

@@ -2,9 +2,24 @@ import { isActiveSession, type HomeResponse, type SchedulesResponse } from '../.
 
 const KEY = 'acc-notify';
 
+const app = () => (window as { erzaDesktop?: { show(): Promise<void> } }).erzaDesktop;
+const inApp = () => app() !== undefined;
+
+// The installed app has no address bar to grant a permission from, so it notifies until the person says stop.
 export const notifyEnabled = (): boolean => {
-  try { return localStorage.getItem(KEY) === 'on' && typeof Notification !== 'undefined' && Notification.permission === 'granted'; } catch { return false; }
+  try {
+    const saved = localStorage.getItem(KEY);
+    return (saved === 'on' || (saved === null && inApp())) && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+  } catch { return false; }
 };
+
+// A hidden tab, a window in the tray, or one behind another program.
+export const away = (): boolean => document.hidden || !document.hasFocus();
+
+export function raiseApp(): void {
+  void app()?.show().catch(() => undefined);
+  window.focus();
+}
 
 export async function setNotify(on: boolean): Promise<boolean> {
   if (on && (typeof Notification === 'undefined' || (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted'))) return false;

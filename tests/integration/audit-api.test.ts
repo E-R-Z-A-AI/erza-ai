@@ -8,8 +8,8 @@ describe('GET /api/audit', () => {
     const app = makeApp({ ACC_AUDIT_LIST_LIMIT: '3' });
     const a = (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name: 'Alpha' } })).body.project;
     const b = (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name: 'Beta' } })).body.project;
-    for (const p of [a, b]) await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: { read: 'allow-logged' } } });
-    await app.json(`/api/projects/${a.id}`, { method: 'PATCH', body: { approvalPolicy: {} } });
+    for (const p of [a, b]) await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { read: 'allow-logged' } } });
+    await app.json(`/api/projects/${a.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: {} } });
 
     const get = async (query: string) => app.json<AuditResponse>(`/api/audit${query}`);
     const all = (await get('')).body;

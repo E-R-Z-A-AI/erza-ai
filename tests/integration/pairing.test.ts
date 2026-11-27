@@ -120,3 +120,22 @@ describe('pairing a remote device', () => {
     expect((await app.request(`/pair?code=${code}`, { token: null, headers: { host: REMOTE, 'tailscale-user-login': 'me@example.com' } })).status).toBe(403);
   });
 });
+
+describe('signing out every paired device', () => {
+  const local = { 'sec-fetch-site': 'same-origin' };
+
+  it('ends every browser session, for the person at this computer only, and says so in Activity', async () => {
+    const app = makeApp();
+    const { cookie } = await pairedCookie(app);
+    const { cookie: other } = await pairedCookie(app);
+    expect((await app.request('/api/pairing/revoke-all', { method: 'POST', body: {} })).status).toBe(200);
+    expect((await app.request('/api/health', { token: null, headers: { cookie, ...local } })).status).toBe(401);
+    expect((await app.request('/api/health', { token: null, headers: { cookie: other, ...local } })).status).toBe(401);
+    expect(app.services.audit.snapshot({ area: 'access' }).rows.some((r) => r.action === 'paired devices signed out')).toBe(true);
+  });
+
+  it('is refused for the command line token file', async () => {
+    const app = makeApp();
+    expect((await app.request('/api/pairing/revoke-all', { method: 'POST', token: app.token, body: {} })).status).toBe(403);
+  });
+});

@@ -42,16 +42,24 @@ function appWith(hooks: unknown, extra: Record<string, string> = {}): { app: Tes
 
 const bashHook = { Stop: [{ hooks: [{ type: 'command', command: 'echo done >> log.txt' }] }] };
 const settled = (app: TestApp, id: string) => waitFor(async () => { const r = app.sessions.get(id)!; return r.turn >= 1 && !['starting', 'running', 'cancelling'].includes(r.status) && r; }, 20_000) as Promise<SessionRecord>;
-const project = async (app: TestApp) => (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name: `P${Math.random().toString(36).slice(2, 8)}` } })).body.project;
+const project = async (app: TestApp, hooks?: unknown) => {
+  const p = (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name: `P${Math.random().toString(36).slice(2, 8)}` } })).body.project;
+  if (hooks) {
+    fs.mkdirSync(path.join(p.path, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(p.path, '.claude', 'settings.json'), JSON.stringify({ hooks }));
+    expect((await app.request(`/api/projects/${p.id}/runs/accept`, { method: 'POST' })).status).toBe(200);
+  }
+  return p;
+};
 const start = (app: TestApp, projectId: string, body: Record<string, unknown> = {}, token?: string) => app.request('/api/sessions', { method: 'POST', body: { projectId, provider: 'claude', prompt: 'go', ...body }, ...(token ? { token } : {}) });
 
 describe('a session whose hooks cannot run inside isolation', () => {
   it('does not start silently: the check and the refusal name the hook and why', async () => {
-    const { app } = appWith(bashHook);
-    const p = await project(app);
+    const { app } = appWith({});
+    const p = await project(app, bashHook);
     const check = (await app.json<IsolationCheck>(`/api/projects/${p.id}/session-isolation?provider=claude`)).body;
     expect(check.isolate).toBe(true);
-    expect(check.hooks).toEqual([expect.objectContaining({ event: 'Stop', source: 'user', command: 'echo done >> log.txt', reason: expect.stringMatching(/Windows isolation cannot start Git Bash/) })]);
+    expect(check.hooks).toEqual([expect.objectContaining({ event: 'Stop', source: 'project', command: 'echo done >> log.txt', reason: expect.stringMatching(/Windows isolation cannot start Git Bash/) })]);
     const refused = await start(app, p.id);
     expect(refused.status).toBe(409);
     expect(await refused.json()).toMatchObject({ code: 'isolation-hooks', error: expect.stringContaining('echo done') });
@@ -59,8 +67,8 @@ describe('a session whose hooks cannot run inside isolation', () => {
 
   it('runs without isolation only when the person chooses it in the page, marked and recorded', async () => {
     spawned.length = 0;
-    const { app } = appWith(bashHook);
-    const p = await project(app);
+    const { app } = appWith({});
+    const p = await project(app, bashHook);
     expect((await start(app, p.id, { withoutIsolation: true }, app.token)).status).toBe(403);
     const made = await start(app, p.id, { withoutIsolation: true });
     expect(made.status).toBe(201);
@@ -70,7 +78,7 @@ describe('a session whose hooks cannot run inside isolation', () => {
     expect(done.sandbox).toMatchObject({ active: false, chosen: true, note: expect.stringContaining('Not isolated (your choice)') });
     expect(spawned).toHaveLength(0);
     const row = app.services.audit.snapshot({ area: 'sessions' }).rows.find((r) => r.action === 'session started without isolation');
-    expect(row).toMatchObject({ actor: 'person', sessionId: id, detail: expect.stringContaining('Stop (user): echo done >> log.txt') });
+    expect(row).toMatchObject({ actor: 'person', sessionId: id, detail: expect.stringContaining('Stop (project): echo done >> log.txt') });
     expect((await app.json<{ sessions: SessionRecord[] }>('/api/sessions')).body.sessions.find((s) => s.id === id)?.withoutIsolation).toBe(true);
   });
 
@@ -85,25 +93,20 @@ describe('a session whose hooks cannot run inside isolation', () => {
   });
 
   it('is refused under required isolation', async () => {
-    const { app } = appWith(bashHook, { ACC_AGENT_SANDBOX: 'required' });
-    const p = await project(app);
+    const { app } = appWith({}, { ACC_AGENT_SANDBOX: 'required' });
+    const p = await project(app, bashHook);
     const id = ((await (await start(app, p.id, { withoutIsolation: true })).json()) as SessionResponse).session.id;
     const done = await settled(app, id);
     expect(done.status).toBe('failed');
     expect(done.events.some((e) => e.kind === 'error' && /isolation is required/.test(e.message))).toBe(true);
   });
 
-  it('converts a user-level hook to PowerShell only for the person in the page, and audits it', async () => {
-    const launcher = path.join(tempDir('tools'), 'notify.cmd');
-    fs.writeFileSync(launcher, '@echo off');
-    const { app, claudeDir } = appWith({ Stop: [{ hooks: [{ type: 'command', command: `"${launcher.replace(/\\/g, '/')}" done` }] }] });
+  it("leaves the person's own Git Bash hooks out inside isolation instead of refusing the session, and says so", async () => {
+    const { app, claudeDir } = appWith(bashHook);
     const p = await project(app);
-    const [hook] = (await app.json<IsolationCheck>(`/api/projects/${p.id}/session-isolation?provider=claude`)).body.hooks;
-    expect(hook!.powershell).toContain('notify.cmd');
-    expect((await app.request('/api/sandbox/hooks/convert', { method: 'POST', body: { ref: hook!.ref }, token: app.token })).status).toBe(403);
-    expect((await app.request('/api/sandbox/hooks/convert', { method: 'POST', body: { ref: hook!.ref } })).status).toBe(200);
-    expect(JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf8')).hooks.Stop[0].hooks[0].shell).toBe('powershell');
-    expect((await app.json<IsolationCheck>(`/api/projects/${p.id}/session-isolation?provider=claude`)).body.hooks).toEqual([]);
-    expect(app.services.audit.snapshot({ area: 'harness' }).rows.some((r) => r.action === 'user-level hook converted to PowerShell')).toBe(true);
+    expect((await app.json<IsolationCheck>(`/api/projects/${p.id}/session-isolation?provider=claude`)).body).toEqual({ isolate: true, hooks: [] });
+    const done = await settled(app, ((await (await start(app, p.id)).json()) as SessionResponse).session.id);
+    expect(done.sandbox?.active).toBe(true);
+    expect(JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf8')).hooks).toEqual(bashHook);
   });
 });

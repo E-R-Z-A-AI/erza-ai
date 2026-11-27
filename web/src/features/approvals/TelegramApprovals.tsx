@@ -36,7 +36,7 @@ export function TelegramApprovals({ rules, rulesSub }: { rules?: ReactNode[]; ru
   const leave = (all: boolean) => run(async () => { await api(`/api/approval-channels/telegram${all ? '' : '/pair'}`, { method: 'DELETE' }); setPairing(null); toast({ title: all ? 'Telegram disconnected' : 'Telegram unpaired', detail: 'Every approval button in the chat stopped working.' }); });
 
   return (
-    <Bay title="Telegram" sub="Answer approvals from your phone with Approve and Reject buttons. Only the one Telegram account you pair can answer.">
+    <Bay title="Telegram" sub="Answer approvals from your phone with Allow and Deny buttons. Only the one Telegram account you pair can answer.">
       <div className="flex flex-col gap-3 px-4 py-3.5">
         {t && <p className="flex flex-wrap items-center gap-x-2 text-body"><span className="text-muted">Owner chat:</span><StateText look={t.paired ? (t.paused ? PAUSED : PAIRED) : UNPAIRED} /></p>}
         {t?.problem && <Notice tone="bad" title="Telegram is not working">{t.problem}</Notice>}

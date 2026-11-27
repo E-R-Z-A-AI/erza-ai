@@ -9,6 +9,7 @@ export interface BackupManifest { kind: 'erza-backup'; version: 1; createdAt: st
 const MANIFEST = 'manifest.json';
 const BACKUP = 'erza-backup-';
 const SAFETY = 'erza-before-restore-';
+const RESTORING = 'erza-restoring-';
 const stamp = (d = new Date()) => d.toISOString().slice(0, 19).replace(/:/g, '-');
 
 export class BackupError extends Error {}
@@ -91,6 +92,8 @@ export function restoreBackup(config: Pick<Config, 'dataDir' | 'backupDir'>, fro
   if (!manifest) throw new BackupError(`${source} is not an ERZA backup: it has no ${MANIFEST} from npm run erza -- backup.`);
   if (manifest.dataFormat !== null && manifest.dataFormat > DATA_FORMAT) throw new BackupError(`This backup was made by a newer ERZA (data format ${manifest.dataFormat}); update ERZA before restoring it.`);
   if (inside(config.dataDir, source) !== null) throw new BackupError('The backup is inside the data folder it would replace; move it out first.');
+  const side = freeName(path.dirname(path.resolve(config.dataDir)), RESTORING);
+  try { fs.cpSync(source, side, { recursive: true, filter: (src) => path.resolve(src) !== path.join(source, MANIFEST) }); } catch (e) { fs.rmSync(side, { recursive: true, force: true }); throw e; }
   let safety: string | null = null;
   if (fs.existsSync(config.dataDir)) {
     fs.mkdirSync(config.backupDir, { recursive: true });
@@ -100,8 +103,12 @@ export function restoreBackup(config: Pick<Config, 'dataDir' | 'backupDir'>, fro
       fs.cpSync(config.dataDir, safety, { recursive: true });
       fs.rmSync(config.dataDir, { recursive: true, force: true });
     }
-    fs.writeFileSync(path.join(safety, MANIFEST), JSON.stringify({ ...manifest, createdAt: new Date().toISOString(), source: config.dataDir, dataFormat: readDataFormat(safety), full: true, ...tally(safety), left: [] } satisfies BackupManifest, null, 2));
   }
-  fs.cpSync(source, config.dataDir, { recursive: true, filter: (src) => path.resolve(src) !== path.join(source, MANIFEST) });
+  try { fs.renameSync(side, config.dataDir); } catch (e) {
+    fs.rmSync(side, { recursive: true, force: true });
+    if (safety) { fs.rmSync(config.dataDir, { recursive: true, force: true }); try { fs.renameSync(safety, config.dataDir); } catch { fs.cpSync(safety, config.dataDir, { recursive: true }); } }
+    throw e;
+  }
+  if (safety) fs.writeFileSync(path.join(safety, MANIFEST), JSON.stringify({ ...manifest, createdAt: new Date().toISOString(), source: config.dataDir, dataFormat: readDataFormat(safety), full: true, ...tally(safety), left: [] } satisfies BackupManifest, null, 2));
   return { safety, manifest };
 }

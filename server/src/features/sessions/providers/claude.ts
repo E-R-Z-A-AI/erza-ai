@@ -6,7 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { query, type HookCallback, type PermissionResult, type PermissionRuleValue, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { killProcesses, listDescendants } from '../../../shared/process.ts';
 import type { AskQuestion, ProviderDescriptor, SessionEventBody } from '../../../../../contracts/api.ts';
-import { clip, summarize, type EventLimits } from '../events.ts';
+import { sandboxToolFailed } from './sandbox-exit.ts';
+import { clip, inputKey, summarize, type EventLimits } from '../events.ts';
 import { retellAfterCompaction } from '../handoff-record.ts';
 import { ALWAYS_ASK } from '../risk.ts';
 import { claudeSkillName } from './claude-skills.ts';
@@ -115,7 +116,7 @@ function contentText(content: unknown): string {
 }
 
 // Claude Agent SDK messages to session events. Unknown message types are dropped, never guessed at.
-export function mapClaudeMessage(message: unknown, limits: EventLimits): SessionEventBody[] {
+export function mapClaudeMessage(message: unknown, limits: EventLimits, sandboxed = false): SessionEventBody[] {
   const m = message as Loose;
   const out = (s: string) => clip(s, limits.outputChars);
   if (m?.type === 'system') {
@@ -146,7 +147,7 @@ export function mapClaudeMessage(message: unknown, limits: EventLimits): Session
       if (b?.type === 'text' && String(b.text ?? '').trim()) return [{ kind: 'text', text: String(b.text) }];
       if (b?.type === 'tool_use') {
         const paths = fileTargets(String(b.name ?? ''), b.input);
-        return [{ kind: 'tool', phase: 'call', toolId: String(b.id ?? ''), name: String(b.name ?? ''), summary: summarize(b.input, limits.summaryChars), ...(paths ? { paths } : {}) }];
+        return [{ kind: 'tool', phase: 'call', toolId: String(b.id ?? ''), name: String(b.name ?? ''), summary: summarize(b.input, limits.summaryChars), inputKey: inputKey(b.input), ...(paths ? { paths } : {}) }];
       }
       return [];
     });
@@ -154,10 +155,13 @@ export function mapClaudeMessage(message: unknown, limits: EventLimits): Session
   if (m?.type === 'user') {
     const blocks = (m.message as Loose)?.content;
     if (!Array.isArray(blocks)) return [];
-    return (blocks as Loose[]).filter((b) => b?.type === 'tool_result').map((b) => ({
-      kind: 'tool' as const, phase: 'result' as const, toolId: String(b.tool_use_id ?? ''), name: '', summary: '',
-      isError: Boolean(b.is_error), output: out(contentText(b.content)),
-    }));
+    return (blocks as Loose[]).filter((b) => b?.type === 'tool_result').map((b) => {
+      const text = contentText(b.content);
+      return {
+        kind: 'tool' as const, phase: 'result' as const, toolId: String(b.tool_use_id ?? ''), name: '', summary: '',
+        isError: sandboxed ? sandboxToolFailed(text, Boolean(b.is_error)) : Boolean(b.is_error), output: out(explainHookTimeout(text)),
+      };
+    });
   }
   if (m?.type === 'result') {
     return [{
@@ -208,7 +212,7 @@ export const CLAUDE_NO_SELF_SCHEDULING = { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS:
 // What Claude Code loads when it is given no setting sources (seen 2026-11-26: project hooks ran with none given).
 const ALL_SOURCES: ('user' | 'project' | 'local')[] = ['user', 'project', 'local'];
 
-interface ClaudeOptions { afterResultMs?: number; executable: () => string | null; studyTools?: string[]; model: string | null; fallbackModels?: string[]; limits: EventLimits; agentEnv: AgentEnv; listTimeoutMs: number; stopGraceMs: number; inheritEndpoint?: boolean; effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null; settingSources?: ('user' | 'project' | 'local')[] | null; unattendedSettingSources?: ('user' | 'project' | 'local')[] | null; blockCompact?: boolean; mcpConfigDir?: string }
+interface ClaudeOptions { afterResultMs?: number; hookTimeoutSec?: number; executable: () => string | null; studyTools?: string[]; model: string | null; fallbackModels?: string[]; limits: EventLimits; agentEnv: AgentEnv; listTimeoutMs: number; stopGraceMs: number; inheritEndpoint?: boolean; effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null; settingSources?: ('user' | 'project' | 'local')[] | null; unattendedSettingSources?: ('user' | 'project' | 'local')[] | null; blockCompact?: boolean; mcpConfigDir?: string }
 
 // Another Anthropic-compatible endpoint (an LLM gateway) through Claude Code's own variables. Only the key the profile
 // names is sent there: the person's Anthropic key and token are left out, so they never reach another host.
@@ -339,7 +343,7 @@ async function runTurn(ctx: TurnContext, options: ClaudeOptions): Promise<void> 
   const swapped = mergeSettings(userSwap, kitSwap);
   const sources = swapped ? (chosen ?? ALL_SOURCES).filter((s) => !(s === 'project' && kitSwap) && !(s === 'user' && userSwap)) : chosen;
   if (kitSwap) ctx.emit({ kind: 'log', text: "The harness kit's hooks start through PowerShell here: Git Bash, their usual launcher, cannot start inside isolation." });
-  if (userSwap) ctx.emit({ kind: 'log', text: 'Your own hooks start through PowerShell here: Git Bash cannot start inside isolation. Your settings file is unchanged.' });
+  if (userSwap) ctx.emit({ kind: 'log', text: 'Your own hooks do not run inside isolation; they still run in your own Claude Code, and your settings file is unchanged.' });
   const flag = swapped || ctx.networkEnv ? { ...swapped, ...(ctx.networkEnv ? { env: { ...(swapped?.env as Record<string, string> | undefined), ...ctx.networkEnv } } : {}) } : null;
   const denied = ctx.mcpServers.flatMap((s) => [...(s.hides ?? []), ...Object.entries(s.toolRules ?? {}).flatMap(([tool, rule]) => (rule === 'deny' ? [claudeMcpToolName(s.name, tool)] : []))]);
   const mcpFile = ctx.mcpServers.length ? writeMcpConfig(options.mcpConfigDir ?? os.tmpdir(), ctx) : null;
@@ -381,7 +385,7 @@ async function runTurn(ctx: TurnContext, options: ClaudeOptions): Promise<void> 
           cli = child;
           return child;
         },
-        hooks: { PreToolUse: [{ hooks: [claudeFloorHook({ ...floored, mustAsk: ctx.mustAsk }, options.limits, cwds)] }], SessionStart: [{ hooks: [retellAfterCompact(ctx)] }], ...(options.blockCompact ? { PreCompact: [{ hooks: [blockAutoCompact] }] } : {}) },
+        hooks: { PreToolUse: [{ ...(options.hookTimeoutSec ? { timeout: options.hookTimeoutSec } : {}), hooks: [claudeFloorHook({ ...floored, mustAsk: ctx.mustAsk }, options.limits, cwds)] }], SessionStart: [{ hooks: [retellAfterCompact(ctx)] }], ...(options.blockCompact ? { PreCompact: [{ hooks: [blockAutoCompact] }] } : {}) },
         canUseTool: async (toolName, input, { signal, toolUseID }): Promise<PermissionResult> => {
           const cwd = cwds.get(toolUseID);
           cwds.delete(toolUseID);
@@ -413,17 +417,20 @@ async function runTurn(ctx: TurnContext, options: ClaudeOptions): Promise<void> 
       if (got === null) {
         ctx.emit({ kind: 'log', text: `Claude Code sent nothing for ${Math.round(quiet! / 1000)} seconds after its final answer, so ERZA closed the turn and kept that answer.` });
         void messages.return?.(undefined);
+        await onAbort();
         break;
       }
       if (got.done) break;
       const message: SDKMessage = got.value;
-      answered = message.type === 'result';
+      // Trailing bookkeeping messages after the answer (state changes, rate limits) must not disarm the guard; only new work does.
+      if (message.type === 'result') answered = true;
+      else if (message.type === 'assistant' || message.type === 'user') answered = false;
       const now = claudeContextUsed(message);
       if (now !== null && now !== used) ctx.emit({ kind: 'context', used: now, window: 0 });
       used = now ?? used;
       const call = claudeCall(message);
       if (call) ctx.reportUsage?.(call.key, call.model, call.usage);
-      for (const event of mapClaudeMessage(message, options.limits)) {
+      for (const event of mapClaudeMessage(message, options.limits, !!sandbox)) {
         ctx.emit(event.kind === 'result' ? withContext(event, used, message) : event);
         if (sandbox && !hookFailure && hookDidNotRun(event)) {
           hookFailure = `A hook (${event.kind === 'hook' ? event.name : ''}) could not run inside the sandbox, so every further tool call is refused and the turn was stopped.`;
@@ -459,6 +466,8 @@ export function askQuestions(input: unknown): AskQuestion[] | undefined {
       options: q.options.flatMap((o: Loose) => (typeof o?.label === 'string' ? [{ label: o.label, ...(typeof o.description === 'string' ? { description: o.description } : {}) }] : [])) }] : []));
   return out.length ? out : undefined;
 }
+
+export const explainHookTimeout = (text: string): string => (/PreToolUse hook did not respond/.test(text) ? `${text} ERZA's own tool-call check did not answer in time, so the call was not run. Retry it; if it repeats, ERZA was busy or unreachable (see ACC_CLAUDE_HOOK_TIMEOUT_SEC).` : text);
 
 // A hook that failed to run (not one that ran and said no, which exits 2) tells nothing about the call it guarded.
 export const hookDidNotRun = (e: SessionEventBody): boolean => e.kind === 'hook' && (e.event === 'PreToolUse' || e.event === 'PermissionRequest') && e.outcome === 'error' && e.exitCode !== 2;

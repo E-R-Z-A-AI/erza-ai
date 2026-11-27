@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { ProjectKind, UserHarnessState, UserHarnessStatus } from '../../../../contracts/api.ts';
 import type { Audit } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
+import { writeAtomic } from '../../shared/atomic-write.ts';
 import { resolveExecutable } from '../../shared/executables.ts';
 import { HttpError } from '../../shared/http.ts';
 import { blockState, withBlock, withoutBlock } from './block.ts';
@@ -80,7 +81,7 @@ export class UserHarness {
     try {
       const file = config.userClaudeMd;
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, withBlock(readText(file), config.userMcpName));
+      writeAtomic(file, withBlock(readText(file), config.userMcpName));
     } catch (error) {
       await this.run(cli, removeArgs(config));
       throw new HttpError(`Could not write ${config.userClaudeMd}: ${(error as Error).message}`, 500);
@@ -119,7 +120,7 @@ export class UserHarness {
       throw new HttpError(`Not every project could be set; the user-level tools were left on. ${failed.join(' ')}`, 502);
     }
     if (before.server !== 'absent') await this.invoke(cli, removeArgs(config));
-    if (before.block !== 'absent') fs.writeFileSync(config.userClaudeMd, withoutBlock(readText(config.userClaudeMd)));
+    if (before.block !== 'absent') writeAtomic(config.userClaudeMd, withoutBlock(readText(config.userClaudeMd)));
     this.note('tools set per project', 'per project', turned.join(', ') || 'no change');
     return this.status();
   }
@@ -135,7 +136,7 @@ export class UserHarness {
     }
     if (before.block !== 'absent') {
       const file = config.userClaudeMd;
-      fs.writeFileSync(file, withoutBlock(readText(file)));
+      writeAtomic(file, withoutBlock(readText(file)));
     }
     this.note('user-level tools turned off', 'off');
     return this.status();

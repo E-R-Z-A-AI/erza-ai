@@ -2,7 +2,9 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import type { ManagedServiceSpec } from '../../shared/config.ts';
 import { killTree } from '../../shared/process.ts';
 
-export interface SupervisorTiming { startTimeoutMs: number; pollMs: number; backoffMs: number; backoffMaxMs: number; restartLimit: number }
+export interface SupervisorTiming { startTimeoutMs: number; pollMs: number; backoffMs: number; backoffMaxMs: number; restartLimit: number; minUptimeMs: number }
+const STDERR_LINES = 5;
+const LINE_BREAK = /\r?\n/;
 export type ServiceState = 'external' | 'starting' | 'up' | 'slow' | 'restarting' | 'gave-up' | 'stopped';
 
 // Any HTTP answer below 500 counts as up: a model server still loading may answer 503 and is not ready yet.
@@ -10,7 +12,7 @@ export async function answers(url: string, timeoutMs: number): Promise<boolean> 
   try { return (await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })).status < 500; } catch { return false; }
 }
 
-interface Running { spec: ManagedServiceSpec; state: ServiceState; child: ChildProcess | null; failures: number; timer: NodeJS.Timeout | null }
+interface Running { spec: ManagedServiceSpec; state: ServiceState; child: ChildProcess | null; failures: number; timer: NodeJS.Timeout | null; startedAt: number; stderr: string[] }
 
 // Starts the local services ERZA depends on, unless one already answers; restarts a crashed one with a growing,
 // capped delay, gives up after restartLimit crashes in a row, and stops only what it started.
@@ -22,7 +24,7 @@ export class Supervisor {
   private stopping = false;
 
   constructor(specs: ManagedServiceSpec[], timing: SupervisorTiming, log: (line: string) => void, healthy = (url: string) => answers(url, timing.pollMs * 4)) {
-    this.services = specs.map((spec) => ({ spec, state: 'stopped', child: null, failures: 0, timer: null }));
+    this.services = specs.map((spec) => ({ spec, state: 'stopped', child: null, failures: 0, timer: null, startedAt: 0, stderr: [] }));
     this.timing = timing;
     this.log = log;
     this.healthy = healthy;
@@ -50,13 +52,18 @@ export class Supervisor {
 
   private launch(s: Running): void {
     s.state = s.failures ? 'restarting' : 'starting';
-    const child = spawn(s.spec.command, s.spec.args, { cwd: s.spec.cwd ?? undefined, stdio: 'ignore', windowsHide: true, detached: process.platform !== 'win32' });
+    const child = spawn(s.spec.command, s.spec.args, { cwd: s.spec.cwd ?? undefined, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' });
     s.child = child;
+    s.startedAt = Date.now();
+    s.stderr = [];
+    child.stderr?.on('data', (chunk: Buffer) => { s.stderr = [...s.stderr, ...chunk.toString('utf8').split(LINE_BREAK).filter(Boolean)].slice(-STDERR_LINES); });
     child.on('error', (error) => this.log(`${s.spec.name} could not be started: ${error.message}. Check ACC_SERVICE_${s.spec.name.toUpperCase()}_CMD.`));
     child.on('exit', (code) => {
       if (this.stopping || s.child !== child) return;
       s.child = null;
+      if (Date.now() - s.startedAt >= this.timing.minUptimeMs) s.failures = 0;
       s.failures++;
+      if (s.stderr.length) this.log(`${s.spec.name} said before it exited: ${s.stderr.join(' | ')}`);
       if (s.failures > this.timing.restartLimit) { s.state = 'gave-up'; this.log(`${s.spec.name} stopped ${s.failures} times in a row (last exit ${code}); not restarting it. Run npm run erza -- doctor.`); return; }
       const delay = Math.min(this.timing.backoffMs * 2 ** (s.failures - 1), this.timing.backoffMaxMs);
       s.state = 'restarting';
@@ -71,7 +78,6 @@ export class Supervisor {
     while (!this.stopping && s.child === child && child && Date.now() < until) {
       if (await this.healthy(s.spec.healthUrl)) {
         s.state = 'up';
-        s.failures = 0;
         this.log(`${s.spec.name} is up at ${s.spec.healthUrl}.`);
         return;
       }

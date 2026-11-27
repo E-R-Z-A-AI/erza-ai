@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AuditChain } from '../../contracts/api.ts';
 import {
   autostartScript, createBackup, DATA_FORMAT, prepareDataFolder, pruneBackups, readManifest, restoreBackup, runChecks, StartupError, type CheckEnv,
@@ -131,6 +131,39 @@ describe('backup and restore', () => {
     expect(fs.readdirSync(config.backupDir).filter((n) => n.startsWith('erza-backup-'))).toHaveLength(2);
     expect(fs.existsSync(back.safety!)).toBe(true);
     expect(pruneBackups(config.backupDir, 1)).toHaveLength(1);
+  });
+
+  it('leaves the data folder untouched when the copy fails halfway', () => {
+    const base = tempDir('restore-fail');
+    const dataDir = path.join(base, 'data');
+    const config = loadConfig({ ACC_DATA_DIR: dataDir });
+    prepareDataFolder(dataDir);
+    fs.writeFileSync(path.join(dataDir, 'mine.txt'), 'current');
+    const made = createBackup(config);
+    const real = fs.cpSync;
+    const spy = vi.spyOn(fs, 'cpSync').mockImplementation((from, to, o) => { real(from, to, o); throw new Error('disk full'); });
+    expect(() => restoreBackup(config, made.dir)).toThrow('disk full');
+    spy.mockRestore();
+    expect(fs.readFileSync(path.join(dataDir, 'mine.txt'), 'utf8')).toBe('current');
+    expect(fs.readdirSync(base).sort()).toEqual(['data', 'data-backups']);
+  });
+
+  it('puts the old data folder back when the new one cannot be moved into place', () => {
+    const base = tempDir('restore-swap');
+    const dataDir = path.join(base, 'data');
+    const config = loadConfig({ ACC_DATA_DIR: dataDir });
+    prepareDataFolder(dataDir);
+    fs.writeFileSync(path.join(dataDir, 'mine.txt'), 'current');
+    const made = createBackup(config);
+    const real = fs.renameSync;
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (String(from).includes('erza-restoring-')) throw new Error('locked');
+      real(from, to);
+    });
+    expect(() => restoreBackup(config, made.dir)).toThrow('locked');
+    spy.mockRestore();
+    expect(fs.readFileSync(path.join(dataDir, 'mine.txt'), 'utf8')).toBe('current');
+    expect(fs.readdirSync(base).sort()).toEqual(['data', 'data-backups']);
   });
 
   it('refuses a folder that is not a backup, and a target inside the data folder', () => {

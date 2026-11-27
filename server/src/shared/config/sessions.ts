@@ -26,6 +26,7 @@ export interface SessionsConfig {
   railRuntimeDays: number;
   shutdownGraceMs: number;
   cancelGraceMs: number;
+  turnStartTimeoutMs: number;
   projectsHome: string;
   kitDir: string;
   kitLogCommits: number;
@@ -59,6 +60,7 @@ export function sessionsConfig(env: NodeJS.ProcessEnv, { dataDir }: ConfigContex
     railRuntimeDays: int(env, 'ACC_RAIL_RUNTIME_DAYS', 30),
     shutdownGraceMs: int(env, 'ACC_SHUTDOWN_GRACE_MS', 3_000),
     cancelGraceMs: int(env, 'ACC_CANCEL_GRACE_MS', 10_000),
+    turnStartTimeoutMs: int(env, 'ACC_TURN_START_TIMEOUT_MS', 300_000, 0),
     projectsHome: env.ACC_PROJECTS_HOME ?? path.join(os.homedir(), 'AgentWorkspace'),
     kitDir: env.ACC_KIT_DIR ?? BUNDLED_KIT_DIR,
     kitLogCommits: int(env, 'ACC_KIT_LOG_COMMITS', 20),

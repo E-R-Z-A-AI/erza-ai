@@ -92,12 +92,12 @@ describe('approvals answered from Telegram', () => {
     await pair(app, tg);
     await approvalRun(app);
     const message = await waitFor(async () => tg.sent().find((c) => c.body.text?.includes('Keep the note?')));
-    expect(message.body.text.indexOf('If you approve')).toBeLessThan(message.body.text.indexOf('Question:'));
+    expect(message.body.text.indexOf('If you allow')).toBeLessThan(message.body.text.indexOf('Question:'));
     tg.refused.add(BOT);
     await waitFor(async () => (await app.json<{ telegram: { problem: string | null } }>('/api/approval-channels')).body.telegram.problem);
   }, 60_000);
 
-  it('sends the approval with buttons, resumes the run on Approve, updates the message, and refuses a replay', async () => {
+  it('sends the approval with buttons, resumes the run on Allow, updates the message, and refuses a replay', async () => {
     const { tg, app } = await setup();
     await pair(app, tg);
     const runId = await approvalRun(app);
@@ -112,7 +112,7 @@ describe('approvals answered from Telegram', () => {
     tg.tap(approve, OWNER, 101);
     await waitFor(async () => (await status(app, runId)).status === 'finished');
     await waitFor(async () => tg.calls.find((c) => c.method === 'editMessageText'));
-    expect(tg.calls.find((c) => c.method === 'editMessageText')!.body.text).toContain('Approved from Telegram');
+    expect(tg.calls.find((c) => c.method === 'editMessageText')!.body.text).toContain('Allowed from Telegram');
     expect((await app.json<InboxResponse>('/api/inbox')).body.items.filter((i) => i.kind === 'approval')).toEqual([]);
 
     tg.tap(approve, OWNER, 101);
@@ -139,7 +139,7 @@ describe('approvals answered from Telegram', () => {
     const answered = await app.json(`/api/workflow-runs/${runId}/interrupts/${body.approvals[0].interruptId}`, { method: 'POST', body: { decision: 'reject', value: 'not today' } });
     expect(answered.status).toBe(200);
     await waitFor(async () => tg.calls.find((c) => c.method === 'editMessageText'));
-    expect(tg.calls.find((c) => c.method === 'editMessageText')!.body.text).toContain('Rejected in ERZA');
+    expect(tg.calls.find((c) => c.method === 'editMessageText')!.body.text).toContain('Denied in ERZA');
     tg.tap(buttons(message).approve, OWNER, 101);
     await waitFor(async () => (await audit(app)).some((r) => r.outcome === 'used'));
     expect((await status(app, runId)).status).toBe('finished');
@@ -226,14 +226,14 @@ describe('the Telegram channel completed', () => {
     expect((await status(app, runId)).status).toBe('waiting');
   }, 60_000);
 
-  it('sends a session command as Reject only, lets the switch change only from the page, then asks a second Confirm with the exact command', async () => {
+  it('sends a session command as Deny only, lets the switch change only from the page, then asks a second Confirm with the exact command', async () => {
     const { tg, app } = await setup(REMOTE, [asker]);
     await pair(app, tg);
     const p = await project(app);
     commands = [{ tool: 'Bash', summary: 'rm -rf build' }];
     const first = await startSession(app, p.id);
     const blocked = await waitFor(async () => tg.sent().find((c) => c.body.text?.includes('rm -rf build')));
-    expect(keys(blocked).map((k) => k.text)).toEqual(['Reject']);
+    expect(keys(blocked).map((k) => k.text)).toEqual(['Deny']);
     expect(blocked.body.text).toContain('Approve deleting from Telegram');
     await waitFor(async () => tg.sent().some((c) => c.body.text?.startsWith('Session started:')));
     tg.tap(keys(blocked)[0].callback_data);
@@ -253,7 +253,7 @@ describe('the Telegram channel completed', () => {
     commands = [{ tool: 'Bash', summary: 'npm run build' }];
     const second = await startSession(app, p.id);
     const open = await waitFor(async () => tg.sent().find((c) => c.body.text?.includes('npm run build')));
-    expect(keys(open).map((k) => k.text)).toEqual(['Approve', 'Reject']);
+    expect(keys(open).map((k) => k.text)).toEqual(['Allow', 'Deny']);
     tg.tap(keys(open)[0].callback_data);
     const confirm = await waitFor(async () => tg.sent().find((c) => c.body.text?.startsWith('Confirm before it runs')));
     expect(confirm.body.text).toContain('Approving will: Bash: npm run build');

@@ -30,7 +30,7 @@ const pending = (app: TestApp, id: string, after = 0) => waitFor(async () => {
 }, 20_000);
 const project = async (app: TestApp, policy?: Record<string, string>) => {
   const p = (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name: `P${Math.random().toString(36).slice(2, 8)}` } })).body.project;
-  if (policy) expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: policy } })).status).toBe(200);
+  if (policy) expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: policy } })).status).toBe(200);
   return p;
 };
 const start = async (app: TestApp, projectId: string, mode?: string) => (await app.json<SessionResponse>('/api/sessions', { method: 'POST', body: { projectId, provider: 'asker', prompt: 'go', ...(mode ? { mode } : {}) } })).body.session.id;

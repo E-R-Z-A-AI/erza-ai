@@ -43,8 +43,17 @@ export function takeLockFile(file: string, pid = process.pid): LockResult {
   const holder = lockHolder(file, pid);
   if (holder !== null) return { taken: false, holder };
   const from = pidIn(file);
-  fs.writeFileSync(file, mine);
-  return { taken: 'over', from };
+  // Moving the dead lock aside is atomic, so of two starters only one wins; the other retries and finds a live holder.
+  const aside = `${file}.stale.${pid}`;
+  try { fs.renameSync(file, aside); fs.rmSync(aside, { force: true }); } catch { /* another starter moved it first */ }
+  try {
+    fs.writeFileSync(file, mine, { flag: 'wx' });
+    return { taken: 'over', from };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    const other = lockHolder(file, pid);
+    return { taken: false, holder: other ?? 0 };
+  }
 }
 
 export function releaseLockFile(file: string, pid = process.pid): void {

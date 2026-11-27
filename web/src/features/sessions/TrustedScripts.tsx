@@ -11,7 +11,7 @@ export function TrustedScripts({ project, onChanged, via }: { project: ProjectLi
   const save = async (value: boolean) => {
     setBusy(true); setError(null);
     try {
-      await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { trustedScripts: value }, headers: viaHeaders(via) });
+      await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { trustedScripts: value, confirmDangerous: value }, headers: viaHeaders(via) });
       setConfirm(false);
       onChanged();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }

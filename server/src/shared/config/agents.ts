@@ -15,6 +15,7 @@ export interface AgentsConfig {
   claudeUnattendedSettingSources: ('user' | 'project' | 'local')[] | null;
   claudeEffort: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
   claudeAfterResultMs: number;
+  claudeHookTimeoutSec: number;
   claudeStudyTools: string[];
   codexModels: string[];
   agentModelsCacheMs: number;
@@ -74,6 +75,7 @@ export function agentsConfig(env: NodeJS.ProcessEnv, { dataDir }: ConfigContext)
     // The person's own hooks and CLAUDE.md stay out of a run nobody watches.
     claudeUnattendedSettingSources: settingSources(env.ACC_CLAUDE_UNATTENDED_SETTING_SOURCES ?? 'project,local', 'ACC_CLAUDE_UNATTENDED_SETTING_SOURCES'),
     claudeAfterResultMs: int(env, 'ACC_CLAUDE_AFTER_RESULT_MS', 120_000, 1_000),
+    claudeHookTimeoutSec: int(env, 'ACC_CLAUDE_HOOK_TIMEOUT_SEC', 30, 1),
     claudeEffort: (() => { const e = choice(env, 'ACC_CLAUDE_EFFORT', ['', 'low', 'medium', 'high', 'xhigh', 'max'] as const, ''); return e || null; })(),
     claudeStudyTools: (env.ACC_CLAUDE_STUDY_TOOLS ?? 'Read,Glob,Grep').split(',').map((t) => t.trim()).filter(Boolean),
     codexModels: list(env.ACC_CODEX_MODELS),

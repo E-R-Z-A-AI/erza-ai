@@ -126,7 +126,7 @@ export async function proofWorld(env: Record<string, string> = {}): Promise<Proo
     ACC_WORKFLOW_SESSION_POLL_MS: '20', ACC_AGILE_REVIEW_LIMIT: '50', ACC_BOARD_START_ALL_MAX: '8', ACC_MAX_RUNNING_SESSIONS: '8', ACC_ISOLATION_WORKTREE_LIMIT: '40',
     ACC_ISOLATION_DIR: tempDir('par-proof-copies'), ...env,
   }, undefined, root, [agent]);
-  const policy = await w.app.json(`/api/projects/${w.projectId}`, { method: 'PATCH', body: { approvalPolicy: { read: 'allow-logged', write: 'allow-logged', shell: 'ask', network: 'ask', external: 'ask' } } });
+  const policy = await w.app.json(`/api/projects/${w.projectId}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { read: 'allow-logged', write: 'allow-logged', shell: 'ask', network: 'ask', external: 'ask' } } });
   if (policy.status !== 200) throw new Error(`policy: ${policy.status}`);
   const persona = async (name: string, denies: string[]) => (await w.app.json<{ persona: PersonaV2Wire }>('/api/personas', { method: 'POST', body: { name, instructions: 'Work.', profileId: 'claude', denies } })).body.persona.id;
   const builder = await persona('Builder', []);

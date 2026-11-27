@@ -45,7 +45,7 @@ export interface ModelList { models: ModelChoice[]; problem: string | null }
 export interface TurnSandbox {
   stamp: SandboxStamp;
   // projectSettings: the project's settings with the kit's hooks started by PowerShell, loaded instead of the project's own file.
-  // userSettings: the same for the person's own settings file, when one of its hooks needed it.
+  // userSettings: the person's own settings without their hooks, loaded instead of their file inside isolation.
   claude?: { instructions: string; spawn: (options: SpawnOptions, hooks: { files: string[]; onStderr: (text: string) => void; onPid: (pid: number) => void }) => SpawnedProcess; disallowedTools: string[]; projectSettings?: Record<string, unknown> | null; userSettings?: Record<string, unknown> | null };
   codex?: { config: Record<string, unknown> };
   // Under a network policy: what the sandbox still lets the runtime reach without ERZA's proxy, in plain words.

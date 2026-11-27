@@ -85,7 +85,7 @@ export function engineConformance(name: string, factory: AdapterFactory): void {
         model: async (req) => { calls.model.push(req.nodeId); return { text: await script.model(req, calls.model.length), costUsd: null }; },
         decide: decideStep({ service: () => script.decisions, threshold: 0.7 }),
         project: {
-          limits: { filesMax: 10, hashBytes: 100, cardsPerStep: 5, cardsPerRun: 10, commentChars: 200 },
+          limits: { filesMax: 10, hashBytes: 100, cardsPerStep: 5, cardsPerRun: 10, commentChars: 200, commentsMax: 100 },
           files: async () => [{ path: '.agents/specs/01-sample.md', size: 10, changedAt: new Date(0).toISOString(), hash: null }],
           kitTasks: async () => [{ ref: 'S-001/T-001', title: 'Parse', state: 'ready', owner: 'agent', writes: [], needs: [], accept: [], goal: 'Parse', reason: null }],
           cards: async () => [{ id: 'card-1', number: 1, label: 'S-1', title: 'Card', status: 'todo', kind: 'card', priority: 'none', labels: [], assignee: null, task: null, spec: null, blockedBy: [], budgetUsd: null }],
@@ -93,6 +93,7 @@ export function engineConformance(name: string, factory: AdapterFactory): void {
           changeCard: async (r) => { calls.card.push(r.status ?? 'comment'); },
           ready: async () => [{ cardId: 'card-1', label: 'S-1', title: 'Card', writes: ['src/a.ts'] }],
           integrate: async () => ({ outcome: 'clean', files: [] }),
+          hostCheck: async () => ({ outcome: 'none' }),
         },
         gate: (req) => script.gate(req),
         code: async () => ({ outputs: { total: 3 }, logs: '', exitReason: 'ok', usage: { ms: 1, peakMemoryMb: null }, level: 1, codeHash: 'h' }),

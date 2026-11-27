@@ -68,6 +68,17 @@ export function OpenEpicNotice({ actions }: { actions: CardActions }) {
   );
 }
 
+export function RemoveNotice({ actions }: { actions: CardActions }) {
+  const r = actions.removing;
+  if (!r) return null;
+  return (
+    <Dialog open title="Other cards wait for this one" onClose={actions.dismissRemoving}
+      actions={<><Button tone="quiet" onClick={actions.dismissRemoving}>Keep it</Button><Button tone="primary" onClick={() => void actions.remove(r.card, true)}>Remove anyway</Button></>}>
+      <p>{r.text}</p>
+    </Dialog>
+  );
+}
+
 export function WaitingNotice({ actions }: { actions: CardActions }) {
   const w = actions.waiting;
   if (!w) return null;

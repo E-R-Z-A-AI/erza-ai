@@ -18,6 +18,7 @@ export type SessionStatus = (typeof SESSION_STATUSES)[number];
 export const ACTIVE_SESSION_STATUSES: readonly SessionStatus[] = ['starting', 'running', 'awaiting-approval', 'cancelling'];
 export const isActiveSession = (status: string): boolean => (ACTIVE_SESSION_STATUSES as readonly string[]).includes(status);
 // Waiting on a person is its own state: shown and counted apart from running, never as both.
+export const isStoppedSession = (status: string): boolean => status === 'failed' || status === 'cancelled' || status === 'interrupted' || status === 'limited';
 export const isWaitingSession = (s: { status: string; pendingApprovals?: number }): boolean => s.status === 'awaiting-approval' || (isActiveSession(s.status) && (s.pendingApprovals ?? 0) > 0);
 export const isRunningSession = (s: { status: string; pendingApprovals?: number }): boolean => isActiveSession(s.status) && !isWaitingSession(s);
 // A turn that reported success after an approval in it expired did not do what was asked.
@@ -25,7 +26,7 @@ export const endedUnanswered = (r: { status: string; turn: number; events: reado
   r.status === 'completed' && r.events.some((e) => e.kind === 'approval' && e.state === 'expired' && e.turn === r.turn);
 
 // A workflow step's session is reachable but not listed among conversations; one that wants an answer never hides.
-export const isQuietStep = (s: { origin?: string; pendingApprovals: number }): boolean => s.origin === 'workflow' && s.pendingApprovals === 0;
+export const isQuietStep = (s: { origin?: string; status: string; pendingApprovals?: number }): boolean => s.origin === 'workflow' && !isWaitingSession(s);
 
 export interface AskOption { label: string; description?: string }
 export interface AskQuestion { question: string; header?: string; options: AskOption[]; multiSelect?: boolean }
@@ -38,7 +39,7 @@ export type SessionEventBody =
   // The person's own words for a turn, without the project context the app puts before them.
   | { kind: 'prompt'; text: string }
   // paths: the files a file tool names in its own input, as the runtime reported them; never guessed from a command.
-  | { kind: 'tool'; phase: 'call' | 'result'; toolId: string; name: string; summary: string; isError?: boolean; output?: string; paths?: string[] }
+  | { kind: 'tool'; phase: 'call' | 'result'; toolId: string; name: string; summary: string; isError?: boolean; output?: string; paths?: string[]; inputKey?: string }
   | { kind: 'hook'; event: string; name: string; outcome: string; exitCode: number | null; output: string }
   // scope: on a pending approval, 'session' means it may also be allowed for the rest of the session, and reason says what
   // that covers; on an allowed one, what was granted.
@@ -79,6 +80,8 @@ export type ResultEvent = Extract<SessionEvent, { kind: 'result' }>;
 // replaces goes to archive; decisions are appended word for word and never changed. id is a number and a name.
 export interface HandoffState { done: string[]; stoppedAt: string; next: string | null; at: string; turn: number }
 export interface HandoffDecision { text: string; why: string | null; by: 'person' | 'agent'; at: string; turn: number }
+export interface HandoffRecordSummary { id: string; sessionId: string; goal: string; updatedAt: string; open: number }
+export interface HandoffRecordListResponse { records: HandoffRecordSummary[]; total: number }
 export interface HandoffRecordResponse { record: HandoffRecord | null }
 export interface HandoffRecord { id: string; sessionId: string; projectId: string; goal: string; state: HandoffState; decisions: HandoffDecision[]; open: string[]; verify: string[]; archive: HandoffState[]; updatedAt: string }
 // Tokens in the model's context after the turn's last call, and the model's window; only for a checkpoint, never for cost.
@@ -139,6 +142,8 @@ export interface SessionRecord {
   persona?: SessionPersona;
   // Ran in a mode that bypasses approvals; shown as a standing warning.
   dangerous?: boolean;
+  // The last turn ran with approvals off because the project says Bypass and the session was isolated.
+  bypassed?: boolean;
   sample?: true;
   // Study mode: the folder's own settings were not loaded and the runtime could not write.
   study?: boolean;

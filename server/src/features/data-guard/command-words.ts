@@ -1,3 +1,5 @@
+import { isInterpreter } from './script-network.ts';
+
 export interface Invocation { cmd: string; args: string[] }
 
 const WRAPPERS = new Set(['sudo', 'doas', 'env', 'nohup', 'time', 'command', 'exec', 'xargs', 'timeout', 'wsl', 'bash', 'sh', 'zsh', 'dash', 'ksh', 'cmd', 'pwsh', 'powershell', 'start-process', 'saps', 'invoke-expression', 'iex', 'invoke-command', 'icm', 'start', 'call', 'npx']);
@@ -10,27 +12,36 @@ const name = (word: string) => unquote(word).split(/[\\/]/).pop()!.toLowerCase()
 const RUNS_TEXT = new Set([...WRAPPERS, 'python', 'python3', 'py', 'node', 'deno', 'bun', 'perl', 'ruby', 'php', 'osascript']);
 const HEREDOC = /(?<!<)<<-?\s*(['"]?)([A-Za-z_]\w*)\1/;
 
-// A heredoc that a file writer reads (cat > notes.md <<EOF) is data, not commands; one a shell or interpreter reads,
-// directly or through a pipe, stays. A body without its closing line stays too.
-export function withoutDataHeredocs(command: string): string {
+export interface Heredocs { shell: string; scripts: { interpreter: string; code: string }[] }
+
+// A heredoc that a file writer reads (cat > notes.md <<EOF) is data, not commands; one a shell reads, directly or through a
+// pipe, stays as commands. One an interpreter (python, node...) reads is a script: it leaves the shell text and is returned
+// to be judged as code. A body without its closing line stays as commands too.
+export function splitHeredocs(command: string): Heredocs {
   const lines = command.split('\n');
   const out: string[] = [];
+  const scripts: Heredocs['scripts'] = [];
   for (let i = 0; i < lines.length; i++) {
     out.push(lines[i]);
     const m = HEREDOC.exec(lines[i]);
     if (!m) continue;
     const end = lines.findIndex((l, j) => j > i && l.trim() === m[2]);
-    if (end < 0) continue;
     const before = lines[i].slice(0, m.index).split(/[;&|]/).pop() ?? '';
     const reader = (before.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? []).find((w) => !/^[A-Za-z_]\w*=/.test(w));
     const piped = lines[i].slice(m.index).split('|').slice(1).map((p) => p.trim().split(/\s+/)[0] ?? '');
-    if ([reader ?? '', ...piped].some((w) => w && RUNS_TEXT.has(name(w)))) continue;
+    const readers = [reader ?? '', ...piped].filter(Boolean).map(name);
+    const body = lines.slice(i + 1, end < 0 ? lines.length : end).join('\n');
+    const interpreter = readers.find(isInterpreter);
+    if (interpreter) scripts.push({ interpreter, code: body });
+    if (end < 0 || readers.some((w) => RUNS_TEXT.has(w) && !isInterpreter(w))) continue;
     // An unquoted delimiter lets the shell run $(...) and `...` inside the body.
-    if (!m[1] && /\$\(|`/.test(lines.slice(i + 1, end).join('\n'))) continue;
+    if (!m[1] && /\$\(|`/.test(body)) continue;
     i = end;
   }
-  return out.join('\n');
+  return { shell: out.join('\n'), scripts };
 }
+
+export const withoutDataHeredocs = (command: string): string => splitHeredocs(command).shell;
 
 // shortcut: a plain word split, not a shell grammar; quotes are dropped, chain operators and subshells split commands, and a
 // wrapper or shell's remaining words are read again as commands. A command built at run time is not seen.

@@ -86,17 +86,30 @@ const SAMPLES: Record<string, { method: string; path: string; body?: unknown }> 
   'Using the quick assistant': { method: 'POST', path: '/api/assistant/route', body: { text: 'open models' } },
   'Allowing a session to send data it saw again': { method: 'POST', path: '/api/sessions/s1/data-labels/secret/clear' },
   'Letting requests in unattended runs wait for you': { method: 'PATCH', path: '/api/projects/p1', body: { unattendedWait: true } },
+  "Letting a project's agents work without asking": { method: 'PATCH', path: '/api/projects/p1', body: { autonomy: 'auto' } },
+  "Running a project's own tests on this computer outside the sandbox": { method: 'PATCH', path: '/api/projects/p1', body: { hostChecks: true } },
   'Adding a command rule': { method: 'POST', path: '/api/projects/p1/command-rules', body: { pattern: 'npm test' } },
   'Removing a command rule': { method: 'DELETE', path: '/api/projects/p1/command-rules/r1' },
   'Always allowing a command from its approval': { method: 'POST', path: '/api/sessions/s1/approvals/a1', body: { decision: 'allow-always' } },
   'Changing a setting': { method: 'PUT', path: '/api/settings/ACC_DEFAULT_MODE', body: { value: 'bypassPermissions' } },
   'Resetting a setting': { method: 'DELETE', path: '/api/settings/ACC_MAX_RUNNING_SESSIONS' },
   'Updating or restarting ERZA': { method: 'POST', path: '/api/lifecycle/update', body: {} },
+  'Connecting a Telegram bot': { method: 'PUT', path: '/api/approval-channels/telegram/token', body: { token: 'x' } },
+  'Pairing a phone to approve commands': { method: 'POST', path: '/api/approval-channels/telegram/pair', body: {} },
+  'Connecting an app account': { method: 'POST', path: '/api/connections', body: { service: 'x' } },
+  'Adding a service definition': { method: 'POST', path: '/api/connections/services', body: {} },
+  "Changing an app's sign-in details": { method: 'PUT', path: '/api/connections/apps/x', body: {} },
+  "Changing a persona's profile, limits or budget": { method: 'PUT', path: '/api/personas/p1', body: {} },
+  'Writing a memory entry': { method: 'POST', path: '/api/memory/entries', body: {} },
+  'Accepting every proposed memory': { method: 'POST', path: '/api/memory/proposed/accept-all', body: {} },
+  'Installing a program': { method: 'POST', path: '/api/setup/install/x', body: {} },
+  'Signing out every paired device': { method: 'POST', path: '/api/pairing/revoke-all', body: {} },
+  'Dumping the whole database': { method: 'POST', path: '/api/lifecycle/structured-dump' },
   'Allowing a command ERZA flagged as dangerous': { method: 'POST', path: '/api/sessions/flag1/approvals/a1', body: { decision: 'allow' } },
 };
 
 // Refused by their route as well, whatever ACC_REMOTE_FULL says.
-const NEVER_REMOTE = new Set(['Updating or restarting ERZA', 'Running a session without isolation', 'Converting a user-level hook to PowerShell', 'Letting requests in unattended runs wait for you']);
+const NEVER_REMOTE = new Set(['Updating or restarting ERZA', 'Dumping the whole database', 'Signing out every paired device', 'Installing a program', 'Connecting a Telegram bot', 'Pairing a phone to approve commands', 'Changing an approval policy', "Keeping the runtime's own MCP servers", 'Trusting a project for agent scripts', 'Letting bypass mode run commands ERZA cannot read', 'Allowing Codex full access', 'Running a session without isolation', 'Converting a user-level hook to PowerShell', 'Letting requests in unattended runs wait for you', "Letting a project's agents work without asking", "Running a project's own tests on this computer outside the sandbox"]);
 
 // A pending approval ERZA marked dangerous.
 const FLAGGED = { kind: 'approval', approvalId: 'a1', tool: 'Bash', summary: 'rm -rf ~', state: 'pending', danger: 'recursive delete' };
@@ -252,7 +265,7 @@ describe('loopback with remote access on', () => {
   it('works as before, and a rebinding Host is still refused', async () => {
     const app = makeApp(remoteEnv());
     const p = (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name: 'Local' } })).body.project;
-    expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: { shell: 'allow-logged' } } })).status).toBe(200);
+    expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { shell: 'allow-logged' } } })).status).toBe(200);
     expect((await app.json(`/api/projects/${p.id}`, { method: 'DELETE' })).status).toBe(200);
     expect(remoteRows(app)).toEqual([]);
 

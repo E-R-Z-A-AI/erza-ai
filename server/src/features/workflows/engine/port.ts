@@ -87,8 +87,8 @@ export interface DoneWhenVerdict { result: 'met' | 'unmet' | 'unchecked'; reason
 export interface GuardSettings { limits: RuleLimits; threshold: number; checkPrompt: string; retryPrompt: string }
 export type PolicyTier = 'open' | 'restricted' | 'local-only';
 // received: the keys a persona step was handed and who wrote them, never their text.
-// capUsd: the most this step's session was granted, counted while it runs.
-export interface RuntimeStepHandle { sessionId: string; profileId: string; worktree: string | null; personaId: string | null; exitReason: string | null; transcriptRef: string; received?: { key: string; from: string[]; truncated: boolean }[]; capUsd?: number }
+// capUsd: the most this step's session was granted, counted while it runs. earlier: sessions this step's auto-retry replaced.
+export interface RuntimeStepHandle { sessionId: string; profileId: string; worktree: string | null; personaId: string | null; exitReason: string | null; transcriptRef: string; received?: { key: string; from: string[]; truncated: boolean }[]; capUsd?: number; earlier?: string[] }
 
 export interface StepRequest {
   runId: RunId;

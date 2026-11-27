@@ -30,7 +30,7 @@ export class MapItemStore {
 
   // Takes a failed, blocked or cancelled item back to started, with no run yet; refused once the map has closed.
   async claim(runId: string, key: string, idx: number, from: MapItemState): Promise<boolean> {
-    return (await (await this.db()).run("UPDATE run_map_item SET state = 'started', child_run_id = NULL WHERE run_id = $1 AND node_key = $2 AND idx = $3 AND state = $4 AND NOT closed", [runId, key, idx, from])).changes === 1;
+    return (await (await this.db()).run("UPDATE run_map_item SET state = 'started', child_run_id = NULL, attempts = attempts + 1 WHERE run_id = $1 AND node_key = $2 AND idx = $3 AND state = $4 AND NOT closed", [runId, key, idx, from])).changes === 1;
   }
 
   // Closes the map only while every item is settled, in one statement, so a claim lands either before it (and the map waits) or after it (and is refused).
@@ -38,12 +38,13 @@ export class MapItemStore {
     return (await (await this.db()).run(`UPDATE run_map_item SET closed = true WHERE run_id = $1 AND node_key = $2 AND NOT EXISTS (SELECT 1 FROM run_map_item o WHERE o.run_id = $1 AND o.node_key = $2 AND o.state NOT IN ${SETTLED})`, [runId, key])).changes === n;
   }
 
-  async unclaim(runId: string, key: string, idx: number, back: MapItemRow): Promise<void> {
-    await (await this.db()).run("UPDATE run_map_item SET state = $4, child_run_id = $5 WHERE run_id = $1 AND node_key = $2 AND idx = $3 AND state = 'started' AND child_run_id IS NULL", [runId, key, idx, back.state, back.child]);
+  // spent: a run was started under this attempt number, so the next retry must not reuse it.
+  async unclaim(runId: string, key: string, idx: number, back: MapItemRow, spent = false): Promise<void> {
+    await (await this.db()).run(`UPDATE run_map_item SET state = $4, child_run_id = $5, attempts = $6 WHERE run_id = $1 AND node_key = $2 AND idx = $3 AND state = 'started' AND child_run_id IS NULL`, [runId, key, idx, back.state, back.child, back.attempts + (spent ? 1 : 0)]);
   }
 
   async restarted(runId: string, key: string, idx: number, child: string): Promise<void> {
-    await (await this.db()).run("UPDATE run_map_item SET child_run_id = $4, attempts = attempts + 1, error = NULL, result = NULL WHERE run_id = $1 AND node_key = $2 AND idx = $3 AND state = 'started' AND child_run_id IS NULL", [runId, key, idx, child]);
+    await (await this.db()).run("UPDATE run_map_item SET child_run_id = $4, error = NULL, result = NULL WHERE run_id = $1 AND node_key = $2 AND idx = $3 AND state = 'started' AND child_run_id IS NULL", [runId, key, idx, child]);
   }
 
   async inputs(runId: string, key: string, from: number, count: number): Promise<unknown[]> {
@@ -54,6 +55,12 @@ export class MapItemStore {
   async started(runId: string, key: string): Promise<{ idx: number; child: string }[]> {
     const rows = await (await this.db()).query<{ idx: number; child_run_id: string }>("SELECT idx, child_run_id FROM run_map_item WHERE run_id = $1 AND node_key = $2 AND state = 'started' AND child_run_id IS NOT NULL ORDER BY idx", [runId, key]);
     return rows.map((r) => ({ idx: Number(r.idx), child: r.child_run_id }));
+  }
+
+  // Retries claimed (started, no run yet) whose run was never recorded, as after a restart.
+  async unattached(runId: string, key: string): Promise<{ idx: number; attempts: number; label: string | null; facts: ItemFacts | null }[]> {
+    const rows = await (await this.db()).query<{ idx: number; attempts: number; label: string | null; facts: unknown }>("SELECT idx, attempts, label, facts FROM run_map_item WHERE run_id = $1 AND node_key = $2 AND state = 'started' AND child_run_id IS NULL ORDER BY idx", [runId, key]);
+    return rows.map((r) => ({ idx: Number(r.idx), attempts: Number(r.attempts), label: r.label, facts: json<ItemFacts | null>(r.facts ?? null) }));
   }
 
   async markStarted(runId: string, key: string, idx: number, child: string): Promise<void> {

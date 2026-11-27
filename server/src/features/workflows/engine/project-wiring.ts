@@ -4,6 +4,7 @@ import { redactSecrets } from '../../../shared/redact.ts';
 import type { Database } from '../../../shared/infrastructure/database/index.ts';
 import type { KitSource, WorkExchangePort } from '../../board/index.ts';
 import { CardKeys } from './card-keys.ts';
+import { hostCheck, type HostCheckPort } from './host-check.ts';
 import type { CardRow, Integrated, IntegrateMode, NewCardRow, ProjectBindings, ProjectFile, ReadyItem } from './project-port.ts';
 
 // Phase 2: the board's starts, copies and git, each from a feature's public export.
@@ -16,6 +17,8 @@ export interface ProjectWork {
   freeCopies(): number;
   // Discards the run's copies that hold no commit and no change; a copy with work stays for the person. The number dropped.
   dropEmpty(runId: string): Promise<number>;
+  // Removes the folder of an item copy whose branch is inside the run's branch; the branch stays. The number released.
+  releaseMerged(runId: string, into: string): Promise<number>;
   undeclared: 'alone' | 'parallel';
   copies(runIds: string[]): { runId?: string; branch: string }[];
   integrate(root: string, into: string, branch: string, mode: IntegrateMode): Promise<Integrated>;
@@ -32,6 +35,7 @@ export interface ProjectSources {
   board: WorkExchangePort;
   label(projectId: string, number: number): string;
   work?: ProjectWork;
+  hostCheck?: HostCheckPort;
 }
 
 const ENDS = { finished: 'in_review', failed: 'blocked', cancelled: 'todo' } as const;
@@ -77,7 +81,7 @@ function rowOf(c: BoardCard, label: string, open: Set<string>): CardRow & { bloc
   };
 }
 
-type Wired = ProjectSources & { audit: Audit; children: (runId: string) => Promise<string[]>; cardOf: (runId: string) => Promise<string | null>; runBranch: (runId: string) => string };
+type Wired = ProjectSources & { audit: Audit; children: (runId: string) => Promise<string[]>; cardOf: (runId: string) => Promise<string | null>; rootOf: (runId: string) => Promise<string>; runBranch: (runId: string) => string };
 
 export function projectBindings(s: Wired & { db: () => Promise<Database> }): ProjectBindings {
   const keys = new CardKeys(s.db);
@@ -132,8 +136,11 @@ export function projectBindings(s: Wired & { db: () => Promise<Database> }): Pro
     changeCard: async (r) => {
       rootOf(r.projectId);
       if (!(await s.board.get(r.projectId, r.cardId))) throw new Error('No such card in this project.');
-      if (r.status) { await s.board.settle(r.projectId, r.cardId, r.status, r.reason === undefined ? null : cut(r.reason, s.limits.commentChars)); markMoved(r.runId, r.cardId); }
-      if (r.comment) await s.board.comment(r.projectId, r.cardId, cut(r.comment, s.limits.commentChars), { kind: 'app' });
+      const text = (t: string) => cut(redactSecrets(t).text, s.limits.commentChars);
+      if (r.status) { await s.board.settle(r.projectId, r.cardId, r.status, r.reason === undefined ? null : text(r.reason)); markMoved(r.runId, r.cardId); }
+      const full = !!r.comment && (await s.board.comments(r.cardId, null, s.limits.commentsMax)).items.length >= s.limits.commentsMax;
+      if (r.comment && !full) await s.board.comment(r.projectId, r.cardId, text(r.comment), { kind: 'app' });
+      if (full) s.audit({ actor: 'app', area: 'workflows', action: 'card comment skipped', projectId: r.projectId, detail: `run ${r.runId}: card ${r.cardId} holds ${s.limits.commentsMax} comments`, outcome: 'refused' });
       s.audit({ actor: 'app', area: 'workflows', action: 'card changed by workflow', projectId: r.projectId, detail: `run ${r.runId}: card ${r.cardId}${r.status ? ` to ${r.status}` : ''}${r.comment ? ', with a comment' : ''}`, outcome: 'changed' });
     },
     ...(s.work ? phaseTwo(s, s.work, rootOf) : {}),
@@ -157,8 +164,8 @@ function phaseTwo(s: Wired, w: ProjectWork, rootOf: (projectId: string) => strin
       const cards = new Map((await s.board.list(r.projectId)).map((c) => [c.id, c]));
       const writesOf = (c: BoardCard | undefined) => (c?.links.task ? s.kit.find(r.projectId, c.links.task)?.writes ?? [] : []);
       const cap = Math.max(0, Math.min(r.max ?? Infinity, w.freeSlots(), w.freeCopies()));
-      // With nothing of this run going, an empty pick would end the loop as if all work were done: say what is in the way.
-      if (ids.length && !cap && !running.length) {
+      // A first wave with nothing going would end the loop as if all work were done: say what is in the way. A refill just waits for the merge to free copies.
+      if (ids.length && !cap && !running.length && !inRun) {
         const why = w.freeCopies() <= 0 ? 'every separate copy is in use: discard the copies you no longer need on the Projects page, or raise ACC_ISOLATION_WORKTREE_LIMIT' : 'every session slot is taken: wait for running sessions to end';
         throw new Error(`${ids.length === 1 ? '1 card is' : `${ids.length} cards are`} ready, but none can start: ${why}.`);
       }
@@ -177,16 +184,19 @@ function phaseTwo(s: Wired, w: ProjectWork, rootOf: (projectId: string) => strin
     },
     integrate: async (r) => {
       const root = rootOf(r.projectId);
-      const copy = w.copies(await s.children(r.runId)).find((c) => c.branch === r.branch || c.runId === r.branch);
+      const origin = await s.rootOf(r.branch);
+      const copy = w.copies(await s.children(r.runId)).find((c) => c.branch === r.branch || c.runId === r.branch || c.runId === origin);
       if (!copy) {
         s.audit({ actor: 'app', area: 'workflows', action: 'integration refused', projectId: r.projectId, detail: `run ${r.runId}: not an item branch of this run`, outcome: 'refused' });
         throw new Error('That is not the branch of an item of this run, so nothing was merged.');
       }
       const out = await locked(r.projectId, w.lockMs, () => w.integrate(root, s.runBranch(r.runId), copy.branch, r.mode));
       const action = { merged: 'item integrated', conflict: 'integration conflict', undone: 'integration undone', clean: null }[out.outcome];
+      if (out.outcome === 'merged' && r.mode === 'merge') await w.releaseMerged(copy.runId ?? r.branch, s.runBranch(r.runId)).catch((e: unknown) => s.audit({ actor: 'app', area: 'workflows', action: 'merged copy not released', projectId: r.projectId, detail: `run ${r.runId}: ${e instanceof Error ? e.message : String(e)}`, outcome: 'failed' }));
       if (action) s.audit({ actor: 'app', area: 'workflows', action, projectId: r.projectId, detail: `run ${r.runId}: ${copy.branch}, ${out.files.length} files`, outcome: out.outcome });
       return out;
     },
+    ...(s.hostCheck ? { hostCheck: hostCheck({ port: s.hostCheck, board: s.board, kit: s.kit, runBranch: s.runBranch, audit: s.audit }) } : {}),
     admit: (projectId, cardId) => { rootOf(projectId); return w.admit(projectId, cardId); },
     working: (projectId, cardId, sessionId, own) => w.working(projectId, cardId, sessionId, own),
     ended: async (r) => {

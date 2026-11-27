@@ -1,5 +1,6 @@
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import readline from 'node:readline';
+import { killProcesses, listDescendants } from '../../../shared/process.ts';
 
 export type Loose = Record<string, unknown>;
 export const record = (v: unknown): Loose => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Loose) : {});
@@ -8,7 +9,7 @@ export const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 export interface StdioLaunch { command: string; args: string[] }
 
 // jsonrpc: send the "jsonrpc": "2.0" member JSON-RPC 2.0 peers require; the Codex app-server leaves it out.
-export interface RpcOptions { name: string; jsonrpc?: boolean; env: NodeJS.ProcessEnv }
+export interface RpcOptions { name: string; tailChars: number; jsonrpc?: boolean; env: NodeJS.ProcessEnv; stopGraceMs: number }
 
 // JSON-RPC over a child's stdio, one message per line.
 export class RpcProcess {
@@ -18,17 +19,19 @@ export class RpcProcess {
   private readonly child: ChildProcess;
   private readonly pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   private readonly jsonrpc: boolean;
+  private readonly stopGraceMs: number;
   private nextId = 1;
   private stderrTail = '';
   private gone: string | null = null;
 
   constructor(launch: StdioLaunch, cwd: string, onStderr: (line: string) => void, options: RpcOptions) {
     this.jsonrpc = options.jsonrpc === true;
+    this.stopGraceMs = options.stopGraceMs;
     this.child = spawn(launch.command, launch.args, { cwd, env: options.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     let exit!: (why: string) => void;
     this.exited = new Promise((resolve) => { exit = resolve; });
     readline.createInterface({ input: this.child.stdout! }).on('line', (line) => this.receive(line));
-    readline.createInterface({ input: this.child.stderr! }).on('line', (line) => { this.stderrTail = `${this.stderrTail}\n${line}`.slice(-2_000); onStderr(line); });
+    readline.createInterface({ input: this.child.stderr! }).on('line', (line) => { this.stderrTail = `${this.stderrTail}\n${line}`.slice(-options.tailChars); onStderr(line); });
     const fail = (why: string) => {
       this.gone ??= why;
       for (const p of this.pending.values()) p.reject(new Error(why));
@@ -56,8 +59,17 @@ export class RpcProcess {
   close(): void {
     this.child.stdin?.end();
     if (this.child.exitCode !== null || !this.child.pid) return;
-    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(this.child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-    else this.child.kill('SIGTERM');
+    void this.stop(this.child.pid);
+  }
+
+  // Listed while the child lives, since its children outlive it; SIGTERM first off Windows, then SIGKILL after the grace.
+  private async stop(pid: number): Promise<void> {
+    const tree = await listDescendants(pid, this.stopGraceMs);
+    if (process.platform !== 'win32') {
+      this.child.kill('SIGTERM');
+      await Promise.race([this.exited, new Promise((resolve) => setTimeout(resolve, this.stopGraceMs).unref())]);
+    }
+    if (this.child.exitCode === null) await killProcesses([pid, ...tree], this.stopGraceMs);
   }
 
   private send(message: Loose): void { if (this.child.stdin?.writable) this.child.stdin.write(`${JSON.stringify(this.jsonrpc ? { jsonrpc: '2.0', ...message } : message)}\n`); }

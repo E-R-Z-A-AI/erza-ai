@@ -1,12 +1,13 @@
 import { Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
+import type { Audit } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
 import { HttpError } from '../../shared/http.ts';
 import { viaRemote } from '../../shared/remote.ts';
-import { browserCookie, DEVICE_PAIRING_ROUTE, PAIR_PAGE, PAIRING_ROUTE, viaTokenFile } from '../../shared/security.ts';
+import { browserCookie, DEVICE_PAIRING_ROUTE, REVOKE_ROUTE, PAIR_PAGE, PAIRING_ROUTE, byPersonHere, viaTokenFile } from '../../shared/security.ts';
 import type { BrowserAuth, DevicePairing } from './pairing.ts';
 
-export function authRoutes(auth: BrowserAuth, config: Config, open: (url: string) => void): Hono {
+export function authRoutes(auth: BrowserAuth, config: Config, open: (url: string) => void, audit: Audit): Hono {
   const app = new Hono();
   app.post(PAIRING_ROUTE, (c) => {
     const code = auth.issueCode();
@@ -20,6 +21,12 @@ export function authRoutes(auth: BrowserAuth, config: Config, open: (url: string
     if (!host) throw new HttpError('Phone access is off: set ACC_REMOTE_HOSTS first.', 409);
     const code = auth.issueCode('remote');
     return c.json({ ...code, url: `https://${host}${PAIR_PAGE}?code=${code.code}` } satisfies DevicePairing);
+  });
+  app.post(REVOKE_ROUTE, (c) => {
+    if (!byPersonHere(c, config)) throw new HttpError('Paired devices are signed out only on this computer, from the ERZA page.', 403);
+    const signedOut = auth.revokeAll();
+    audit({ actor: 'person', area: 'access', action: 'paired devices signed out', detail: `${signedOut} browser session(s) ended, this one included`, outcome: 'revoked' });
+    return c.json({ signedOut });
   });
   app.get(PAIR_PAGE, (c) => {
     const remote = viaRemote(c, config);

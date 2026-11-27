@@ -17,7 +17,7 @@ import { templatedPins } from './engine/pinned-ids.ts';
 import { dispatchIssues, type DispatchConfig } from './team-checks.ts';
 import { personaStepIssues } from './persona-step-checks.ts';
 
-const PROJECT_TYPES = new Set(['project.files', 'kit.tasks', 'board.cards', 'board.card.create', 'board.card', 'board.ready', 'git.integrate']);
+const PROJECT_TYPES = new Set(['project.files', 'kit.tasks', 'board.cards', 'board.card.create', 'board.card', 'board.ready', 'git.integrate', 'project.accept']);
 const PLACEHOLDER = /^\{\{\s*profile\s*\}\}$/;
 const MODEL_STEPS = new Set(['model.call', 'flow.ai_router', 'knowledge.answer']);
 const pointer = (path: readonly PropertyKey[]) => `/${path.map(String).join('/')}`;

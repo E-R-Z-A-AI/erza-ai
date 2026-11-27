@@ -24,7 +24,7 @@ export function SessionContext({ record, spend, provider, events, onGo, onClose,
   // Read once the turn has settled; a running session has not finished writing.
   const outputs = useResource<ArtifactsResponse>(active ? null : `/api/projects/${record.projectId}/artifacts?origin=agent`).data;
   const written = (outputs?.artifacts ?? []).filter((a) => a.origin.session?.id === record.id);
-  const modeLabel = provider?.modes.find((m) => m.value === record.mode)?.label ?? record.mode;
+  const modeLabel = record.bypassed ? 'Bypass (isolated)' : provider?.modes.find((m) => m.value === record.mode)?.label ?? record.mode;
   const usage = emptyUsage();
   for (const e of events) if (e.kind === 'result') addUsage(usage, record.provider, e);
   const runtimeName = () => provider?.name ?? record.provider;

@@ -105,10 +105,10 @@ test('Done on a card in review goes through the gate: no machine check passes, a
 
   await page.goto(`/#/work/${id}`);
   const tile = (c: string) => page.locator(`[data-card="${c}"]`);
-  await tile(plain).getByRole('button', { name: 'Done', exact: true }).click();
+  await tile(plain).getByRole('button', { name: 'Approve', exact: true }).click();
   await expect.poll(() => status(request, id, plain)).toBe('done');
 
-  await tile(open).getByRole('button', { name: 'Done', exact: true }).click();
+  await tile(open).getByRole('button', { name: 'Approve', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Card detail' });
   await expect(panel.getByRole('region', { name: 'Definition of done' })).toContainText('Needs your attention');
   await expect(panel).toContainText('No machine check');

@@ -58,6 +58,6 @@ export class DataGuard {
     if (!hits.length) return null;
     const seen = hits.map((l) => `${l} (${this.held.get(l)})`).join(', ');
     const block = (unattended || this.settings.mode === 'block') && hits.some((l) => REFUSED.includes(l));
-    return { block, reason: `This session has seen ${seen}; ${sink} could send it off this computer.${block ? ' Start a new session to use it.' : ''}` };
+    return { block, reason: `This session has seen ${seen}; ${sink} could send it off this computer.${block ? ' Allow sending again in the session\'s data panel, or start a new session.' : ''}` };
   }
 }

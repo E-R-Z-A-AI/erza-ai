@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { readCapped } from './read-capped.ts';
 
 export class HttpError extends Error {
   readonly status: number;
@@ -8,8 +9,15 @@ export class HttpError extends Error {
   constructor(message: string, status = 400, code?: string, details?: Record<string, unknown>) { super(message); this.status = status; if (code) this.code = code; if (details) this.details = details; }
 }
 
+export const BODY_LIMIT_KEY = 'jsonBodyLimit';
+export interface BodyLimit { bytes: number; timeoutMs: number }
+
 export async function readBody(c: Context): Promise<Record<string, unknown>> {
-  const text = await c.req.text();
+  const limit = c.get(BODY_LIMIT_KEY) as BodyLimit | undefined;
+  const declared = Number(c.req.header('content-length'));
+  if (limit && declared > limit.bytes) throw new HttpError('The request body is too large.', 413);
+  // A body with no declared length (chunked) is counted as it arrives; one with a length cannot exceed it.
+  const text = limit && !Number.isFinite(declared) && !c.req.raw.bodyUsed ? await readCapped(c.req.raw.body, limit.bytes, limit.timeoutMs) : await c.req.text();
   if (!text) return {};
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { throw new HttpError('The request body is not valid JSON.'); }

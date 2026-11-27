@@ -15,7 +15,7 @@ export function ApprovalPolicy({ project, onChanged }: { project: ProjectListIte
         <ChevronRight aria-hidden className="size-4 text-faint transition-transform group-open:rotate-90 rtl:-scale-x-100" />
         <ShieldCheck aria-hidden className="size-4 text-faint" />
         <span className="font-medium">Approvals</span>
-        <span className="text-meta text-muted">{allowed.length ? `Allowed without asking: ${allowed.map((t) => RISK[t].label.toLowerCase()).join(', ')} (still logged)` : 'Asks you before every risky step'}</span>
+        <span className="text-meta text-muted">{project.autonomy === 'bypass' ? 'Bypass while sandboxed: approvals are off in sandboxed sessions' : project.autonomy ? 'Automatic: agents work without asking (dangerous steps still ask)' : allowed.length ? `Allowed without asking: ${allowed.map((t) => RISK[t].label.toLowerCase()).join(', ')} (still logged)` : 'Asks you before every risky step'}</span>
       </summary>
       <div className="space-y-2 pt-2 ps-6">
         <p className="text-meta text-muted">Choose, for each kind of step, whether an agent asks you first. Allowed steps happen at once and are recorded in Activity. Scheduled runs have nobody to ask, so they refuse whatever is set to Ask me.</p>

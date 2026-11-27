@@ -4,3 +4,4 @@ export { withIsolation } from './session.ts';
 export { REFUSED, type Git } from './git.ts';
 export { isolationAccess } from './access.ts';
 export { integratedIn, integrator, type IntegrateMode, type IntegrateResult } from './integrate.ts';
+export { changedSinceBase } from './guard.ts';

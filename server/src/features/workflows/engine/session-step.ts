@@ -116,12 +116,14 @@ export function sessionStep({ sessions, projects, personas, pollMs, slotWaitMs =
     } : null;
     let record = await slotted(() => (lead && team ? team.start(project, picked?.profileId ?? persona.profileId, prompt, more, lead) : sessions.create(project, picked?.profileId ?? persona.profileId, prompt, undefined, more)))
       .catch(async (e: unknown) => { await place?.release?.(); throw e; });
-    if (req.item?.cardId && working) await working(project.id, req.item.cardId, record.id, req.runId).catch((e: unknown) => { sessions.cancel(record.id, 'app', 'The card of this item could not be linked.'); throw e; });
+    const link = async (id: string) => { if (req.item?.cardId && working) await working(project.id, req.item.cardId, id, req.runId).catch((e: unknown) => { sessions.cancel(id, 'app', 'The card of this item could not be linked.'); throw e; }); };
+    await link(record.id);
     const received = (req.handoff ?? []).map(({ key, from, truncated }) => ({ key, from, truncated }));
     req.onHandle({ sessionId: record.id, profileId: persona.profileId, worktree: null, personaId: persona.session.id, exitReason: null, transcriptRef: record.id, received, ...(base.ceiling.budgetUsd === Infinity ? {} : { capUsd: base.ceiling.budgetUsd }) });
     const stop = () => { sessions.cancel(record.id, 'app', 'The workflow step was cancelled.'); };
     if (req.signal.aborted) stop(); else req.signal.addEventListener('abort', stop, { once: true });
     let nudges = 0;
+    const earlier: string[] = [];
     try {
       for (;;) {
         const now = sessions.get(record.id);
@@ -130,8 +132,10 @@ export function sessionStep({ sessions, projects, personas, pollMs, slotWaitMs =
           const next = now.status === 'failed' && retry && !lead ? await retry(now) : null;
           if (next) {
             used += costOf(now) ?? 0;
+            earlier.push(record.id);
             record = await slotted(() => sessions.create(project, next.profileId, prompt, undefined, { ...base, ceiling: within(used), routing: next.routing, ...(next.effort ? { effort: { profile: next.effort } } : {}) }));
-            req.onHandle({ sessionId: record.id, profileId: next.profileId, worktree: null, personaId: persona.session.id, exitReason: null, transcriptRef: record.id, received, ...(base.ceiling.budgetUsd === Infinity ? {} : { capUsd: base.ceiling.budgetUsd }) });
+            await link(record.id);
+            req.onHandle({ sessionId: record.id, profileId: next.profileId, worktree: null, personaId: persona.session.id, exitReason: null, transcriptRef: record.id, received, earlier: [...earlier], ...(base.ceiling.budgetUsd === Infinity ? {} : { capUsd: base.ceiling.budgetUsd }) });
             continue;
           }
           if (now.status !== 'completed') {

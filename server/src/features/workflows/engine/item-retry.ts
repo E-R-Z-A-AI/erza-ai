@@ -23,7 +23,7 @@ export function itemRetry(d: ItemRetryDeps) {
     if (!RETRYABLE.includes(row.state)) throw new HttpError('Only a failed, blocked or cancelled item starts again.', 409);
     if (!(await d.runs.maps.claim(runId, key, idx, row.state))) throw new HttpError('This loop has ended or the item changed meanwhile, so it does not start again.', 409);
     const where = { ...(run.projectId ? { projectId: run.projectId } : {}) };
-    const giveBack = async () => { await d.runs.maps.unclaim(runId, key, idx, row); await d.nudge(runId); };
+    const giveBack = async (spent = false) => { await d.runs.maps.unclaim(runId, key, idx, row, spent); await d.nudge(runId); };
     let child: string;
     let attempts: number;
     try {
@@ -33,10 +33,12 @@ export function itemRetry(d: ItemRetryDeps) {
       if (d.dynamic.budgetLeft && (await d.dynamic.budgetLeft(runId, nodeId, run.projectId)) <= 0) throw new HttpError(NO_BUDGET, 409, 'budget');
       const [input] = await d.runs.maps.inputs(runId, key, idx, 1);
       attempts = row.attempts + 1;
+      // The retry shares the first attempt's copy and branch, so its commits are carried on and no second copy is made.
+      const root = row.child ? ((await d.runs.get(row.child))?.item?.rootRunId ?? row.child) : undefined;
       child = await d.dynamic.startChild({
         workflowId: held.workflowId, input: input as Record<string, unknown>, from: 'node', key: `map:${key}:${idx}:try:${attempts}`,
         parent: { id: runId, scope: run.scope, runAs: run.runAs, projectId: run.projectId, nodeId },
-        item: { index: idx, label: row.label, parallel: held.concurrency > 1, ...row.facts },
+        item: { index: idx, label: row.label, parallel: held.concurrency > 1, ...row.facts, ...(root ? { rootRunId: root } : {}) },
       });
     } catch (e) {
       await giveBack();
@@ -46,7 +48,7 @@ export function itemRetry(d: ItemRetryDeps) {
     // A started run that cannot be tied to its item is stopped, so nothing runs outside the map.
     try { await d.runs.maps.restarted(runId, key, idx, child); } catch (e) {
       await d.cancel(child, run.scope, 'Its item could not be started again.').catch(() => {});
-      await giveBack();
+      await giveBack(true);
       d.audit({ actor: 'person', area: 'workflows', action: 'item retry undone', ...where, detail: `run ${runId}, step ${nodeId}, item ${idx}: run ${child} cancelled`, outcome: 'failed' });
       throw e;
     }

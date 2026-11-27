@@ -18,7 +18,7 @@ const asker = scriptedProvider('asker', async (ctx: TurnContext) => {
 const ALL = { read: 'allow-logged', write: 'allow-logged', shell: 'allow-logged', network: 'allow-logged', external: 'allow-logged' };
 const project = async (app: TestApp) => {
   const p = (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name: `P${Math.random().toString(36).slice(2, 8)}` } })).body.project;
-  await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: ALL } });
+  await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: ALL } });
   return p;
 };
 const v2 = (over: Record<string, unknown> = {}) => ({

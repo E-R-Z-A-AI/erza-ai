@@ -13,6 +13,7 @@ export interface PlatformConfig {
   serviceBackoffMs: number;
   serviceBackoffMaxMs: number;
   serviceRestartLimit: number;
+  serviceMinUptimeMs: number;
   backupDir: string;
   backupKeep: number;
   sessionHistoryLimit: number;
@@ -42,6 +43,7 @@ export function platformConfig(env: NodeJS.ProcessEnv, { dataDir }: ConfigContex
     serviceBackoffMs: int(env, 'ACC_SERVICE_BACKOFF_MS', 2_000),
     serviceBackoffMaxMs: int(env, 'ACC_SERVICE_BACKOFF_MAX_MS', 60_000),
     serviceRestartLimit: int(env, 'ACC_SERVICE_RESTART_LIMIT', 5),
+    serviceMinUptimeMs: int(env, 'ACC_SERVICE_MIN_UPTIME_MS', 30_000),
     // Beside the data folder, not in it: a restore replaces the data folder whole.
     backupDir: env.ACC_BACKUP_DIR ?? `${dataDir}-backups`,
     backupKeep: int(env, 'ACC_BACKUP_KEEP', 10),

@@ -4,6 +4,9 @@ import type { ProjectItem } from './board.ts';
 import type { ProjectAgile } from './iterations.ts';
 import type { Status } from './report.ts';
 
+export const PROJECT_AUTONOMY = ['auto', 'bypass'] as const;
+export type ProjectAutonomy = typeof PROJECT_AUTONOMY[number];
+
 export interface GitState { isRepository: boolean; root: string | null; branch: string | null; head: { hash: string; subject: string; date: string } | null; changedFiles: number | null; error?: string }
 export type HarnessLayout = 'current' | 'earlier' | 'none';
 export interface HarnessDetection { layout: HarnessLayout; version: string | null; claudeWiring: boolean; codexWiring: boolean }
@@ -42,6 +45,8 @@ export interface Project {
   approvalPolicy?: ApprovalPolicy;
   // With the shell tier on allow-logged, commands flagged only as a script it wrote, a command built at run time or inline code are allowed and logged.
   trustedScripts?: boolean;
+  // auto: requests that are not flagged dangerous pass and are logged, in workflow steps only while isolated. bypass: also starts sessions with approvals off, only while isolated.
+  autonomy?: ProjectAutonomy;
   // Private hosts (localhost included) a workflow step of this project may reach when its approved manifest names them; ERZA's own ports never.
   privateHosts?: string[];
   agile?: ProjectAgile;
@@ -59,6 +64,8 @@ export interface Project {
   runUnreadable?: true;
   // In a workflow run nobody started by hand, an agent's request waits for the person instead of being refused; it allows nothing by itself.
   unattendedWait?: true;
+  // Runs each kit card's own acceptance commands on this computer, outside the agent sandbox, after its branch is merged; turned on only by the person here.
+  hostChecks?: true;
   // What the person loosened in the agent sandbox for this project only; credentials, ERZA's data and other projects never.
   isolation?: ProjectIsolation;
   // Commands an unattended run of this project may also run, beside ACC_EXECUTOR_ALLOWLIST; never a shell or an interpreter.

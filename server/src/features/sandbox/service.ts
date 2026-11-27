@@ -9,13 +9,17 @@ import type { McpLaunch, SandboxPrep, TurnSandbox } from '../sessions/index.ts';
 import { decide, gateMode, SandboxRefusal } from './decision.ts';
 import { windowsCommandLine, SandboxedProcess, type MxcModule } from './mxc-process.ts';
 import { blockedHooks, isolatedProjectSettings, isolatedUserSettings } from './hooks.ts';
-import { codexProfile, linkedGitPaths, openGit, mxcFilesystem, mxcNetwork, otherProjectPaths, sandboxDenyPaths } from './policy.ts';
+import { codexProfile, linkedGitPaths, openGit, withoutGitMaintenance, HARNESS_STATE_DIR, mxcFilesystem, mxcNetwork, otherProjectPaths, sandboxDenyPaths } from './policy.ts';
 import { nugetHoldsSecrets } from './nuget.ts';
 import { registeredPythons, STORE_APPS, toolchainReadPaths } from './toolchains.ts';
 
 type Settings = Pick<Config, 'homeSecretPaths' | 'agentSandbox' | 'agentSandboxScope' | 'agentSandboxUnattendedOptOut' | 'agentSandboxUnattendedRequiredFrom' | 'agentSandboxPwshDir' | 'agentSandboxWindowsPowerShell' | 'agentSandboxReadPaths' | 'agentSandboxWritePaths' | 'agentSandboxDenyPaths' | 'agentSandboxDenyTools' | 'agentSandboxPrivateNetwork' | 'agentSandboxProbeMs' | 'agentSandboxClaudeDir' | 'agentSandboxDockerPaths' | 'agentSandboxToolchains' | 'agentSandboxRegistryMs' | 'agentSandboxRegistryKeepMs' | 'agentSandboxNugetDir' | 'codexWorkspaceNetwork' | 'executorReadOnlyModes' | 'fileLimitChars' | 'port' | 'runnerAdminPort' | 'browserLiveDir' | 'browserProfilesDir'>;
 export interface ProjectReach { id: string; path: string; isolation?: ProjectIsolation }
 export interface SandboxDeps { dataDir: string; appRoot: string; load: () => Promise<MxcModule | null>; codex: () => Promise<RuntimeSandbox>; platform?: NodeJS.Platform; now?: () => number; exists?: (file: string) => boolean; projects?: () => ProjectReach[]; pythons?: () => Promise<string[]> }
+
+function branchFiles(dir: string): string[] {
+  try { return fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)); } catch { return []; }
+}
 
 const NAMES: Record<string, string> = { claude: 'Claude Code', codex: 'Codex' };
 const unavailable = (reason: string): RuntimeSandbox => ({ available: false, backend: null, reason });
@@ -50,12 +54,13 @@ export class AgentSandbox {
   // others: the other registered projects, denied again in case one sits inside a folder this project opened.
   private requestParts(input: { root: string; files: string[]; mcpServers: McpLaunch[]; isolation?: ProjectIsolation; others?: string[]; toolchains?: string[]; proxyOnly?: boolean }) {
     const iso = input.isolation;
-    const git = linkedGitPaths(input.root, (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } });
+    const git = linkedGitPaths(input.root, (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } }, branchFiles);
     const write = [...this.cfg.agentSandboxWritePaths, ...(iso?.writePaths ?? []), ...git.write];
+    for (const dir of git.write) { try { fs.mkdirSync(dir, { recursive: true }); } catch { /* a folder the commit needs may then stay closed */ } }
     const files = mxcFilesystem({
       root: input.root, dataDir: this.deps.dataDir, files: input.files, mcpServers: input.mcpServers,
       read: [...this.cfg.agentSandboxReadPaths.filter((p) => !this.nugetLocked(p)), ...(input.toolchains ?? []), this.deps.appRoot, ...(iso?.readPaths ?? []), ...git.read], write,
-      deny: [...this.denyPaths(write, true), ...openGit(input.others ?? [], git.read[0], (dir) => { try { return fs.readdirSync(dir); } catch { return []; } })], privateNetwork: this.cfg.agentSandboxPrivateNetwork,
+      deny: [...this.denyPaths(write, true), ...git.deny, ...openGit(input.others ?? [], git.read[0], (dir) => { try { return fs.readdirSync(dir); } catch { return []; } })], privateNetwork: this.cfg.agentSandboxPrivateNetwork,
     });
     const { enumeratePaths, ...filesystem } = files;
     // A pipe or socket has no drive to enumerate, so it joins after the enumerated roots are taken.
@@ -167,7 +172,10 @@ export class AgentSandbox {
     const isolation = this.isolationOf(projectId);
     if (runtime === 'codex') return { stamp: verdict.stamp, codex: { config: codexProfile({ mode: mode.needsSandbox ? 'workspace-write' : mode.value, deny: [...this.denyPaths(), ...this.otherProjects(root, projectId)], network: isolation?.codexNetwork ?? this.cfg.codexWorkspaceNetwork, write: [...(isolation?.writePaths ?? []), ...(isolation?.docker ? this.cfg.agentSandboxDockerPaths : [])], ...(egress ? { domains: egress } : {}) }) } };
     const mxc = await this.deps.load();
-    if (!mxc) return { stamp: { ...verdict.stamp, active: false, backend: null, note: 'Not sandboxed: the container package went missing.' } };
+    if (!mxc) {
+      if (this.cfg.agentSandbox === 'required' || unattended || mode.dangerous === true) throw new SandboxRefusal(`${name} was not started: the container package went missing, and this session may not run without the sandbox.`);
+      return { stamp: { ...verdict.stamp, active: false, backend: null, note: 'Not sandboxed: the container package went missing.' } };
+    }
     const exists = this.deps.exists ?? fs.existsSync;
     const pwsh = exists(path.join(this.cfg.agentSandboxPwshDir, 'pwsh.exe')) ? this.cfg.agentSandboxPwshDir : null;
     const noBash = this.cfg.agentSandboxDenyTools.includes('Bash');
@@ -181,7 +189,7 @@ export class AgentSandbox {
     const pythons = await this.pythons();
     const powershell = pwsh ? { program: path.join(pwsh, 'pwsh.exe'), windows: false } : { program: this.cfg.agentSandboxWindowsPowerShell, windows: true };
     const projectSettings = isolatedProjectSettings(root, powershell, this.cfg.fileLimitChars, exists);
-    const userSettings = isolatedUserSettings(this.cfg.agentSandboxClaudeDir, this.cfg.fileLimitChars, exists);
+    const userSettings = isolatedUserSettings(this.cfg.agentSandboxClaudeDir, this.cfg.fileLimitChars);
     return { stamp: verdict.stamp, claude: { instructions, disallowedTools: this.cfg.agentSandboxDenyTools, projectSettings, userSettings, spawn: (options, hooks) => this.start(mxc, options, { root, mcpServers, files: hooks.files, pwsh, isolation, others: this.otherProjects(root, projectId), pythons, proxyOnly: !!egress }, hooks) }, ...(egress ? { direct: this.direct(isolation) } : {}) } satisfies TurnSandbox;
   };
 
@@ -189,6 +197,7 @@ export class AgentSandbox {
     const environment = Object.fromEntries(Object.entries(options.env).filter((e): e is [string, string] => e[1] !== undefined));
     // Claude Code turns its PowerShell tool off along with Bash unless told otherwise, which would leave no shell at all.
     if (this.cfg.agentSandboxDenyTools.includes('Bash')) environment.CLAUDE_CODE_USE_POWERSHELL_TOOL = '1';
+    withoutGitMaintenance(environment);
     // Its shell tools record the working folder in their temp folder after each command, and the host's temp is shut here;
     // Claude Code's own folder is writable inside, and it makes the folder itself.
     environment.CLAUDE_CODE_TMPDIR = path.join(this.cfg.agentSandboxClaudeDir, 'tmp');

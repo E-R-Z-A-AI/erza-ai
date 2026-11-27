@@ -40,6 +40,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_SERVICE_BACKOFF_MAX_MS` | `60000` | Longest wait before a restart. |
 | `ACC_SERVICE_BACKOFF_MS` | `2000` | Wait before restarting a crashed service; it grows after each crash. |
 | `ACC_SERVICE_HEALTH_POLL_MS` | `500` | How often its health address is checked while it starts. |
+| `ACC_SERVICE_MIN_UPTIME_MS` | `30000` | A local service that stays up this long counts as healthy again; one that dies sooner keeps counting toward its restart limit. |
 | `ACC_SERVICE_RESTART_LIMIT` | `5` | Crashes in a row before ERZA gives up on a service. |
 | `ACC_SERVICE_START_TIMEOUT_MS` | `60000` | How long to wait for a service to answer after starting it. |
 | `ACC_SERVICES` | (not set) | Local services `npm start` starts, watches and stops, comma-separated names. Each needs the `ACC_SERVICE_<NAME>_*` settings below. |
@@ -138,6 +139,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_AGY_SETTINGS_FILE` | `~/.gemini/antigravity-cli/settings.json` | Antigravity CLI settings file ERZA reads, never writes, before each run, to refuse a run whose settings approve tools or commands without asking. |
 | `ACC_CLAUDE_AFTER_RESULT_MS` | 120_000, 1_000 | How long a Claude Code turn may stay silent after its final answer before ERZA closes it and keeps that answer; a Stop hook that sends the agent back to work can leave Claude Code open with nothing more to say. Default 120000. |
 | `ACC_CLAUDE_EFFORT` | (not set) | Reasoning effort for Claude chats: low, medium, high, xhigh or max. Empty: the model's own default. A level the model lacks is lowered by Claude Code. |
+| `ACC_CLAUDE_HOOK_TIMEOUT_SEC` | 30, 1 | How long Claude Code waits for ERZA's own tool-call check before it refuses the call. Claude Code's own limit is ten minutes, which a stalled check turns into ten lost minutes per call. Default 30. |
 | `ACC_CLAUDE_INHERIT_ENDPOINT` | off (1 turns it on) | Keep ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN and the ANTHROPIC_*_MODEL variables inherited from the shell. Off: a Claude chat goes to Anthropic or to its profile's endpoint, never where another tool pointed the shell. |
 | `ACC_CLAUDE_MCP_CONFIG_DIR` | `<data folder>\mcp-config` | Where a Claude chat's MCP server list (with any keys and headers in it) is written for the run, so it is not on the command line where any process of yours can read it. The file is deleted when the chat ends. |
 | `ACC_CLAUDE_MODEL` | the agent's default | Model for new Claude Code chats. |
@@ -285,7 +287,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_ATTENDED_MAX_MINUTES` | (off) | Stops a chat you started yourself after this many minutes. Off by default: you are there and can stop it. |
 | `ACC_ATTENDED_MAX_TURNS` | (off) | Stops a chat you started yourself after this many steps, where the agent takes a step limit. Off by default. |
 | `ACC_CANCEL_GRACE_MS` | `10000` | How long a cancel waits for the agent before ending the chat as "stop not confirmed". |
-| `ACC_DANGER_CHECK_DATA_CHARS` | 100_000, 0 |  |
+| `ACC_DANGER_CHECK_DATA_CHARS` | 100_000, 0 | How much of a quoted data argument one danger check reads before it stops looking inside it. 0 reads none. |
 | `ACC_DANGER_CHECK_MAX_CHARS` | `10000` | A command longer than this cannot be read through for danger, so it is put to you as a dangerous one, whatever your approval policy says. |
 | `ACC_DANGER_CHECK_PARSE_CHARS` | `50000` | How much text one check reads in all, counting the command text a shell inside the command would run again. A command that needs more is put to you as a dangerous one; this keeps a command built to make the check re-read itself from stalling ERZA. |
 | `ACC_DANGER_SOFT_WALK_ENTRIES` | `10000` | How many files and folders ERZA reads under a folder a PowerShell recursive delete names, looking for a junction or link the delete would follow out of the project. A folder with more is put to you every time instead of being allowed by a chat grant. |
@@ -361,6 +363,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_HANDOFF_HASH_BYTES` | `5000000` | Largest changed file whose content hash goes into a handoff checkpoint. |
 | `ACC_HANDOFF_RECORD_CHARS` | `2000` | Longest text kept in one field of a chat's handoff record (the goal, where it stopped, a decision). |
 | `ACC_HANDOFF_RECORD_FILES` | `20` | Changed files named in a handoff record's current state; the rest are counted. |
+| `ACC_HANDOFF_RECORDS_LISTED` | `8` | Most automatic handoff records, newest first, the project Handoffs tab lists; the rest are only counted. |
 | `ACC_ISOLATION_CARRY_FILE_BYTES` | `5000000` | Largest uncommitted file taken over into a copy; a bigger one is left out. |
 | `ACC_ISOLATION_CARRY_MAX_FILES` | `2000` | Most uncommitted files a copy may take over when the person chooses to include them; above it the copy is refused. |
 | `ACC_ISOLATION_DIFF_CHARS` | `400000` | Largest diff shown in Review changes. |
@@ -368,6 +371,11 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_ISOLATION_FILE_DIFF_CHARS` | `60000` | Largest diff shown for one file. |
 | `ACC_ISOLATION_GIT_OUTPUT_CHARS` | `200000` | Git output kept per command. |
 | `ACC_ISOLATION_GIT_TIMEOUT_MS` | `120000` | Time limit of one git command for a separate copy. |
+| `ACC_ISOLATION_SEED_DEPTH` | `8` | How many folders deep the search for seed folders goes. |
+| `ACC_ISOLATION_SEED_DIRS` | (not set) | Folder names (such as obj) a new copy takes from the main checkout when git ignores them, so a build starts from the last build's files. Empty is off. Secrets and links are never copied. |
+| `ACC_ISOLATION_SEED_MAX_BYTES` | `500000000` | Most bytes a new copy takes as seed; a seed folder that would pass it is left out. |
+| `ACC_ISOLATION_SEED_MAX_FILES` | `20000` | Most files a new copy takes as seed; a seed folder that would pass it is left out. |
+| `ACC_ISOLATION_SEED_SKIP_DIRS` | (not set) | Folders the search for seed folders does not enter. |
 | `ACC_ISOLATION_SLUG_CHARS` | `40` | Length of the title part of a copy's branch name (`erza/<id>-<title>`). |
 | `ACC_ISOLATION_WORKTREE_LIMIT` | `10` | Separate copies at once. |
 | `ACC_MAX_RUNNING_SESSIONS` | `4` | Chats running at once. |
@@ -960,6 +968,8 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_AGILE_SUGGEST_MIN_DAYS` | `3` | Fewest days of approved work needed before a suggested iteration capacity is shown. |
 | `ACC_AGILE_UNKNOWN_COST_USD` | `0` | Dollars to assume a running card may still spend when it has no budget set. 0 means such a card is not counted and the dollar limit is not applied. |
 | `ACC_AGILE_VELOCITY_DAYS` | `28` | Days of history that velocity and suggested iteration capacity look back over. |
+| `ACC_API_BODY_BYTES` | `10000000` | Largest JSON request body an API route reads. Uploads, voice recordings and chat-history imports keep their own larger limits. |
+| `ACC_API_BODY_TIMEOUT_MS` | `60000` | How long a JSON request body may take to arrive before the request is refused. |
 | `ACC_ASK_ANSWER_CHARS` | `2000` | The most characters of one answer to an agent's question. |
 | `ACC_BACKGROUND_DEFAULT_CAP_USD` | `5` | The monthly cap in dollars for background work with a paid model when none is set: a paid model never runs uncapped. Memory proposals by a cloud chat model count against the same cap and stop with the same pause. |
 | `ACC_BACKGROUND_DIGEST_LIMIT` | `200` | Most graph links of one project a background summary reads. |
@@ -1155,6 +1165,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_DESKTOP_SIGN_THUMBPRINT` | (not set) | For `npm run desktop:package`: the SHA-1 thumbprint of the code-signing certificate in your Windows certificate store (it may sit on a hardware token). Empty, with no certificate file: the build is unsigned, says so, and cannot update itself. |
 | `ACC_DESKTOP_SIGN_TIMESTAMP_URL` | (not set) | For `npm run desktop:package`: the RFC 3161 time-stamp server your certificate's issuer names. Empty: signatures are not time-stamped and stop counting as valid when the certificate expires; the build warns. |
 | `ACC_DESKTOP_START_TIMEOUT_MS` | `60000` | In the installed app: how long the window waits for ERZA to start before it shows the last lines of its log. |
+| `ACC_DESKTOP_STOP_TIMEOUT_MS` | `15000` | In the installed app: how long the window waits for ERZA to stop after you quit before it ends the process. |
 | `ACC_DESKTOP_UPDATE_CHANNEL` | `stable` | In the installed app: which releases the update check looks for, `stable` or `beta`. |
 | `ACC_DESKTOP_UPDATE_CHECK_HOURS` | `24` | In the installed app: hours between update checks. |
 | `ACC_DESKTOP_UPDATE_DOWNLOAD_TIMEOUT_MS` | `900000` | How long the app waits for a new version's installer to download. |
@@ -1308,28 +1319,28 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_OWNER_CHAT_TIMEOUT_MS` | 120_000, 1000 | Longest time to prepare a reply to Telegram; past it ERZA says nothing was answered and sends no partial text. |
 | `ACC_PERF_METRICS` | off (1 turns it on) | Adds a signed-in route with process CPU, memory and internal work counters, for the performance benchmark. |
 | `ACC_PERMISSIONS_TEST_PER_MINUTE` | 30, 1 | Most checks per minute the Permissions screen runs when you test what a request would meet. A check runs nothing. |
-| `ACC_PERSONA_ARABIC_SHARE_MAX` | `0.1` |  |
-| `ACC_PERSONA_ARABIC_SHARE_MIN` | `0.5` |  |
-| `ACC_PERSONA_COMPILED_CHARS` | `24000` |  |
+| `ACC_PERSONA_ARABIC_SHARE_MAX` | `0.1` | Share of Arabic letters, from 0 to 1, a reply must stay under for a persona test that expects English. |
+| `ACC_PERSONA_ARABIC_SHARE_MIN` | `0.5` | Share of Arabic letters, from 0 to 1, a reply must reach for a persona test that expects Arabic. |
+| `ACC_PERSONA_COMPILED_CHARS` | `24000` | Most characters of one compiled persona text, with the notes and extra instructions a project adds. |
 | `ACC_PERSONA_INSTRUCTION_CHARS` | `16000` | Longest instructions a persona may carry into its chats, typed and from its file each. |
-| `ACC_PERSONA_ITEM_CHARS` | `80` |  |
+| `ACC_PERSONA_ITEM_CHARS` | `80` | Most characters of one item in a persona list (a rule, a tone word, a boundary). |
 | `ACC_PERSONA_JUDGE_THRESHOLD` | `0.7` | How sure the decisions model must be, from 0 to 1, for a persona test check to pass or fail; between the two it is an error. |
 | `ACC_PERSONA_LIMIT` | `50` | Most personas. |
-| `ACC_PERSONA_LIST_ITEMS` | `8` |  |
+| `ACC_PERSONA_LIST_ITEMS` | `8` | Most items in one persona list. |
 | `ACC_PERSONA_MEMORY_NOTES` | `20` | Most notes one persona keeps from what you asked it to remember. |
 | `ACC_PERSONA_OVERLAY_CHARS` | `2000` | Most characters of the extra instructions a project adds for one persona. The whole persona text, with the extra instructions, stays under ACC_PERSONA_COMPILED_CHARS. |
 | `ACC_PERSONA_OWN_SKILLS` | `8` | Most skills one persona can write for itself. |
 | `ACC_PERSONA_SKILL_CHARS` | `8000` | Longest text of a skill a persona writes for itself. |
 | `ACC_PERSONA_SKILLS_DIR` | (not set) | Folder where ERZA copies each persona's own skills for its chats to read. Empty: next to the data folder, named after it with -persona-skills. It must not be, contain or sit inside the data folder; chats may read it but never write to it. |
-| `ACC_PERSONA_TEST_CHECKS` | `6` |  |
-| `ACC_PERSONA_TEST_PROMPT_CHARS` | `2000` |  |
-| `ACC_PERSONA_TEST_REPLY_CHARS` | `8000` |  |
-| `ACC_PERSONA_TESTS` | `12` |  |
-| `ACC_PERSONA_TRY_CALLS_PER_DAY` | `300` |  |
-| `ACC_PERSONA_TRY_CALLS_PER_MINUTE` | `20` |  |
-| `ACC_PERSONA_TRY_MAX_TOKENS` | `800` |  |
-| `ACC_PERSONA_TRY_TIMEOUT_MS` | `60000` |  |
-| `ACC_PERSONA_TRY_TURNS` | `12` |  |
+| `ACC_PERSONA_TEST_CHECKS` | `6` | Most checks one persona test prompt carries. |
+| `ACC_PERSONA_TEST_PROMPT_CHARS` | `2000` | Most characters of one persona test prompt. |
+| `ACC_PERSONA_TEST_REPLY_CHARS` | `8000` | Most characters of one reply kept when a persona is tried or tested. |
+| `ACC_PERSONA_TESTS` | `12` | Most test prompts a persona keeps. |
+| `ACC_PERSONA_TRY_CALLS_PER_DAY` | `300` | Most model calls per day when trying or testing personas. |
+| `ACC_PERSONA_TRY_CALLS_PER_MINUTE` | `20` | Most model calls per minute when trying or testing personas. |
+| `ACC_PERSONA_TRY_MAX_TOKENS` | `800` | Most tokens one reply may use when you try a persona. |
+| `ACC_PERSONA_TRY_TIMEOUT_MS` | `60000` | Time limit of one model call when you try a persona. |
+| `ACC_PERSONA_TRY_TURNS` | `12` | Most back-and-forth turns kept when you try a persona in a conversation. |
 | `ACC_PLACEMENT_PROJECTS_MAX` | `200` | Most projects one persona or app account may be limited to. |
 | `ACC_PLAN_MAX_STEPS` | `8` | Most steps ERZA accepts in one plan; a longer plan is refused. |
 | `ACC_PLAN_MODE` | off (1 turns it on) | Plan mode: a planner chat writes a plan, you approve it, then one chat runs each step. Off by default; Auto only suggests it. |
@@ -1364,6 +1375,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_SETUP_DOWNLOAD_TIMEOUT_MS` | `600000` | How long setup waits for an agent program it downloads from the npm registry. |
 | `ACC_SETUP_GPU_COMMAND` | `nvidia-smi` | The command Quick setup runs to read the graphics card name and memory (NVIDIA only). |
 | `ACC_SETUP_MIN_WINDOWS_BUILD` | `17763` | Windows build below which setup warns (17763 is Windows 10 1809, the oldest the agent programs support). |
+| `ACC_SETUP_NPM_REGISTRY` | `https://registry.npmjs.org/` | The npm registry address a lockfile entry must come from before setup downloads an agent program from it. |
 | `ACC_SETUP_PROBE_TIMEOUT_MS` | `3000` | How long Quick setup waits for the graphics card query before giving up. |
 | `ACC_SETUP_RAM_SHARE` | `0.5` | The share of this computer's memory (0 to 1) a local model may take in Quick setup's recommendations. |
 | `ACC_SETUP_RECHECK_MS` | `5000` | How often an open setup row checks again whether its program is there now. |
@@ -1379,6 +1391,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_TASK_TITLE_CHARS` | `200` | Longest task title the Harness screen will write to a task contract. |
 | `ACC_TAXONOMY_FILE` | `server/src/features/routing/taxonomy.json` | The shipped task taxonomy: domains with their words, kinds and knowledge sources, as JSON. Auto reads the domain of a request from it. |
 | `ACC_TAXONOMY_USER_FILE` | taxonomy.json in the data folder | Your own domains, a JSON file in the data folder with the same shape as the shipped one. A domain with the same id replaces the shipped one; a new id adds a domain. |
+| `ACC_TURN_START_TIMEOUT_MS` | 300_000, 0 | How long a turn may go without a single event from its runtime before ERZA cancels it and says it never started. 0 turns the check off. Default 300000. |
 | `ACC_UI_LANGUAGE` | `auto` | Language of the setup screens: `auto` follows this computer, `en` English, `ar` Arabic. The rest of the app is in English for now. |
 | `ACC_UNTRUSTED_LABEL_CHARS` | `120` | Longest source label on text from files or other agents that ERZA marks as data, not instructions. |
 | `ACC_USAGE_COUNTER_KEEP_DAYS` | `120` | Days of screen and tool counts kept. |
@@ -1447,6 +1460,8 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_WORKFLOW_GUARD_TEXT_CHARS` | `200000` | Most characters of a text a guard rule reads; a longer text is checked up to this length and the guard fails closed when text was left out. |
 | `ACC_WORKFLOW_GUARD_THRESHOLD` | `0.7` | How sure a model check must be that a text passes, from 0 to 1, when the guard sets no threshold. |
 | `ACC_WORKFLOW_GUARD_TIMEOUT_MS` | 5_000, 100 | How long checking a step against its workflow's permission manifest may take before the step is refused. |
+| `ACC_WORKFLOW_HOST_CHECK_EVIDENCE_CHARS` | `4000` | Most characters of a host check's output kept in the card's comment. |
+| `ACC_WORKFLOW_HOST_CHECK_TIMEOUT_MS` | `3600000` | Longest one card's acceptance commands may run on this computer in a host check before they are stopped and the card goes back to To do. |
 | `ACC_WORKFLOW_HTTP_MAX_TIMEOUT_MS` | 120_000, 100 | The longest timeout an HTTP step may ask for. |
 | `ACC_WORKFLOW_HTTP_RESPONSE_CHARS` | 200_000, 100 | Most characters of an HTTP answer a step keeps; the rest is cut. |
 | `ACC_WORKFLOW_HTTP_TIMEOUT_MS` | 30_000, 100 | How long an HTTP step waits for an answer when the step sets no timeout. |

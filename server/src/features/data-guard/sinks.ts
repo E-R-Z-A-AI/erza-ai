@@ -1,5 +1,6 @@
 import { isLocal } from '../../shared/place.ts';
-import { invocations, type Invocation } from './command-words.ts';
+import { invocations, splitHeredocs, type Invocation } from './command-words.ts';
+import { isInterpreter, scriptCanReachNetwork } from './script-network.ts';
 
 const WEB = new Set(['curl', 'wget', 'iwr', 'irm', 'invoke-webrequest', 'invoke-restmethod', 'start-bitstransfer']);
 const DNS = new Set(['nslookup', 'resolve-dnsname', 'dig', 'host']);
@@ -47,9 +48,21 @@ function sinkOf(call: Invocation, bridgePort?: number): string | null {
   return null;
 }
 
+const SCRIPT_SINK = 'a script that can reach the network';
+const INLINE = /(?<![\w.-])(python[\d.]*|py|node|deno|bun|perl|ruby|php)(?:\.exe)?\s+(?:\S+\s+)*?(?:-[a-zA-Z]*[cepErx]\b|--eval\b|--print\b|eval\b)/i;
+
+// Code handed to an interpreter by heredoc or inline is judged as code, not as shell words.
+function scriptSink(command: string): string | null {
+  if (splitHeredocs(command).scripts.some((s) => scriptCanReachNetwork(s.code, s.interpreter))) return SCRIPT_SINK;
+  const inline = INLINE.exec(command)?.[1].toLowerCase();
+  return inline && isInterpreter(inline) && scriptCanReachNetwork(command, inline) ? SCRIPT_SINK : null;
+}
+
 export function commandSink(command: string | undefined, bridgePort?: number): string | null {
   if (!command) return null;
   if (GIT_PUSH.test(command)) return 'git push';
+  const script = scriptSink(command);
+  if (script) return script;
   for (const call of invocations(command)) { const found = sinkOf(call, bridgePort); if (found) return found; }
   return null;
 }

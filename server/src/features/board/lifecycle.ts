@@ -6,7 +6,6 @@ import { recordActivity } from './activity.ts';
 import type { CardContext } from './context.ts';
 import { positionFor } from './position.ts';
 import { fetchCard } from './read.ts';
-import { readyAfter } from './waiting.ts';
 import { linkRun, type RunLink } from './runs.ts';
 
 interface Placement { beforeId?: string; reason?: string | null; done?: boolean; note?: string }
@@ -68,14 +67,10 @@ export class Lifecycle {
     });
   }
 
-  markDone(scope: Scope, projectId: string, id: string, by: { kind: 'person' }, label?: string): Promise<BoardCard> {
+  markDone(scope: Scope, projectId: string, id: string, by: { kind: 'person' }): Promise<BoardCard> {
     if (by.kind !== 'person') throw new HttpError('Only the person marks a card done.', 403);
     return this.run(scope, projectId, id, async (tx, card) => {
       await this.place(tx, scope, card, 'done', { done: true }, by);
-      for (const waiting of await readyAfter(tx, scope, card.id)) {
-        const next = (await fetchCard(tx, scope, projectId, waiting))!;
-        await this.place(tx, scope, next, 'todo', { note: `Ready again: ${label ?? `card ${card.number}`} is done` }, { kind: 'app' });
-      }
       return null;
     }, by);
   }

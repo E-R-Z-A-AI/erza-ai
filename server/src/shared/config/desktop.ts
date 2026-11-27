@@ -12,10 +12,12 @@ export interface DesktopConfig {
   desktopStartTimeoutMs: number;
   desktopCloseToTray: boolean;
   desktopLogBytes: number;
+  desktopStopTimeoutMs: number;
   envFile: string | null;
   setupWinget: boolean;
   setupRecheckMs: number;
   setupDownloadTimeoutMs: number;
+  setupNpmRegistry: string;
   setupMinWindowsBuild: number;
   setupSearchDirs: string[];
   uiLanguage: (typeof UI_LANGUAGES)[number];
@@ -41,10 +43,12 @@ export function desktopConfig(env: NodeJS.ProcessEnv): DesktopConfig {
     desktopStartTimeoutMs: int(env, 'ACC_DESKTOP_START_TIMEOUT_MS', 60_000),
     desktopCloseToTray: flag(env, 'ACC_DESKTOP_CLOSE_TO_TRAY', true),
     desktopLogBytes: int(env, 'ACC_DESKTOP_LOG_BYTES', 5_000_000),
+    desktopStopTimeoutMs: int(env, 'ACC_DESKTOP_STOP_TIMEOUT_MS', 15_000),
     envFile: env.ACC_ENV_FILE || null,
     setupWinget: flag(env, 'ACC_SETUP_WINGET', true),
     setupRecheckMs: int(env, 'ACC_SETUP_RECHECK_MS', 5_000),
     setupDownloadTimeoutMs: int(env, 'ACC_SETUP_DOWNLOAD_TIMEOUT_MS', 600_000),
+    setupNpmRegistry: env.ACC_SETUP_NPM_REGISTRY?.trim() || 'https://registry.npmjs.org/',
     setupMinWindowsBuild: int(env, 'ACC_SETUP_MIN_WINDOWS_BUILD', 17_763),
     setupSearchDirs: (note('ACC_SETUP_SEARCH_DIRS', 'text', SEARCH_DIRS), list(env.ACC_SETUP_SEARCH_DIRS || SEARCH_DIRS)),
     uiLanguage: choice(env, 'ACC_UI_LANGUAGE', UI_LANGUAGES, 'auto'),

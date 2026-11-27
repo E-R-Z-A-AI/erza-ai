@@ -233,7 +233,7 @@ export function OverviewView({ projectId, name, onNavigate, onChanged }: { proje
         <span>{plural(data.activeSessions, 'chat')} running here.</span>
         <span>{plural(project.enabledSkills.length, 'skill')} and {plural(project.enabledMcp.length, 'MCP connection')} enabled.</span>
         <button type="button" className="min-h-6 text-live underline-offset-2 hover:underline" onClick={() => onNavigate('sessions')}>Open chats</button>
-        <button type="button" className="min-h-6 text-live underline-offset-2 hover:underline" onClick={() => onNavigate('tasks')}>Open Harness</button>
+        {harness.layout !== 'none' && <button type="button" className="min-h-6 text-live underline-offset-2 hover:underline" onClick={() => onNavigate('tasks')}>Open Harness</button>}
         <button type="button" className="min-h-6 text-live underline-offset-2 hover:underline" onClick={() => onNavigate('skills')}>Choose skills</button>
         <button type="button" className="min-h-6 text-live underline-offset-2 hover:underline" onClick={() => onNavigate('artifacts')}>Open artifacts</button>
       </section>

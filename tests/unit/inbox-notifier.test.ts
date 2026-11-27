@@ -31,6 +31,23 @@ describe('inbox notes', () => {
   });
 });
 
+describe('overlapping looks', () => {
+  it('does not start a second read while the first is still waiting', async () => {
+    let reads = 0;
+    let release: () => void = () => {};
+    const n = new InboxNotifier({ read: () => { reads++; return new Promise<InboxResponse>((r) => { release = () => r(inbox([])); }); }, tell: async () => {}, warn: () => {} });
+    const first = n.check();
+    await n.check();
+    expect(reads).toBe(1);
+    release();
+    await first;
+    const again = n.check();
+    release();
+    await again;
+    expect(reads).toBe(2);
+  });
+});
+
 describe('sending a note', () => {
   let server: http.Server | null = null;
   afterEach(() => { server?.close(); server = null; });

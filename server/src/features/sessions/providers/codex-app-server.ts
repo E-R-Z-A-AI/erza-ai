@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import type { ContextUse, RuntimeSandbox, SessionEventBody } from '../../../../../contracts/api.ts';
 import type { AgentEnv } from './agent-env.ts';
-import { clip, summarize, type EventLimits } from '../events.ts';
+import { clip, inputKey, summarize, type EventLimits } from '../events.ts';
 import { COMPACT_COMMAND } from '../handoff.ts';
 import { retellAfterCompaction } from '../handoff-record.ts';
 import { checkEffectiveMode, ModeMismatchError } from './codex-effective-mode.ts';
@@ -50,8 +50,8 @@ async function openAppServer(rpc: RpcProcess, clientName: string, timeoutMs: num
 }
 
 // The models the app-server offers in its own picker, hidden ones left out.
-export async function listAppServerModels(o: Pick<AppServerOptions, 'launch' | 'startupTimeoutMs' | 'clientName' | 'agentEnv'>): Promise<ModelList> {
-  const rpc = new RpcProcess(o.launch, os.tmpdir(), () => {}, { name: 'The app-server', env: o.agentEnv('codex') });
+export async function listAppServerModels(o: Pick<AppServerOptions, 'launch' | 'startupTimeoutMs' | 'clientName' | 'agentEnv' | 'limits'>): Promise<ModelList> {
+  const rpc = new RpcProcess(o.launch, os.tmpdir(), () => {}, { name: 'The app-server', tailChars: o.limits.outputChars, stopGraceMs: o.startupTimeoutMs, env: o.agentEnv('codex') });
   const stopped = rpc.exited.then((why) => { throw new Error(why); });
   stopped.catch(() => {});
   try {
@@ -76,9 +76,9 @@ export async function listAppServerModels(o: Pick<AppServerOptions, 'launch' | '
 }
 
 // Whether Codex's own sandbox is ready to enforce a permission profile; no thread is started.
-export async function readAppServerSandbox(o: Pick<AppServerOptions, 'launch' | 'startupTimeoutMs' | 'clientName' | 'agentEnv'>): Promise<RuntimeSandbox> {
+export async function readAppServerSandbox(o: Pick<AppServerOptions, 'launch' | 'startupTimeoutMs' | 'clientName' | 'agentEnv' | 'limits'>): Promise<RuntimeSandbox> {
   if (process.platform !== 'win32') return { available: false, backend: null, reason: "ERZA checks Codex's sandbox on Windows only." };
-  const rpc = new RpcProcess(o.launch, os.tmpdir(), () => {}, { name: 'The app-server', env: o.agentEnv('codex') });
+  const rpc = new RpcProcess(o.launch, os.tmpdir(), () => {}, { name: 'The app-server', tailChars: o.limits.outputChars, stopGraceMs: o.startupTimeoutMs, env: o.agentEnv('codex') });
   const stopped = rpc.exited.then((why) => { throw new Error(why); });
   stopped.catch(() => {});
   try {
@@ -91,8 +91,8 @@ export async function readAppServerSandbox(o: Pick<AppServerOptions, 'launch' | 
 }
 
 // Sign-in and usage limit as the app-server reports them (account/read, account/rateLimits/read); no turn is started.
-export async function readAppServerAccount(o: Pick<AppServerOptions, 'launch' | 'startupTimeoutMs' | 'clientName' | 'agentEnv'>): Promise<AccountState> {
-  const rpc = new RpcProcess(o.launch, os.tmpdir(), () => {}, { name: 'The app-server', env: o.agentEnv('codex') });
+export async function readAppServerAccount(o: Pick<AppServerOptions, 'launch' | 'startupTimeoutMs' | 'clientName' | 'agentEnv' | 'limits'>): Promise<AccountState> {
+  const rpc = new RpcProcess(o.launch, os.tmpdir(), () => {}, { name: 'The app-server', tailChars: o.limits.outputChars, stopGraceMs: o.startupTimeoutMs, env: o.agentEnv('codex') });
   const stopped = rpc.exited.then((why) => { throw new Error(why); });
   stopped.catch(() => {});
   try {
@@ -169,7 +169,7 @@ export function mapAppServerItem(phase: 'started' | 'completed', item: Loose, li
     case 'mcpToolCall': {
       const name = `${text(item.server)}/${text(item.tool)}`;
       return phase === 'started'
-        ? [{ kind: 'tool', phase: 'call', toolId: id, name, summary: summarize(item.arguments, limits.summaryChars) }]
+        ? [{ kind: 'tool', phase: 'call', toolId: id, name, summary: summarize(item.arguments, limits.summaryChars), inputKey: inputKey(item.arguments) }]
         : [{ kind: 'tool', phase: 'result', toolId: id, name, summary: summarize(item.arguments, limits.summaryChars), isError: item.status !== 'completed', output: out(mcpResultText(item)) }];
     }
     case 'webSearch': return phase === 'completed' ? [{ kind: 'tool', phase: 'result', toolId: id, name: 'web search', summary: brief(text(item.query)) }] : [];
@@ -188,7 +188,7 @@ export async function runAppServerTurn(ctx: TurnContext, o: AppServerOptions): P
     // Its own diagnostics go to stderr; only warnings and errors are worth a line in the timeline, each once.
     const m = /\b(ERROR|WARN)\b\s+\S+:\s*(.*)$/.exec(line);
     if (m && !reported.has(m[2])) { reported.add(m[2]); ctx.emit({ kind: 'log', text: clip(m[2], o.limits.outputChars) }); }
-  }, { name: 'The app-server', env: { ...o.agentEnv('codex', [ctx.launch?.keyEnv]), ...codexEnv(ctx) } });
+  }, { name: 'The app-server', tailChars: o.limits.outputChars, stopGraceMs: o.stopGraceMs, env: { ...o.agentEnv('codex', [ctx.launch?.keyEnv]), ...codexEnv(ctx) } });
   let threadId = '';
   let turnId: string | null = null;
   let usage: Record<string, number> | undefined;
@@ -222,7 +222,9 @@ export async function runAppServerTurn(ctx: TurnContext, o: AppServerOptions): P
       case 'item/fileChange/requestApproval': {
         const change = fileChanges.get(text(params.itemId));
         const grant = change?.paths.length ? { keys: change.paths.map((p) => `file:${p}`), covers: `further changes to ${change.paths.length === 1 ? 'this file' : 'these files'} in this session: ${brief(change.paths.join(', '))}` } : undefined;
-        return { decision: decision(await ask(id, 'file change', brief(change?.summary || text(params.reason) || 'a file change'), grant, { paths: change?.paths })) };
+        const summary = brief(change?.summary || text(params.reason) || 'a file change');
+        if (ctx.floor?.('file change', summary, { paths: change?.paths })) return { decision: 'decline' };
+        return { decision: decision(await ask(id, 'file change', summary, grant, { paths: change?.paths })) };
       }
       case 'mcpServer/elicitation/request': {
         const meta = record(params._meta);
@@ -231,7 +233,10 @@ export async function runAppServerTurn(ctx: TurnContext, o: AppServerOptions): P
           const tool = text(meta.tool_name);
           const call = [...mcpCalls.values()].findLast((c) => text(c.server) === server && (!tool || text(c.tool) === tool) && (meta.tool_params === undefined || JSON.stringify(c.arguments) === JSON.stringify(meta.tool_params))) ?? {};
           // One-shot: the protocol documents no session scope for an MCP elicitation.
-          const allowed = (await ask(id, `${server}/${tool || text(call.tool) || 'tool'}`, summarize(meta.tool_params ?? call.arguments, o.limits.summaryChars), undefined, { input: meta.tool_params ?? call.arguments })).allow;
+          const name = `${server}/${tool || text(call.tool) || 'tool'}`;
+          const summary = summarize(meta.tool_params ?? call.arguments, o.limits.summaryChars);
+          const detail = { input: meta.tool_params ?? call.arguments };
+          const allowed = !ctx.floor?.(name, summary, detail) && (await ask(id, name, summary, undefined, detail)).allow;
           return { action: allowed ? 'accept' : 'decline', content: allowed ? {} : null, _meta: params._meta ?? null };
         }
         ctx.emit({ kind: 'log', text: `The MCP server ${text(params.serverName)} asked for input this app cannot show, so it was declined.` });

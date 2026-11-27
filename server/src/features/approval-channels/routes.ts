@@ -18,6 +18,7 @@ export function channelRoutes({ link, tokens, sent, api, audit, enabled, ping, p
   app.get('/api/approval-channels', (c) => c.json({ telegram: { ...link.status(), enabled: enabled(), problem: problem() } }));
 
   app.put('/api/approval-channels/telegram/token', async (c) => {
+    if (!here(c)) throw new HttpError('A Telegram bot is connected only on this computer, from the ERZA page.', 403);
     if (link.status().paired) throw new HttpError('Telegram is connected. Unpair it first, then save a new token.', 409);
     const token = link.parseToken((await readBody(c)).token);
     const me = await api.call<{ username?: string }>('getMe', {}, 0, token).catch(() => null);
@@ -29,6 +30,7 @@ export function channelRoutes({ link, tokens, sent, api, audit, enabled, ping, p
   });
 
   app.post('/api/approval-channels/telegram/pair', async (c) => {
+    if (!here(c)) throw new HttpError('A phone is paired to approve commands only on this computer, from the ERZA page.', 403);
     const made = link.startPairing();
     resume();
     note('telegram pairing started', 'code issued');

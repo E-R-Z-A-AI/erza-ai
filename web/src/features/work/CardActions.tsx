@@ -18,7 +18,7 @@ export function CardActions({ card, actions, picked, choices, compact }: { card:
       {isWaiting(card.status) && card.kind !== 'epic' && actions.full && <Button tone="quiet" onClick={() => actions.askOverride(card)}>Start anyway…</Button>}
       {card.status === 'blocked' && card.kind !== 'epic' && !card.blockedReason?.startsWith(WAITING_REASON) && <Button icon={Play} busy={doing} onClick={() => void actions.start(card)}>Try again</Button>}
       {card.status === 'in_review' && next && <Button icon={Forward} busy={doing} onClick={() => void actions.handOn(card)}>Hand to {next.name}</Button>}
-      {card.status === 'in_review' && <Button tone={!oldest || oldest === card.id ? 'primary' : 'default'} icon={Check} busy={doing} onClick={() => void actions.approve(card)}>Done</Button>}
+      {card.status === 'in_review' && <Button tone={!oldest || oldest === card.id ? 'primary' : 'default'} icon={Check} busy={doing} onClick={() => void actions.approve(card)}>Approve</Button>}
       {card.sessionIds.length > 0 && <Button tone="quiet" icon={ArrowRight} onClick={() => actions.openSession(card)}>Chat</Button>}
       {(card.status === 'done' || card.status === 'in_review' || card.status === 'blocked') && <Button tone="quiet" icon={RotateCcw} onClick={() => void actions.moveTo(card, 'todo')}>Back to to do</Button>}
     </div>

@@ -7,5 +7,5 @@ export const lifecycleAccess: AccessTable = {
   'GET /api/lifecycle/update': { action: 'lifecycle.read' },
   'POST /api/lifecycle/update': { action: 'lifecycle.change' },
   'GET /api/lifecycle/version': { action: 'lifecycle.read' },
-  'GET /api/lifecycle/structured-dump': { action: 'lifecycle.change' },
+  'POST /api/lifecycle/structured-dump': { action: 'lifecycle.change' },
 };

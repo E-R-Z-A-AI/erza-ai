@@ -27,15 +27,15 @@ test('an approval card says what happens, takes a note, answers once and reports
   const card = page.getByRole('article', { name: 'Send the weekly note to the team?' });
   await expect(card).toBeVisible({ timeout: 60_000 });
   await expect(card).toContainText('Weekly note');
-  await expect(card).toContainText('If you approve');
+  await expect(card).toContainText('If you allow');
   await expect(card).toContainText('If you reject');
   await expect(card).toContainText('The workflow stops at this step until you decide.');
   await expect(card.getByText('Acts outside ERZA')).toHaveCount(0);
 
   await card.getByLabel('Note (optional)').fill('looks fine');
-  await card.getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(card.getByRole('status')).toContainText('Approved. The workflow continues');
-  await expect(card.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(card.getByRole('status')).toContainText('Allowed. The workflow continues');
+  await expect(card.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0);
   await expect.poll(async () => (await status(page, runId)).status).toBe('finished');
   expect((await status(page, runId)).values.note).toBe('looks fine');
   expect(errors).toEqual([]);
@@ -47,8 +47,8 @@ test('Reject works from Home, and a second answer is refused', async ({ page }) 
   const card = page.getByRole('article', { name: 'Publish the draft?' });
   await expect(card).toBeVisible({ timeout: 60_000 });
   const { approvals } = await call(page, 'get', `/api/workflow-runs/${runId}/approvals`);
-  await card.getByRole('button', { name: 'Reject', exact: true }).click();
-  await expect(card.getByRole('status')).toContainText('Rejected');
+  await card.getByRole('button', { name: 'Deny', exact: true }).click();
+  await expect(card.getByRole('status')).toContainText('Denied');
   await expect.poll(async () => (await status(page, runId)).status).toBe('finished');
   const again = await page.request.post(`/api/workflow-runs/${runId}/interrupts/${approvals[0].interruptId}`, { headers: (await import('./token.ts')).signedIn(), data: { decision: 'approve' } });
   expect(again.status()).toBe(409);
@@ -73,7 +73,7 @@ test('a risky approval is marked plainly, and the card fits a phone', async ({ p
   const box = await card.boundingBox();
   expect(box!.width).toBeLessThanOrEqual(390);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
-  await card.getByRole('button', { name: 'Approve', exact: true }).focus();
-  await expect(card.getByRole('button', { name: 'Approve', exact: true })).toBeFocused();
+  await card.getByRole('button', { name: 'Allow', exact: true }).focus();
+  await expect(card.getByRole('button', { name: 'Allow', exact: true })).toBeFocused();
   await call(page, 'post', `/api/workflow-runs/${runId}/cancel`, {});
 });

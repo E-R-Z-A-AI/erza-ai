@@ -43,4 +43,14 @@ describe('git.integrate abuse', () => {
     expect(asked).toEqual([[{ branch: 'card/run-parent-r-item', from: 'card/run-parent-r' }, false, 'item']]);
     await expect(copy({ runId: 'orphan', project, item: { index: 0, label: null, parallel: true }, name: 'n' })).rejects.toThrow(/needs the run that started the item/);
   }, 60_000);
+
+  it('a merge releases the item copy; a check, a conflict or an undo does not', async () => {
+    const released: string[] = [];
+    const w = integrateWorld({ releaseMerged: async (id: string) => { released.push(id); return 1; } });
+    await w.integrate('item-a', 'check');
+    await w.integrate('item-b', 'merge');
+    await w.integrate('item-a', 'merge');
+    await w.integrate('item-b', 'undo');
+    expect(released).toEqual(['item-b']);
+  }, 60_000);
 });

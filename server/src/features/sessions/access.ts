@@ -19,6 +19,7 @@ export const sessionsAccess: AccessTable = {
   'POST /api/sessions/:sid/compact': { action: 'sessions.change' },
   'POST /api/sessions/:sid/handoff': { action: 'sessions.change' },
   'GET /api/sessions/:sid/handoff-record': { action: 'sessions.read' },
+  'GET /api/projects/:id/handoff-records': { action: 'sessions.read' },
   'POST /api/sessions/:sid/decisions': { action: 'sessions.change' },
   'POST /api/projects/:id/tools/record-decision': { action: 'tools.call' },
   'GET /api/sessions/:sid/stream': { action: 'sessions.read' },

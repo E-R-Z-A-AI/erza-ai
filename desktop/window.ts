@@ -10,14 +10,14 @@ export function openOutside(url: string): void {
   if (/^https:\/\//i.test(url)) void shell.openExternal(url);
 }
 
-// Microphone for voice on ERZA's own page; every other permission is refused.
+// Microphone for voice and desktop notifications on ERZA's own page; every other permission is refused.
 export function guardSession(session: Session, origin: () => string | null): void {
   const own = (url: string | undefined) => !!url && originOf(url) === origin();
   session.setPermissionRequestHandler((_contents, permission, done, details) => {
     const audioOnly = permission === 'media' && ((details as { mediaTypes?: string[] }).mediaTypes ?? []).every((t) => t === 'audio');
-    done(audioOnly && own(details.requestingUrl));
+    done((audioOnly || permission === 'notifications') && own(details.requestingUrl));
   });
-  session.setPermissionCheckHandler((_contents, permission, requestingOrigin) => permission === 'media' && originOf(requestingOrigin) === origin());
+  session.setPermissionCheckHandler((_contents, permission, requestingOrigin) => (permission === 'media' || permission === 'notifications') && originOf(requestingOrigin) === origin());
 }
 
 export function createWindow(place: WindowPlace | null, preload: string, icon: string, origin: () => string | null): BrowserWindow {

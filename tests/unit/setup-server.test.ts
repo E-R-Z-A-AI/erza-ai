@@ -234,20 +234,22 @@ describe('setup routes', () => {
   });
 });
 
+const REGISTRY = 'https://registry.npmjs.org/';
+
 describe('downloading a missing agent program', () => {
   const lock = (root: string, resolved: string, integrity: string) => fs.writeFileSync(path.join(root, 'package-lock.json'), JSON.stringify({ packages: { 'node_modules/@openai/codex-win32-x64': { version: '1.2.3', resolved, integrity } } }));
   const untar = (_a: string, into: string) => { fs.mkdirSync(path.join(into, 'package'), { recursive: true }); fs.writeFileSync(path.join(into, 'package', 'package.json'), '{}'); };
 
   it('offers only the version, registry address and sha512 the lockfile pins', () => {
     const root = tempDir('pin');
-    expect(downloadOffer(root, 'codex')).toBeNull();
+    expect(downloadOffer(root, 'codex', REGISTRY)).toBeNull();
     lock(root, 'https://registry.npmjs.org/@openai/codex/-/codex-1.2.3-win32-x64.tgz', 'sha512-abc');
-    expect(downloadOffer(root, 'codex')).toEqual({ package: '@openai/codex-win32-x64', version: '1.2.3', url: 'https://registry.npmjs.org/@openai/codex/-/codex-1.2.3-win32-x64.tgz', integrity: 'sha512-abc', target: path.join(root, 'node_modules', '@openai', 'codex-win32-x64') });
+    expect(downloadOffer(root, 'codex', REGISTRY)).toEqual({ package: '@openai/codex-win32-x64', version: '1.2.3', url: 'https://registry.npmjs.org/@openai/codex/-/codex-1.2.3-win32-x64.tgz', integrity: 'sha512-abc', target: path.join(root, 'node_modules', '@openai', 'codex-win32-x64') });
     lock(root, 'https://evil.example/codex.tgz', 'sha512-abc');
-    expect(downloadOffer(root, 'codex')).toBeNull();
+    expect(downloadOffer(root, 'codex', REGISTRY)).toBeNull();
     lock(root, 'https://registry.npmjs.org/x.tgz', 'sha1-abc');
-    expect(downloadOffer(root, 'codex')).toBeNull();
-    expect(downloadOffer(root, 'notepad')).toBeNull();
+    expect(downloadOffer(root, 'codex', REGISTRY)).toBeNull();
+    expect(downloadOffer(root, 'notepad', REGISTRY)).toBeNull();
   });
 
   it('installs a checked package where the SDK looks, and refuses one whose checksum differs, leaving nothing', async () => {

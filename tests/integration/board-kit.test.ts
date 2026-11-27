@@ -165,7 +165,7 @@ describe('the kit-task migration', () => {
     try {
       await migrate(db, 'board', BOARD_MIGRATIONS.slice(0, 1));
       await db.run(`INSERT INTO board_card (id, project_id, number, title, status, position, created_at, updated_at, scope_kind, scope_id) VALUES ('a', 'p', 1, 'Old', 'todo', 1, 'x', 'x', 'k', 'i')`);
-      expect((await migrate(db, 'board', BOARD_MIGRATIONS)).applied).toEqual(['002-board-kit-task', '003-board-waiting-stays-todo', '004-board-epic', '005-board-gate', '006-board-kit-removed', '007-board-proposals']);
+      expect((await migrate(db, 'board', BOARD_MIGRATIONS)).applied).toEqual(['002-board-kit-task', '003-board-waiting-stays-todo', '004-board-epic', '005-board-gate', '006-board-kit-removed', '007-board-proposals', '008-board-kit-task-unique']);
       await db.run(`INSERT INTO board_card (id, project_id, number, title, status, position, created_at, updated_at, scope_kind, scope_id) VALUES ('b', 'p', 2, 'New', 'todo', 2, 'x', 'x', 'k', 'i')`);
       const rows = await db.query<{ id: string; links: unknown }>('SELECT id, links FROM board_card ORDER BY id');
       expect(rows.map((r) => r.links)).toEqual([{ files: [], branch: null, task: null }, { files: [], branch: null, task: null }]);
@@ -184,6 +184,19 @@ describe('the waiting migration', () => {
       await row('f', 2, 'The session failed');
       await migrate(db, 'board', BOARD_MIGRATIONS);
       expect(await db.query('SELECT id, status, blocked_reason AS reason FROM board_card ORDER BY id')).toEqual([{ id: 'f', status: 'blocked', reason: 'The session failed' }, { id: 'w', status: 'todo', reason: null }]);
+    } finally { await db.close(); }
+  }, 60_000);
+
+  it('keeps the oldest card on a task two cards already shared and makes the link unique', async () => {
+    const db = await openPglite(path.join(tempDir('board-dup-db'), 'db'));
+    try {
+      await migrate(db, 'board', BOARD_MIGRATIONS.slice(0, 7));
+      const row = (id: string, n: number) => db.run(`INSERT INTO board_card (id, project_id, number, title, status, links, position, created_at, updated_at, scope_kind, scope_id) VALUES ('${id}', 'p', ${n}, 'T', 'todo', '{"files":[],"branch":null,"task":"S-001/T-001"}'::jsonb, ${n}, 'x', 'x', 'k', 'i')`);
+      await row('a', 1);
+      await row('b', 2);
+      await migrate(db, 'board', BOARD_MIGRATIONS);
+      expect(await db.query("SELECT id, links->>'task' AS task FROM board_card ORDER BY id")).toEqual([{ id: 'a', task: 'S-001/T-001' }, { id: 'b', task: null }]);
+      await expect(row('c', 3)).rejects.toThrow();
     } finally { await db.close(); }
   }, 60_000);
 });

@@ -12,7 +12,7 @@ export function FullAccess({ project, onChanged, via }: { project: ProjectListIt
   const save = async (value: boolean) => {
     setBusy(true); setError(null);
     try {
-      await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { fullAccess: value }, headers: viaHeaders(via) });
+      await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { fullAccess: value, confirmDangerous: value }, headers: viaHeaders(via) });
       setConfirm(false);
       onChanged();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }

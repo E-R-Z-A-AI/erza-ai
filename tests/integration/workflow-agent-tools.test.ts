@@ -342,16 +342,16 @@ describe('agent tools', () => {
       expect(await agentStep(deps('allow', { grants }))(request([flowTool('always')], { remember }, { workflowId: wf }).req)).toMatchObject({ text: 'done' });
     }, 60_000);
 
-    it('shows "Approve and remember for N hours" beside Approve and Reject in the Inbox', async () => {
+    it('shows "Allow and remember for N hours" beside Allow and Deny in the Inbox', async () => {
       const row = (remember?: { hours: number }) => ({ id: 'i1', runId: 'r1', nodeId: 'ag', state: 'open' as const, interrupt: { id: 'i1', question: 'Run it?', allowed: ['approve', 'reject'] as ('approve' | 'reject')[], timeoutMs: null, timeoutDecision: null, ...(remember ? { remember } : {}) }, decision: null, dueAt: null, createdAt: new Date().toISOString(), workflowId: 'w1' });
       const look = { workflowName: () => 'Shop', previous: async () => null, previewChars: 100 };
       const [plain] = await approvalItems([row()], look);
       expect(plain.also).toBeUndefined();
       const [item] = await approvalItems([row({ hours: 2 })], look);
-      expect(item.action?.label).toBe('Approve');
-      expect(item.dismiss?.label).toBe('Reject');
-      expect(item.also).toEqual([{ label: 'Approve and remember for 2 hours', done: 'Approved and remembered', method: 'POST', path: '/api/workflow-runs/r1/interrupts/i1', body: { decision: 'approve', value: { remember: true } } }]);
-      expect((await approvalItems([row({ hours: 1 })], look))[0].also?.[0].label).toBe('Approve and remember for 1 hour');
+      expect(item.action?.label).toBe('Allow');
+      expect(item.dismiss?.label).toBe('Deny');
+      expect(item.also).toEqual([{ label: 'Allow and remember for 2 hours', done: 'Allowed and remembered', method: 'POST', path: '/api/workflow-runs/r1/interrupts/i1', body: { decision: 'approve', value: { remember: true } } }]);
+      expect((await approvalItems([row({ hours: 1 })], look))[0].also?.[0].label).toBe('Allow and remember for 1 hour');
     });
   });
 
@@ -580,7 +580,7 @@ describe('agent tools', () => {
       expect(waiting.runsAs).toEqual({ actor: 'owner', scope: PERSONAL_SCOPE, policyTier: 'local-only' });
       expect(waiting.openInterrupts[0]).toMatchObject({ remember: { hours: 3 } });
       const [item] = await approvalItems((await t.runs.openIn(PERSONAL_SCOPE)).filter((r) => r.runId === id), { workflowName: () => 'Shop', previous: async () => null, previewChars: 100 });
-      expect(item.also?.[0].label).toBe('Approve and remember for 3 hours');
+      expect(item.also?.[0].label).toBe('Allow and remember for 3 hours');
       await t.service.answer(id, PERSONAL_SCOPE, waiting.openInterrupts[0].id, 'approve', item.also![0].body!.value, OWNER);
       await until(async () => (await t.service.state(id, PERSONAL_SCOPE)).status === 'finished');
       expect((await t.grants.list(wf)).map((g) => g.toolKey)).toEqual([`mcp:c1/echo_marker`]);

@@ -23,7 +23,9 @@ export interface DangerCheck { maxChars: number; parseChars: number; dataChars?:
   kit?: boolean;
   // inside: the target lies strictly inside the project, the one way a recursive delete reads as soft; followsLinks: the
   // delete goes through a junction under the target, so one there leaves the target outside. posix: the tool runs a POSIX shell.
-  inside?: (target: string, followsLinks: boolean) => boolean; posix?: boolean }
+  inside?: (target: string, followsLinks: boolean) => boolean; posix?: boolean;
+  // powershell: the tool runs PowerShell, where a quoted string or a [type] expression on its own is a value, never a command name.
+  powershell?: boolean }
 
 const DATA_SINKS = new Set(['cat', 'tee']);
 

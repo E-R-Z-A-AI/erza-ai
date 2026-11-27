@@ -21,7 +21,7 @@ describe('study mode with every tier allowed and logged', () => {
   async function run(study: boolean): Promise<string[]> {
     const app = makeApp({ ACC_GUARD_BREAKER_REFUSALS: '0' }, [asker]);
     const p = (await app.json<{ project: { id: string } }>('/api/projects', { method: 'POST', body: { name: 'Study' } })).body.project;
-    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: ALL } });
+    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: ALL } });
     const r = app.sessions.create(app.registry.get(p.id)!, 'claude', 'go', undefined, study ? { study: true } : {});
     await waitFor(async () => { const s = app.sessions.get(r.id)!; return !['starting', 'running', 'awaiting-approval'].includes(s.status) && s; }, 20_000);
     return [...answers];

@@ -1,6 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
-import { flag, int, list, type ConfigContext } from './parse.ts';
+import { flag, int, list, note, type ConfigContext } from './parse.ts';
 
 export interface IsolationConfig {
   agentToolFileBytes: number;
@@ -21,6 +21,11 @@ export interface IsolationConfig {
   isolationSlugChars: number;
   isolationCarryMaxFiles: number;
   isolationCarryFileBytes: number;
+  isolationSeedDirs: string[];
+  isolationSeedSkipDirs: string[];
+  isolationSeedDepth: number;
+  isolationSeedMaxFiles: number;
+  isolationSeedMaxBytes: number;
   restoreDir: string;
   restoreSkipDirs: string[];
   restoreMaxFiles: number;
@@ -82,6 +87,11 @@ export function isolationConfig(env: NodeJS.ProcessEnv, { dataDir, artifactSkipD
     isolationSlugChars: int(env, 'ACC_ISOLATION_SLUG_CHARS', 40),
     isolationCarryMaxFiles: int(env, 'ACC_ISOLATION_CARRY_MAX_FILES', 2000),
     isolationCarryFileBytes: int(env, 'ACC_ISOLATION_CARRY_FILE_BYTES', 5_000_000),
+    isolationSeedDirs: list(env.ACC_ISOLATION_SEED_DIRS),
+    isolationSeedSkipDirs: env.ACC_ISOLATION_SEED_SKIP_DIRS === undefined ? ['.git', 'node_modules'] : list(env.ACC_ISOLATION_SEED_SKIP_DIRS),
+    isolationSeedDepth: int(env, 'ACC_ISOLATION_SEED_DEPTH', 8),
+    isolationSeedMaxFiles: int(env, 'ACC_ISOLATION_SEED_MAX_FILES', 20_000),
+    isolationSeedMaxBytes: int(env, 'ACC_ISOLATION_SEED_MAX_BYTES', 500_000_000),
     restoreDir: env.ACC_RESTORE_DIR ?? path.join(dataDir, 'restore-points'),
     restoreSkipDirs: env.ACC_RESTORE_SKIP_DIRS === undefined ? artifactSkipDirs : list(env.ACC_RESTORE_SKIP_DIRS),
     restoreMaxFiles: int(env, 'ACC_RESTORE_MAX_FILES', 20_000),

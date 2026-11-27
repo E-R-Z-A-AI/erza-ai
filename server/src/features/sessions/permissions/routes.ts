@@ -99,7 +99,7 @@ export function permissionsRoutes(deps: Deps): Hono {
       const found = screenRequest(r.tool, cmd ?? r.paths?.[0] ?? r.tool, detail, project.path, config, { strict: r.unattended, ...(r.unattended ? { gate: { written: new WrittenPaths() } } : {}) });
       const policy: ApprovalPolicy | undefined = project.approvalPolicy;
       const { step, trail } = evaluateRequest(requestProbes({
-        tool: r.tool, tier, command: cmd, danger: found, unattended: r.unattended, denies: r.denies as never, servers: [], policy,
+        tool: r.tool, tier, command: cmd, danger: found, unattended: r.unattended, auto: project.autonomy !== undefined && !r.unattended, denies: r.denies as never, servers: [], policy,
         rule: (x) => rules.match(project.id, x, project.path), offer: undefined, granted: () => false,
         trusted: project.trustedScripts === true, kit: cmd !== undefined && isKitCommand(cmd, project.path),
       }), 'request');

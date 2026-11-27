@@ -90,7 +90,7 @@ describe('AskUserQuestion', () => {
     delete got.decision;
     const app = makeApp({}, [agent]);
     const { p, id } = await begin(app);
-    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: { read: 'allow-logged' } } });
+    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { read: 'allow-logged' } } });
     const ask = await pending(app, id);
     expect((await app.json(`/api/sessions/${id}/approvals/${ask.approvalId}`, { method: 'POST', body: { decision: 'deny' } })).status).toBe(200);
     await settled(app, id);

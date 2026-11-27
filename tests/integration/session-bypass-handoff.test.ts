@@ -92,7 +92,7 @@ describe('bypass-permission modes', () => {
     const p = (await app.json<{ project: { id: string } }>('/api/projects', { method: 'POST', body: { path: plainRepo('codex-full') } })).body.project;
     const body = { projectId: p.id, provider: 'codex', prompt: 'policy', mode: 'danger-full-access', confirmDangerous: true };
     expect((await app.json('/api/sessions', { method: 'POST', body })).status).toBe(409);
-    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { fullAccess: true } });
+    await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, fullAccess: true } });
     const id = (await app.json<SessionCreatedResponse>('/api/sessions', { method: 'POST', body })).body.session.id;
     const done = await finished(app, id);
     expect(done.events.find((e) => e.kind === 'text')).toMatchObject({ text: 'policy never danger-full-access' });

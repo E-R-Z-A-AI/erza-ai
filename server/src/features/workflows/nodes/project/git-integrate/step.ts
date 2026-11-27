@@ -3,7 +3,8 @@ import type { IntegrateMode } from '../../../engine/project-port.ts';
 import { projectOf, textOf } from '../shared.ts';
 
 export const step: StepExecutor = {
-  idempotent: false, step: 'project',
+  // Merging a branch already inside the run's branch changes nothing; only undo is not repeatable.
+  idempotent: false, idempotentFor: (node) => cfg<{ mode?: IntegrateMode }>(node).mode !== 'undo', step: 'project',
   run: async (ctx) => {
     const c = cfg<{ branch: unknown; mode?: IntegrateMode; output: string }>(ctx.node);
     const { project, projectId } = projectOf(ctx);

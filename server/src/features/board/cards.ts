@@ -164,7 +164,7 @@ export class CardStore {
   attach(...args: Parameters<Lifecycle['attach']>): ReturnType<Lifecycle['attach']> { return this.lifecycle.attach(...args); }
   markDone(...args: Parameters<Lifecycle['markDone']>): ReturnType<Lifecycle['markDone']> { return this.lifecycle.markDone(...args); }
 
-  async remove(scope: Scope, projectId: string, id: string): Promise<void> {
+  async remove(scope: Scope, projectId: string, id: string, confirmDependents = false): Promise<void> {
     await this.ctx.db.guard(projectId);
     const db = await this.ctx.db.open();
     await db.transaction(async (tx) => {
@@ -172,6 +172,8 @@ export class CardStore {
       if (!card) throw new HttpError('No such card in this project.', 404);
       if (card.sessionIds.some((s) => this.ctx.active(s))) throw new HttpError('A session is working on this card. Stop it first.', 409);
       if (card.kind === 'epic' && Number((await tx.query<{ n: number }>('SELECT count(*)::int AS n FROM board_card WHERE parent_id = $1', [id]))[0].n) > 0) throw new HttpError('This epic still has cards. Move or remove them first.', 409);
+      const waiting = Number((await tx.query<{ n: number }>("SELECT count(*)::int AS n FROM board_dependency d JOIN board_card w ON w.id = d.card_id WHERE d.blocked_by = $1 AND w.status <> 'done'", [id]))[0].n);
+      if (waiting && !confirmDependents) throw new HttpError(`${waiting} card${waiting === 1 ? ' waits' : 's wait'} for this one. Removing it frees them to start. Remove it anyway?`, 409, 'has-dependents');
       await tx.run('UPDATE board_card SET parent_id = NULL WHERE parent_id = $1', [id]);
       await tx.run('DELETE FROM board_card WHERE id = $1', [id]);
       if (card.links.task) await tx.run('INSERT INTO board_kit_removed (project_id, task) VALUES ($1, $2) ON CONFLICT DO NOTHING', [projectId, card.links.task]);

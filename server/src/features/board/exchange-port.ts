@@ -48,6 +48,7 @@ export function workExchangePort(board: Board, cfg: BoardConfig & Pick<AgileConf
     comments: (cardId, after, limit) => board.activity.page(cardId, after, limit),
     announce: (projectId, cardId, status) => board.announce(projectId, cardId, status),
     settle: async (projectId, id, to, reason) => {
+      await board.idle();
       if (!(SETTLES as readonly string[]).includes(to)) throw new HttpError('A card is never moved to In progress or Done this way.', 403);
       const card = await cards.get(PERSONAL_SCOPE, projectId, id);
       if (!card) throw new HttpError('No such card in this project.', 404);

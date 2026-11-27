@@ -6,6 +6,7 @@ import type { Subscribers } from './subscribers.ts';
 export class InboxTrigger {
   private seen: Set<string> | null = null;
   private timer: NodeJS.Timeout | null = null;
+  private checking = false;
   private readonly gate: IdleGate;
   private readonly subscribers: Subscribers;
   private readonly read: () => Promise<InboxResponse>;
@@ -25,6 +26,12 @@ export class InboxTrigger {
   stop(): void { if (this.timer) clearInterval(this.timer); this.timer = null; }
 
   async check(): Promise<void> {
+    if (this.checking) return;
+    this.checking = true;
+    try { await this.look(); } finally { this.checking = false; }
+  }
+
+  private async look(): Promise<void> {
     const listening = await this.subscribers.of('trigger.inbox');
     if (!listening.length) { this.seen = null; this.gate.poke(); return; }
     if (!this.gate.due()) return;

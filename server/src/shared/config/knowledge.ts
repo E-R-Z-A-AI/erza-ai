@@ -53,6 +53,7 @@ export interface KnowledgeConfig {
   handoffContextChars: number;
   handoffRecordChars: number;
   handoffRecordFiles: number;
+  handoffRecordsListed: number;
   handoffAgentDecisions: number;
   acpCommandsMax: number;
   acpCommandNameChars: number;
@@ -196,6 +197,7 @@ export function knowledgeConfig(env: NodeJS.ProcessEnv, { dataDir }: ConfigConte
     handoffContextChars: int(env, 'ACC_HANDOFF_CONTEXT_CHARS', 12_000),
     handoffRecordChars: int(env, 'ACC_HANDOFF_RECORD_CHARS', 2_000),
     handoffRecordFiles: int(env, 'ACC_HANDOFF_RECORD_FILES', 20),
+    handoffRecordsListed: int(env, 'ACC_HANDOFF_RECORDS_LISTED', 8),
     handoffAgentDecisions: int(env, 'ACC_HANDOFF_AGENT_DECISIONS', 30),
     acpCommandsMax: int(env, 'ACC_ACP_COMMANDS_MAX', 100),
     acpCommandNameChars: int(env, 'ACC_ACP_COMMAND_NAME_CHARS', 64),

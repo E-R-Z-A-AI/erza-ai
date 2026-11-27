@@ -1,5 +1,5 @@
 import { PERMIT_PREFIX } from '../../permissions/permit.ts';
-import type { ValidationIssue, WorkflowDefinition, WorkflowVersion } from '../../../../../../contracts/workflows.ts';
+import type { ValidationIssue, WorkflowNode, WorkflowDefinition, WorkflowVersion } from '../../../../../../contracts/workflows.ts';
 import { validateWorkflow } from '../../validate.ts';
 import { attempt, message } from '../attempts.ts';
 import { evaluatorFor } from '../conditions.ts';
@@ -16,6 +16,7 @@ import { wakes } from '../waits.ts';
 import { APP_EXECUTORS } from '../executors.ts';
 import { costOf, decide, tokensOf, isIdempotent, type Outcome } from '../steps.ts';
 
+const errorRoute = (node: WorkflowNode): string | null => (node.onError === 'continue' ? 'next' : typeof node.onError === 'object' ? node.onError.route : null);
 const BILLED = new Set(['model', 'runtime', 'agent']);
 // The workflow's own wait, never above the configured maximum; absent uses the configured default.
 const approvalWait = (minutes: number | undefined, l: EngineLimits): { approvalWaitMs?: number } => {
@@ -211,8 +212,12 @@ export class OwnRunner implements EnginePort {
     if (!exec) { await this.fail(run.id, `${node.id}: this engine has no step for "${node.type}".`); return false; }
     if (left && !isIdempotent(exec, node)) {
       const failure = `${node.id}: it was under way when the process stopped and may have run, so it was not repeated.`;
-      await this.runs.commit(run.id, { steps: [{ visit: vars.visits, attempt: left.attempt, nodeId: node.id, state: 'failed', error: failure }], finish: { status: 'failed', failure } });
-      return false;
+      const route = errorRoute(node);
+      const row = { visit: vars.visits, attempt: left.attempt, nodeId: node.id, state: 'failed' as const, error: failure };
+      if (!route) { await this.runs.commit(run.id, { steps: [row], finish: { status: 'failed', failure } }); return false; }
+      routeError(graph.def, vars, node, errorPayload(node, failure, left.attempt, this.limits.errorChars, new Date()));
+      follow(graph, vars, node.id, route);
+      return this.runs.commit(run.id, { vars, steps: [row] });
     }
     const visit = vars.visits;
     const started = Date.now();
@@ -225,7 +230,7 @@ export class OwnRunner implements EnginePort {
     if (r.stopped) return false;
     const { outcome, work, error, used, handle } = r;
     if (!outcome) {
-      const route = node.onError === 'continue' ? 'next' : typeof node.onError === 'object' ? node.onError.route : null;
+      const route = errorRoute(node);
       if (!route) { await this.fail(run.id, named(node.id, error)); return false; }
       routeError(graph.def, vars, node, errorPayload(node, error, used, this.limits.errorChars, new Date()));
       follow(graph, vars, node.id, route);

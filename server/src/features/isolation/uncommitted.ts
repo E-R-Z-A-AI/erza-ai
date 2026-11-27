@@ -29,10 +29,12 @@ export async function carryUncommitted(git: Git, config: Config, repo: string, c
     if (path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..') || isProtected(rel, repo, config.protectedPaths)) { out.left.push(rel); continue; }
     const stat = fs.lstatSync(from, { throwIfNoEntry: false });
     if (stat && (!stat.isFile() || stat.size > config.isolationCarryFileBytes)) { out.left.push(rel); continue; }
-    if (stat) fs.mkdirSync(path.dirname(to), { recursive: true });
-    const dir = fs.existsSync(path.dirname(to)) ? fs.realpathSync(path.dirname(to)) : null;
-    if (!dir) continue;
-    if (!isWithin(realCopy, dir)) { out.left.push(rel); continue; }
+    const parent = path.dirname(to);
+    let probe = parent;
+    while (!fs.existsSync(probe)) probe = path.dirname(probe);
+    if (!isWithin(realCopy, fs.realpathSync(probe))) { out.left.push(rel); continue; }
+    if (stat) fs.mkdirSync(parent, { recursive: true });
+    else if (!fs.existsSync(parent)) continue;
     if (stat) fs.copyFileSync(from, to); else fs.rmSync(to, { force: true });
     out.copied++;
   }

@@ -32,7 +32,7 @@ export function SessionCard({ projectId, sessionId, onGo }: { projectId: string;
       <Bidi as="p" className="text-body text-ink">{item.text}</Bidi>
       {error && <p role="alert" className="text-note text-bad">{error}</p>}
       <div className="flex flex-wrap gap-1.5">
-        {status === 'in_review' && <Button tone="primary" icon={Check} busy={busy === 'done'} onClick={() => void set('done')}>Mark done</Button>}
+        {status === 'in_review' && <Button tone="primary" icon={Check} busy={busy === 'done'} onClick={() => void set('done')}>Approve</Button>}
         {(status === 'in_review' || status === 'blocked' || status === 'done') && <Button tone="quiet" icon={RotateCcw} busy={busy === 'todo'} onClick={() => void set('todo')}>Back to to do</Button>}
         {onGo && <Button tone="quiet" icon={KanbanSquare} onClick={() => onGo('work')}>Board</Button>}
       </div>

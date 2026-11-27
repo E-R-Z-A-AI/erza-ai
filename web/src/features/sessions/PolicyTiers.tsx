@@ -17,7 +17,7 @@ export function PolicyTiers({ project, onChanged, via }: { project: ProjectListI
   const save = async (tier: RiskTier, rule: ApprovalRule) => {
     setBusy(tier); setError(null);
     try {
-      await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { approvalPolicy: { ...policy, [tier]: rule } }, headers: viaHeaders(via) });
+      await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { approvalPolicy: { ...policy, [tier]: rule }, confirmDangerous: rule === 'allow-logged' }, headers: viaHeaders(via) });
       setConfirm(null);
       onChanged();
     } catch (e) { setError((e as Error).message); } finally { setBusy(null); }

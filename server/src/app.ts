@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { readText } from './shared/paths.ts';
 import fs from 'node:fs';
 import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -19,13 +20,13 @@ import { ApprovalStore, commandVerdict, evidenceReader, evidenceRoutes, sessionF
 import { AuditLog, auditRoutes } from './features/audit/index.ts';
 import { ActivityReader, createApprovalChannels, type ApprovalChannels } from './features/approval-channels/index.ts';
 import { createOwnerChat } from './features/owner-chat/index.ts';
-import { detectHarness, GATE_COMMAND_RULES, harnessRoutes, kitUpdates, OperationRunner, watchReportRefresh } from './features/harness/index.ts';
+import { detectHarness, GATE_COMMAND_RULES, harnessRoutes, kitUpdates, OperationRunner, runWorkflowArgs, watchReportRefresh } from './features/harness/index.ts';
 import { guideRoutes } from './features/guide/index.ts';
 import { homeRoutes } from './features/home/index.ts';
 import { readHeadSha } from './shared/git-head.ts';
 import { EventBus, HeadWatcher, eventRoutes } from './features/events/index.ts';
 import { InboxMarks, InboxNotes, inboxReader, inboxRoutes, type InboxRouteDeps } from './features/inbox/index.ts';
-import { integratedIn, integrator, Isolation, isolationRoutes, withIsolation } from './features/isolation/index.ts';
+import { changedSinceBase, integratedIn, integrator, Isolation, isolationRoutes, withIsolation } from './features/isolation/index.ts';
 import { dataGuardRoutes } from './features/data-guard/index.ts';
 import { EXECUTOR_RUNTIME, Executor, checkMcpCall, checkReadPaths, codeReadAllowed, executorRoutes, mcpProxyRoutes, proxySpecs, withExecutor } from './features/executor/index.ts';
 import { sandboxProblem } from './shared/docker.ts';
@@ -67,7 +68,7 @@ import type { AssistantRouteResponse, PersonaDeniable, SessionRecord, SkillOrigi
 import type { Config } from './shared/config.ts';
 import { triggerSwitchedOff } from './shared/config/workflow-triggers.ts';
 import { refreshPath, registryPaths, resolveExecutable } from './shared/executables.ts';
-import { HttpError } from './shared/http.ts';
+import { BODY_LIMIT_KEY, HttpError } from './shared/http.ts';
 import { byPersonHere, cookieAuthed, guard, TOKEN_HEADER } from './shared/security.ts';
 import { KeyVault } from './shared/vault.ts';
 import { authorise, capabilityRoutes, limitsRoutes, LocalIdentity, localOwner, OwnerAuthoriser, PERSONAL_SCOPE, SecretVault, PolicyStore } from './features/access/index.ts';
@@ -83,7 +84,7 @@ import { DAY_MS } from './shared/time.ts';
 import { DatabaseProviders } from './shared/infrastructure/database/index.ts';
 import { BackgroundService, BackgroundStore, backgroundRoutes } from './features/background/index.ts';
 import { GraphReader, graphMapRoutes, graphSource, graphToolRoutes, GraphService } from './features/graph/index.ts';
-import { Board, boardRoutes, proposalInboxItems, SmartWatch, type SmartDeps, type SmartRole, CardStarts, legacyItemRoutes, workExchangePort } from './features/board/index.ts';
+import { Board, boardRoutes, proposalInboxItems, SmartWatch, type SmartDeps, type SmartRole, CardStarts, legacyItemRoutes, workExchangePort, readyReport } from './features/board/index.ts';
 import { agileRoutes, cardChecker, createAgile, createRituals, chartRoutes, ChartsService, estimateRoutes, exchangeRoutes, GateService, guardStopsOf, iterationRoutes, ritualRoutes, SpecFiles, type Agile, type EstimateModel, type Rituals } from './features/agile/index.ts';
 import { SampleWorkspace, sampleRoutes } from './features/sample/index.ts';
 import { improvementDataOf, ImprovementService, ImprovementStore, improvementRoutes } from './features/improvement/index.ts';
@@ -251,6 +252,7 @@ export function createServices(config: Config, store: Store, providers: Provider
   sessions.setFullAccess((projectId) => registry.get(projectId)?.fullAccess === true);
   sessions.setRunUnreadable((projectId) => registry.get(projectId)?.runUnreadable === true);
   sessions.setUnattendedAllow((projectId) => registry.get(projectId)?.unattendedAllow ?? []);
+  sessions.setAutonomy((projectId) => registry.get(projectId)?.autonomy);
   sessions.setUnattendedWait((projectId) => config.workflowUnattendedWait && registry.get(projectId)?.unattendedWait === true);
   const personas = new PersonaStore(store, config);
   const personaDirectory = new PersonaDirectory(personas, config, new PersonaPlacements(store));
@@ -423,6 +425,7 @@ export function createServices(config: Config, store: Store, providers: Provider
   // Its own instance: a person's Start-anyway pass never lets a workflow past a limit.
   let workStarts: CardStarts | undefined;
   const starts = () => (workStarts ??= new CardStarts({ board, config, kit: projectKit, prefix: (id) => workPrefix(registry.require(id).name), uncommitted: (id) => isolation.uncommitted(registry.require(id)), capacity: agile.capacity, audit: audit.record, passMs: config.agileOverrideSeconds * 1_000 }));
+  const reportReady = readyReport((n) => { inboxNotes.add(n); });
   const workflowRuns = createWorkflowRuns({
     scope: PERSONAL_SCOPE,
     isolation, scopeHolds: (profileId) => scopeHolds(sessions.descriptorFor(profileId), undefined),
@@ -437,12 +440,20 @@ export function createServices(config: Config, store: Store, providers: Provider
     retry: (failed) => autoRetry(failed), pick: (w) => pickPersona({ ...w, source: 'workflow-step' }), routeProfile: (req) => routeStep({ projectId: req.projectId, prompt: req.prompt, profileId: req.profileId, ...(req.executor ? { executor: req.executor } : {}) }), notes: inboxNotes, config, databases, workflows, policies, sessions, personas: personaDirectory, env: environment, providerKey: (id) => apiProviders.keyOf(id), authFailed: (id, f) => agents.authFailed(id, f), audit: audit.record, emit: (e) => events.emit(e), connections, on: (l) => events.on(l), memory, proposals, secrets: workflowSecrets, screen: screenMcp, services: { calls: serviceConnections.calls, action: (cid, aid) => { const rec = serviceConnections.store.get(cid); const def = rec && serviceConnections.catalog.get(rec.service); const a = def?.actions.find((x) => x.id === aid); if (!rec || !def || !a) return null; const why = serviceConnections.calls.problem(cid, rec.service, aid); return { serviceId: def.id, serviceName: def.name, title: a.title, summary: a.summary, input: a.input, risky: a.risky ?? null, ...(why ? { unavailable: why } : {}) }; }, placed: (connectionId, projectId) => { if (serviceConnections.placements.placed(connectionId, projectId)) return null; const why = placementSentence(connectionId, projectId); audit.record({ actor: 'app', area: 'connections', action: 'app account refused in a step', ...(projectId ? { projectId } : {}), detail: `${connectionId}: not usable here`, outcome: 'denied' }); return why; } },
     projects: { get: (id) => registry.get(id) }, profiles: { resolve: (id) => agents.resolve(id) }, decisions: () => models.decisions(),
     ...(config.workflowProjectNodes ? { project: {
-      limits: { filesMax: config.workflowProjectFilesMax, hashBytes: config.workflowProjectFileHashBytes, cardsPerStep: config.workflowCardsPerStep, cardsPerRun: config.workflowCardsPerRun, commentChars: config.boardCommentChars },
+      limits: { filesMax: config.workflowProjectFilesMax, hashBytes: config.workflowProjectFileHashBytes, cardsPerStep: config.workflowCardsPerStep, cardsPerRun: config.workflowCardsPerRun, commentChars: config.boardCommentChars, commentsMax: config.boardCommentsMax },
       root: (id: string) => registry.get(id)?.path ?? null,
       listFiles: (root: string, q: { folder: string; pattern?: string; exclude?: string[]; changedSince?: string }) => listProjectFiles(root, q, { filesMax: config.workflowProjectFilesMax, hashBytes: config.workflowProjectFileHashBytes, ignore: config.workflowFileIgnore, sensitive: isSensitiveOnDisk, git: { command: config.git, timeoutMs: config.probeTimeoutMs, outputLimitChars: config.outputLimitChars } }),
+      hostCheck: {
+        enabled: (id: string) => registry.get(id)?.hostChecks === true,
+        copy: (id: string, branch: string) => isolation.runCopy(registry.require(id), branch, true),
+        changed: (id: string, branch: string, paths: string[]) => changedSinceBase(config)(registry.require(id).path, branch, paths),
+        kit: (cwd: string, args: string[], timeoutMs: number) => runWorkflowArgs(config, cwd, args, timeoutMs),
+        read: (cwd: string, file: string) => readText(cwd, path.join(cwd, file), config.fileLimitChars),
+        timeoutMs: config.workflowHostCheckTimeoutMs, evidenceChars: config.workflowHostCheckEvidenceChars,
+      },
       kit: projectKit, board: workExchangePort(board, config), label: (id: string, n: number) => `${workPrefix(registry.require(id).name)}-${n}`,
       work: {
-        ready: async (id: string, met?: (blockerId: string) => Promise<boolean>, inRun?: { ids: ReadonlySet<string>; running: ReadonlySet<string> }) => (await starts().ready(id, true, met, inRun)).start,
+        ready: async (id: string, met?: (blockerId: string) => Promise<boolean>, inRun?: { ids: ReadonlySet<string>; running: ReadonlySet<string> }) => { const plan = await starts().ready(id, true, met, inRun); reportReady(id, plan); return plan.start; },
         admit: async (projectId: string, cardId: string) => {
           const card = await board.cards.get(PERSONAL_SCOPE, projectId, cardId);
           if (card && !['backlog', 'todo', 'blocked'].includes(card.status)) throw new HttpError('That card is already being worked on or finished.', 409);
@@ -465,9 +476,10 @@ export function createServices(config: Config, store: Store, providers: Provider
         freeCopies: () => Math.max(0, config.isolationWorktreeLimit - isolation.active().length),
         dropEmpty: async (runId: string) => {
           let dropped = 0;
-          for (const copy of isolation.ofRuns([runId]).filter((c) => c.state === 'active')) if (await isolation.untouched(copy)) { await isolation.discard(copy.sessionId); dropped++; }
+          for (const copy of isolation.ofRuns([runId]).filter((c) => c.state === 'active')) if (await isolation.untouched(copy)) { await isolation.discard(copy.sessionId, 'app'); dropped++; }
           return dropped;
         },
+        releaseMerged: (runId: string, into: string) => isolation.releaseMerged(runId, into),
         undeclared: config.workflowUndeclaredWrites, copies: (runIds: string[]) => isolation.ofRuns(runIds), integrate, merged: integratedIn(config), lockMs: config.workflowIntegrateLockMs,
       },
     } } : {}),
@@ -715,17 +727,19 @@ export function createApp(deps: AppDeps): Hono {
     leadsTeam: (id) => sessions.get(id)?.team != null,
     flaggedApproval: (id, approvalId) => !!sessions.get(id)?.events.some((e) => e.kind === 'approval' && e.approvalId === approvalId && e.state === 'pending' && !!e.danger),
   }, sessions.tokens, deps.auth, publicGate({ hosts: config.publicHosts, audit, exposed: workflowExposure({ gate: triggerGate(config, registry), workflows: deps.workflows, runs: deps.workflowRuns.runs }) })));
+  app.use('/api/*', async (c: Context, next) => { c.set(BODY_LIMIT_KEY, { bytes: config.apiBodyBytes, timeoutMs: config.apiBodyTimeoutMs }); await next(); });
   const authoriser = new OwnerAuthoriser();
   app.use('*', authorise(routeAccess, new LocalIdentity(), authoriser, audit));
   app.use('/api/projects/:id/tools/*', denyToolRules((projectId, tool) => connections.toolDenied(projectId, tool), sessions.tokens, audit));
   const errorReply = (error: Error, c: Context) => {
     if (error instanceof HttpError) return c.json({ ...error.details, error: error.message, ...(error.code ? { code: error.code } : {}) }, error.status as ContentfulStatusCode);
-    return c.json({ error: `Bridge error: ${error.message}` }, 500);
+    console.error(`Unhandled error on ${c.req.method} ${c.req.path}: ${error.stack ?? error.message}`);
+    return c.json({ error: 'Bridge error: something went wrong. The details are in the ERZA log.' }, 500);
   };
   app.onError(errorReply);
 
   const modes = modesOf(sessions, deps.agents);
-  app.route('/', authRoutes(deps.auth, config, deps.openBrowser ?? openBrowser));
+  app.route('/', authRoutes(deps.auth, config, deps.openBrowser ?? openBrowser, audit));
   app.route('/', capabilityRoutes({ authoriser, actions: () => [...new Set(Object.values(routeAccess).flatMap((a) => (a === 'public' ? [] : [a.action])))] }));
   app.route('/', limitsRoutes({ policies: deps.policies, scope: PERSONAL_SCOPE, known: (id) => { registry.known(id); }, defaultBudgetUsd: () => config.projectBudgetUsdPerMonth || null, audit }));
   app.route('/', runtimeRoutes({ config, toolchain: deps.toolchain, adapters: () => sessions.adapters().filter((a) => !a.profileOnly), newChat: () => newChatDefaults(config, modes), inUse: () => runtimesInUse(config, sessions, deps.agents, deps.personas) }));
@@ -877,7 +891,7 @@ export function createApp(deps: AppDeps): Hono {
     } },
   };
   const stepProblem = (projectId: string, step: { title: string; files: string[]; check: string }) => planProblem({ goal: '', steps: [step], checks: [] }, { root: registry.require(projectId).path, maxSteps: 1, protects: (f) => isProtected(f, registry.require(projectId).path, config.protectedPaths) });
-  app.route('/', boardRoutes({ board: deps.board, config, audit, kit, starts, smart: { smart, stepProblem }, checkSpec: (id, file) => specs.check(id, file), known: (id) => { registry.known(id); }, prefix: (id) => workPrefix(registry.require(id).name),
+  app.route('/', boardRoutes({ board: deps.board, config, audit, kit, starts, smart: { smart, stepProblem }, checkSpec: (id, file) => specs.check(id, file), known: (id) => { registry.known(id); },
     kitGeneration: (id) => folderWatch.generation(registry.require(id).path),
     specGaps: (id) => {
       const root = registry.require(id).path;
@@ -1015,7 +1029,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route('/', userHarnessRoutes({ harness: deps.userHarness, tool: personalTool, personalId: () => registry.personalId() }));
   app.route('/', sessionSearchRoutes({ config, search: deps.sessionSearch, registry, withheld: (id) => memory.withheld(id), audit }));
   // A deleted conversation leaves the index at once, not at the next search.
-  app.use('/api/sessions/:sid', async (c, next) => { await next(); if (c.req.method === 'DELETE' && c.res.ok) deps.sessionSearch.sync().catch(() => {}); });
+  app.use('/api/sessions/:sid', async (c, next) => { await next(); if (c.req.method === 'DELETE' && c.res.ok) deps.sessionSearch.sync().catch((e: Error) => console.warn(`Past conversations could not be indexed: ${e.message}`)); });
   const startGuard = new StartGuard(config.sessionDedupeMs, Math.max(config.sessionDedupeMs, config.autoConfirmWaitMs));
   app.route('/', sessionRoutes({ audit, teamRefusal: TEAM_REFUSAL, guard: startGuard, config, registry, sessions, changedFiles, extras, records: deps.handoffRecords, record, isolation: (runtime, input) => deps.sandbox.check(runtime, input), autoStamp: (projectId, chosen) => deps.decisions.take(projectId, chosen), routing: startStamper(deps.router, (id) => deps.agents.resolve(id)?.model ?? null), personaPick: (w) => deps.personaPick(w), personas: deps.personaDirectory, card: { check: (projectId, cardId) => starts.admit(projectId, cardId), link: async (projectId, cardId, sessionId) => { await deps.board.attach(projectId, cardId, sessionId, null); } } }));
   app.route('/', commandRuleRoutes({ registry, rules: sessions.rules }));
@@ -1084,7 +1098,7 @@ export function createApp(deps: AppDeps): Hono {
   const fileStore = deps.files?.store;
   if (fileStore) {
     app.route('/', fileRoutes({ store: fileStore, maxBytes: config.filesMaxBytes, scope: PERSONAL_SCOPE }));
-    setInterval(() => void fileStore.sweep(new Date()).catch(() => {}), config.filesSweepMinutes * 60_000).unref();
+    setInterval(() => void fileStore.sweep(new Date()).catch((e: Error) => console.warn(`Expired files could not be swept: ${e.message}`)), config.filesSweepMinutes * 60_000).unref();
   }
   const evidenceDeps = { config, registry, approvals: deps.approvals, reports: operations, session: (id: string) => sessions.get(id), attributed, written, fromRestorePoint: (projectId: string, sessionId: string, files: string[]) => deps.restore.sessionDiff(registry.require(projectId), sessionId, files) };
   app.route('/', evidenceRoutes(evidenceDeps));
@@ -1193,7 +1207,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route('/', deps.approvalChannels.routes);
   const traceDeps = { runs: deps.workflowRuns.runs, depth: config.workflowTraceDepth, children: config.workflowTraceChildren, stepsPage: config.workflowTraceStepsPage, session: (id: string) => { const r = sessions.get(id); return r ? sessionUse(r) : null; } };
   app.route('/', runRoutes({
-    service: deps.workflowRuns.service, listLimit: config.workflowEventPage, textChars: config.agentFieldChars, runsPage: config.workflowRunsPage, runsPageMax: config.workflowRunsPageMax,
+    service: deps.workflowRuns.service, audit, listLimit: config.workflowEventPage, textChars: config.agentFieldChars, runsPage: config.workflowRunsPage, runsPageMax: config.workflowRunsPageMax,
     versionNumbers: async (wid) => new Map((await deps.workflows.versions(wid)).map((v) => [v.id, v.number])),
     approvals: openApprovals, approvalsPage: config.workflowInboxPage,
     traceSteps: (rid, after) => traceStepPage(traceDeps, rid, after),

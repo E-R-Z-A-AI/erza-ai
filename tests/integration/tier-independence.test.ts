@@ -17,7 +17,7 @@ const asker = scriptedProvider('claude', async (ctx: TurnContext) => {
 async function run(policy: Partial<Record<RiskTier, string>>): Promise<string[]> {
   const app = makeApp({ ACC_GUARD_BREAKER_REFUSALS: '0' }, [asker]);
   const p = (await app.json<{ project: { id: string } }>('/api/projects', { method: 'POST', body: { name: 'Tiers' } })).body.project;
-  expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: policy } })).status).toBe(200);
+  expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: policy } })).status).toBe(200);
   const r = app.sessions.create(app.registry.get(p.id)!, 'claude', 'go', 'default');
   const approvals = () => app.sessions.get(r.id)!.events.filter((e): e is Extract<SessionEvent, { kind: 'approval' }> => e.kind === 'approval');
   await waitFor(async () => {

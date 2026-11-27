@@ -12,8 +12,8 @@ const html = (record: SessionRecord) => renderToStaticMarkup(createElement(Sessi
 
 describe('the session header', () => {
   it('marks a session the person ran without isolation, with the reason on the session', () => {
-    const out = html({ ...base, withoutIsolation: true, sandbox: { mode: 'preferred', active: false, backend: null, chosen: true, note: 'Not isolated (your choice): its hooks cannot run inside it.' } });
-    expect(out).toContain('Not isolated (your choice)');
+    const out = html({ ...base, withoutIsolation: true, sandbox: { mode: 'preferred', active: false, backend: null, chosen: true, note: 'Not sandboxed (your choice): its hooks cannot run inside it.' } });
+    expect(out).toContain('Not sandboxed (your choice)');
     expect(out).toContain('its hooks cannot run inside it');
   });
 

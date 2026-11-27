@@ -1,7 +1,7 @@
-import { anywhere, writeTargetPatterns } from './protected-patterns.ts';
+import { anywhere, readTargetPatterns, writeTargetPatterns } from './protected-patterns.ts';
 import { SANDBOXED_SHELL_DENY } from './sandbox-shell.ts';
 
-export interface GeminiFloor { protectedPaths: string[]; dataDir: string; insensitive: boolean }
+export interface GeminiFloor { protectedPaths: string[]; writeOnly: string[]; dataDir: string; insensitive: boolean }
 
 // Tools that leave the computer or run arbitrary programs: a headless run cannot ask about them, so they are not offered.
 const WEB_TOOLS = ['web_fetch', 'google_web_search'];
@@ -28,6 +28,7 @@ export function geminiPolicy(floor: GeminiFloor, shell = false): string {
     rule(shell ? WEB_TOOLS : [SHELL_TOOL, ...WEB_TOOLS], 'deny', 'ERZA does not offer this tool in a run that cannot ask.'),
     ...(shell ? [shellDeny(), shellAllow()] : []),
     ...writes.map((p) => rule(WRITE_TOOLS, 'deny', 'ERZA never lets an agent write to this place.', p)),
+    ...readTargetPatterns(floor.protectedPaths.filter((e) => !floor.writeOnly.includes(e)), floor.insensitive).map((p) => rule(READ_TOOLS, 'deny', 'ERZA never lets an agent read the keys and sign-ins kept here.', p)),
     rule(READ_TOOLS, 'deny', "ERZA's own data folder is never read by an agent.", anywhere(floor.dataDir, floor.insensitive)),
   ].join('\n');
 }

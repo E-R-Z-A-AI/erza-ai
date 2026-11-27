@@ -19,7 +19,7 @@ const probe = scriptedProvider('claude', async (ctx: TurnContext) => {
 
 async function project(app: TestApp, write: string): Promise<string> {
   const p = (await app.json<{ project: { id: string } }>('/api/projects', { method: 'POST', body: { name: `P${Math.random().toString(36).slice(2, 8)}` } })).body.project;
-  expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: { read: 'allow-logged', write, shell: 'ask', network: 'ask', external: 'ask' } } })).status).toBe(200);
+  expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { read: 'allow-logged', write, shell: 'ask', network: 'ask', external: 'ask' } } })).status).toBe(200);
   return p.id;
 }
 

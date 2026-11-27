@@ -1,4 +1,5 @@
 import type { PersonaDeniable } from '../../../../contracts/personas.ts';
+import type { ProjectAutonomy } from '../../../../contracts/api.ts';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { endedUnanswered, isActiveSession, isRunningSession, skillOpenedAt, type ApprovalPolicy, type AuditActor, type ProviderDescriptor, type ResultEvent, type RunCeiling, type SessionCapabilities, type SessionEvent, type SessionEventBody, type SessionRecord, type SessionSkillSet, type SessionSummary, type TeamSettings, type AutoStamp, type RoutingStamp, type WorkSource, type SessionPersona } from '../../../../contracts/api.ts';
@@ -9,6 +10,7 @@ import type { Store } from '../../shared/store.ts';
 import { MODEL_ID, MODEL_ID_HINT } from '../../shared/text.ts';
 import { DataGuard, mcpName, type Label } from '../data-guard/index.ts';
 import type { ProjectRecord } from '../projects/index.ts';
+import { bypassDecision } from './bypass.ts';
 import { ApprovalCoordinator } from './approval-coordinator.ts';
 import { SessionHistory } from './history.ts';
 import { waitedOf, type Live, type TurnPolicy } from './live.ts';
@@ -28,6 +30,7 @@ import { LoopGuard } from './loop-guard.ts';
 import { modeAsks } from './write-scope.ts';
 import { isProtected, screenRequest } from './protected.ts';
 import { WrittenPaths } from './written-paths.ts';
+import { workFolderProblem, workFolderText } from './work-folder.ts';
 import { planSkills } from './skills.ts';
 import { dearer, priceOf, sameModel } from './model-check.ts';
 import { TurnEstimate } from './live-cost.ts';
@@ -119,7 +122,7 @@ export class SessionManager {
   constructor(config: Config, store: Store, providers: ProviderAdapter[], audit: Audit = () => {}, policy: (projectId: string) => ApprovalPolicy | undefined = () => undefined, profiles: ProfileResolver = () => null, rules?: CommandRules, trusted: (projectId: string) => boolean = () => false) {
     this.config = config;
     this.rules = rules ?? new CommandRules(config, store);
-    this.coordinator = new ApprovalCoordinator({ config, audit, policy, rules: this.rules, trusted, emit: (live, body) => this.emit(live, body), runUnreadable: (id) => this.runUnreadable(id), unattendedAllow: (id) => this.unattendedAllow(id), asks: (r) => modeAsks(this.descriptor(r.provider), r.mode), breaker: (live, why) => this.tripBreaker(live, why), stop: (live, why) => { live.limit = why; this.cancel(live.record.id, 'app', why); }, unattendedWait: (id) => this.unattendedWait(id) });
+    this.coordinator = new ApprovalCoordinator({ config, audit, policy, rules: this.rules, trusted, emit: (live, body) => this.emit(live, body), runUnreadable: (id) => this.runUnreadable(id), unattendedAllow: (id) => this.unattendedAllow(id), asks: (r) => modeAsks(this.descriptor(r.provider), r.mode), breaker: (live, why) => this.tripBreaker(live, why), stop: (live, why) => { live.limit = why; this.cancel(live.record.id, 'app', why); }, unattendedWait: (id) => this.unattendedWait(id), autonomy: (id) => this.autonomy(id) });
     this.budget = new SessionBudget(config, () => this.records(), (s) => this.sessions.get(s)?.record);
     this.audit = audit;
     this.policy = policy;
@@ -130,8 +133,9 @@ export class SessionManager {
     // cancelled without a confirmed stop when a cancel was already under way.
     for (const record of this.history.load(new Map(providers.map((p) => [p.descriptor.id, p.descriptor])))) {
       if (record.status === 'cancelling') this.unconfirmedStop(record);
-      else if (isActiveSession(record.status)) record.status = 'interrupted';
-      this.sessions.set(record.id, { record, abort: null, approvals: new Map(), listeners: new Set(), grants: new Set(), guard: this.guarded(record), written: new WrittenPaths() });
+      const live: Live = { record, abort: null, approvals: new Map(), listeners: new Set(), grants: new Set(), guard: this.guarded(record), written: new WrittenPaths() };
+      this.sessions.set(record.id, live);
+      if (isActiveSession(record.status)) this.interrupt(live);
       this.noteHooks(record);
     }
   }
@@ -170,6 +174,8 @@ export class SessionManager {
   setRunUnreadable(allowed: (projectId: string) => boolean): void { this.runUnreadable = allowed; }
   private unattendedAllow: (projectId: string) => string[] = () => [];
   private unattendedWait: (projectId: string) => boolean = () => false;
+  private autonomy: (projectId: string) => ProjectAutonomy | undefined = () => undefined;
+  setAutonomy(of: (projectId: string) => ProjectAutonomy | undefined): void { this.autonomy = of; }
   setUnattendedWait(on: (projectId: string) => boolean): void { this.unattendedWait = on; }
   setUnattendedAllow(entries: (projectId: string) => string[]): void { this.unattendedAllow = entries; }
 
@@ -313,7 +319,7 @@ export class SessionManager {
     const ceiling = withProfileCaps(extras.ceiling ?? (extras.unattended || extras.parentId ? this.config.unattendedCeiling : this.config.attendedCeiling), effort?.caps);
     live.ceiling = ceiling;
     live.bridged = bridgedIds(given);
-    this.startTurn(live, adapter, command ? text : [extras.persona && extras.personaInstructions, extras.preamble, plan?.listed, text].filter(Boolean).join('\n\n'), this.proxied(live, given, record.unattended === true || extras.parentId !== undefined), text, record.unattended === true, ceiling);
+    this.startTurn(live, adapter, command ? text : [extras.persona && extras.personaInstructions, extras.preamble, plan?.listed, text].filter(Boolean).join('\n\n'), () => this.proxied(live, given, record.unattended === true || extras.parentId !== undefined), text, record.unattended === true, ceiling);
     return record;
   }
 
@@ -326,6 +332,8 @@ export class SessionManager {
     if (!adapter.descriptor.capabilities.resume) throw new SessionError(`${adapter.descriptor.name} sessions cannot be continued.`, 409);
     if (isActiveSession(live.record.status)) throw new SessionError('This session is still running.', 409);
     if (!live.record.providerSessionId) throw new SessionError('This session never started on the provider, so there is nothing to resume. Start a new session.', 409);
+    const notAllowed = this.modelGate(live.record.projectId, live.record.requestedModel ?? live.record.model);
+    if (notAllowed) throw new SessionError(notAllowed, 409);
     const dangerous = this.dangerous(adapter, live.record.mode, live.record.projectId, confirmDangerous);
     const spent = this.budget.taskBlock(live.record, live.record.effort?.caps?.budgetUsd) || this.budget.monthBlock(live.record.projectId, live.record.persona?.id, live.record.persona?.budgetUsdPerMonth);
     if (spent) throw new SessionError(spent, 409);
@@ -347,7 +355,7 @@ export class SessionManager {
       live.record.capabilities = { ...capabilities, stage: before?.stage ?? null, skills: plan?.refs ?? before?.skills ?? [], skillsRestricted: plan ? plan.restricted : before?.skillsRestricted, ...(before?.skillSet ? { skillSet: before.skillSet } : {}) };
     }
     live.bridged = bridgedIds(study ? [] : mcp);
-    this.startTurn(live, adapter, text, study ? [] : mcp, text, false, withProfileCaps(this.config.attendedCeiling, live.record.effort?.caps));
+    this.startTurn(live, adapter, text, () => (study ? [] : mcp), text, false, withProfileCaps(this.config.attendedCeiling, live.record.effort?.caps));
     return live.record;
   }
 
@@ -456,19 +464,20 @@ export class SessionManager {
     return { ...rest, lastResult, pendingApprovals: this.sessions.get(r.id)?.approvals.size ?? 0, eventCount: events.length + r.droppedEvents, costUsd: taskSpend([r]).costUsd, failure: failure ? failure.slice(0, this.config.eventSummaryChars) : null, stop, unanswered: endedUnanswered(r), skillsOpened: skillsOpened(r), filesWritten: new Set(r.events.flatMap((e) => (e.kind === 'tool' && e.phase !== 'call' && !e.isError ? e.paths ?? [] : []))).size };
   }
 
-  private closeOpenTools(live: Live): void {
+  private closeOpenTools(live: Live, status: Extract<SessionEventBody, { kind: 'status' }>): void {
     const r = live.record;
     const open = new Map<string, Extract<SessionEvent, { kind: 'tool' }>>();
     for (const e of r.events) {
       if (e.kind !== 'tool' || e.turn !== r.turn) continue;
       if (e.phase === 'call') open.set(e.toolId, e); else open.delete(e.toolId);
     }
-    for (const call of open.values()) this.emit(live, { kind: 'tool', phase: 'result', toolId: call.toolId, name: call.name, summary: call.summary, isError: true, output: 'The session ended before this step reported a result.' });
+    const normal = status.status === 'completed';
+    for (const call of open.values()) this.emit(live, { kind: 'tool', phase: 'result', toolId: call.toolId, name: call.name, summary: call.summary, isError: !normal, output: normal ? 'No result was reported for this step.' : 'The session ended before this step reported a result.' });
   }
 
   private emit(live: Live, body: SessionEventBody): void {
     const r = live.record;
-    if (body.kind === 'status' && !isActiveSession(body.status)) this.closeOpenTools(live);
+    if (body.kind === 'status' && !isActiveSession(body.status)) this.closeOpenTools(live, body);
     if (body.kind === 'context') {
       const reading = progressReading(r.events, body.used);
       if (!reading) return;
@@ -604,6 +613,14 @@ export class SessionManager {
     if (!seen || seen.at < brief.at) this.hookSightings.set(r.projectId, { at: brief.at, sessionId: r.id });
   }
 
+  private interrupt(live: Live): void {
+    const { events } = live.record;
+    const asked = events.filter((e): e is Extract<SessionEvent, { kind: 'approval' }> => e.kind === 'approval' && e.state === 'pending' && !events.some((x) => x.kind === 'approval' && x.approvalId === e.approvalId && x.state !== 'pending'));
+    const reason = 'ERZA restarted while this was running.';
+    for (const a of asked) this.emit(live, { kind: 'approval', approvalId: a.approvalId, tool: a.tool, summary: a.summary, state: 'expired', reason, ...(a.tier ? { tier: a.tier } : {}) });
+    this.emit(live, { kind: 'status', status: 'interrupted', message: reason });
+  }
+
   private unconfirmedStop(r: SessionRecord): void {
     const at = new Date().toISOString();
     r.events.push({ kind: 'status', status: 'cancelled', stop: 'unconfirmed', message: 'Cancelled. ERZA stopped before the runtime confirmed that it stopped.', seq: (r.events.at(-1)?.seq ?? r.droppedEvents) + 1, at, turn: r.turn } as SessionEvent);
@@ -614,7 +631,7 @@ export class SessionManager {
 
   // A bypassed session asks nothing by design, so ERZA cannot stop it; what it sees run is still written to the Activity log.
   private auditBypassed(r: SessionRecord, event: SessionEventBody): void {
-    if (!r.dangerous || event.kind !== 'tool' || event.phase !== 'call') return;
+    if (!(r.dangerous || r.bypassed) || event.kind !== 'tool' || event.phase !== 'call') return;
     const danger = screenRequest(event.name, event.summary, { paths: event.paths }, r.root, this.config, { maxChars: this.config.eventSummaryChars, strict: true, runUnreadable: this.runUnreadable(r.projectId) });
     if (danger) this.audit({ actor: 'agent', area: 'approvals', action: 'dangerous command ran without asking', projectId: r.projectId, sessionId: r.id, detail: `${event.name}: ${event.summary} · dangerous${danger.refuse ? ', never allowed' : ''}: ${danger.reason}`, outcome: 'not asked: permissions bypassed' });
   }
@@ -646,13 +663,13 @@ export class SessionManager {
     return new DataGuard({ on: this.config.dataGuard, mode: this.config.dataGuardMode, sinks: this.config.dataGuardSinks, bridgePort: this.config.port }, (file) => isProtected(file, record.root, this.config.protectedPaths) && !isProtected(file, record.root, this.config.writeOnlyProtected));
   }
 
-  private startTurn(live: Live, adapter: ProviderAdapter, prompt: string, mcpServers: McpLaunch[], asked: string, unattended: boolean, ceiling: RunCeiling): void {
-    const turn = this.runTurn(live, adapter, prompt, mcpServers, asked, unattended, ceiling);
+  private startTurn(live: Live, adapter: ProviderAdapter, prompt: string, mcpOf: () => McpLaunch[], asked: string, unattended: boolean, ceiling: RunCeiling): void {
+    const turn = this.runTurn(live, adapter, prompt, mcpOf, asked, unattended, ceiling);
     live.turn = turn;
     void turn.finally(() => { if (live.turn === turn) live.turn = undefined; });
   }
 
-  private async runTurn(live: Live, adapter: ProviderAdapter, prompt: string, mcpServers: McpLaunch[], asked: string, unattended: boolean, ceiling: RunCeiling): Promise<void> {
+  private async runTurn(live: Live, adapter: ProviderAdapter, prompt: string, mcpOf: () => McpLaunch[], asked: string, unattended: boolean, ceiling: RunCeiling): Promise<void> {
     const r = live.record;
     const { name, capabilities } = adapter.descriptor;
     r.turn++;
@@ -678,125 +695,132 @@ export class SessionManager {
     if (ceiling.minutes) arm(Math.min(ceiling.minutes * 60_000, MAX_TIMER_MS));
     // Closed once the turn has settled: a late event from the provider must not land on the next turn or after the verdict.
     let open = true;
-    live.guard.localServers = new Set(mcpServers.filter((s) => (s.upstream ? s.upstream === 'local' : s.transport === 'stdio' || isLocal(s.url))).map((s) => mcpName(s.name)));
-    const loops = new LoopGuard(this.config.loopLimits, unattended);
-    this.emit(live, { kind: 'status', status: r.turn === 1 ? 'starting' : 'running', message: r.turn === 1 ? undefined : 'Continuing the session' });
-    this.emit(live, { kind: 'prompt', text: asked.slice(0, this.config.eventOutputChars) });
-    let policy: TurnPolicy;
-    try { policy = await this.turnPolicy(r); } catch (e) {
-      clearTimeout(clock);
-      if (live.abort === abort) live.abort = null;
-      this.emit(live, { kind: 'error', message: `ERZA could not read the policy for this session, so the turn did not start: ${(e as Error).message}` });
-      this.emit(live, { kind: 'status', status: 'failed' });
-      return;
-    }
-    const unheld = approvalUnheld(adapter.descriptor, r.mode, policy.approvalRequired ?? []);
-    if (unheld) {
-      clearTimeout(clock);
-      if (live.abort === abort) live.abort = null;
-      this.emit(live, { kind: 'error', message: `The turn did not start: ${unheld}` });
-      this.emit(live, { kind: 'status', status: 'failed' });
-      return;
-    }
-    // A stored key goes only into this child's environment, under the name the profile's runtime is told to read.
+    let egress: TurnEgress | null = null;
+    let sessionToken: string | undefined;
     let secret: string | undefined;
     let launch = live.launch;
-    if (launch?.keyProvider) {
-      try { secret = await this.providerKey(launch.keyProvider); } catch (e) {
-        clearTimeout(clock);
-        if (live.abort === abort) live.abort = null;
-        this.emit(live, { kind: 'error', message: `The turn did not start: ${(e as Error).message}` });
-        this.emit(live, { kind: 'status', status: 'failed' });
-        return;
-      }
-      if (secret) launch = { ...launch, keyEnv: STORED_KEY_ENV };
-    }
-    let egress: TurnEgress | null = null;
-    try {
-      egress = await startTurnEgress(this.config, { runtime: adapter.descriptor.id, launch, lists: policy.egressHosts ?? { allow: null, deny: [] }, onRefused: onceEach(live.egressRefused ??= new Set(), (host, why) => {
-        this.audit({ actor: 'agent', area: 'sessions', action: 'network refused', projectId: r.projectId, sessionId: r.id, detail: host, outcome: 'refused' });
-        this.emit(live, { kind: 'log', text: `Network: ERZA's proxy refused ${host} (${why}).` });
-      }) });
-    } catch (e) {
-      clearTimeout(clock);
-      if (live.abort === abort) live.abort = null;
-      this.emit(live, { kind: 'error', message: `The turn did not start: this project's policy limits the network, and ERZA's proxy could not start: ${(e as Error).message}` });
-      this.emit(live, { kind: 'status', status: 'failed' });
-      return;
-    }
-    let sandbox: TurnSandbox | null = null;
-    if (this.sandboxer) {
-      const mode = adapter.descriptor.modes.find((m) => m.value === r.mode) ?? { value: r.mode, label: r.mode, note: '' };
-      try { sandbox = await this.sandboxer(adapter.descriptor.id, { root: r.root, projectId: r.projectId, mode, mcpServers, unattended, ...(r.withoutIsolation ? { withoutIsolation: true } : {}), ...(live.escalated ? { risky: true, strict: true } : {}), ...(egress ? { egress: egress.lists } : {}) }); } catch (e) {
-        void egress?.proxy.close();
-        clearTimeout(clock);
-        if (live.abort === abort) live.abort = null;
-        this.emit(live, { kind: 'error', message: `The turn did not start: ${(e as Error).message}` });
-        this.emit(live, { kind: 'status', status: 'failed' });
-        return;
-      }
-      if (sandbox) {
-        r.sandbox = sandbox.stamp;
-        if (!sandbox.stamp.active && !sandbox.stamp.quiet) this.emit(live, { kind: 'log', text: sandbox.stamp.note });
-      }
-    }
-    if (egress) this.emit(live, { kind: 'log', text: egressLevelText(sandbox, { noProxy: this.config.agentEgressNoProxy, bridged: mcpServers.some((m) => m.viaBridge) }) });
-    live.guard.tighten(policy.dataGuard);
-    live.refusals = 0;
-    delete r.breaker;
-    const gate = { unattended, servers: mcpServers, signal: abort.signal, open: () => open, runtime: { name, approvals: capabilities.approvals }, policy };
-    const sessionToken = this.tokens.issue({ sessionId: r.id, projectId: r.projectId, mcp: live.bridged ?? [] });
-    const ctx: TurnContext = {
-      root: r.root,
-      prompt,
-      mode: r.mode,
-      resume: r.turn > 1 ? r.providerSessionId : null,
-      mcpServers: this.withSessionToken(mcpServers, sessionToken),
-      ...(r.model ? { model: r.model } : {}),
-      ...(r.effort?.level ? { effort: r.effort.level } : {}),
-      ...(launch ? { launch } : {}),
-      ...(live.skills ? { skills: live.skills } : {}),
-      ...(live.keepRuntimeMcp ? { keepRuntimeMcp: true } : {}),
-      ...(live.study ? { study: true } : {}),
-      ...(sandbox ? { sandbox } : {}),
-      ...(unattended ? { unattended: true } : {}),
-      ...(unattended && this.settingsReviewed(r.projectId) ? { projectSettings: true } : {}),
-      ...(hasCeiling(ceiling) ? { ceiling } : {}),
-      env: { ...harnessIdentityEnv(r), ...(unattended || r.origin === 'workflow' ? CLAUDE_NO_SELF_SCHEDULING : {}), ...egress?.env, ...(secret ? { [STORED_KEY_ENV]: secret } : {}) },
-      ...(egress ? { networkEnv: egress.env } : {}),
-      signal: abort.signal,
-      recordText: () => this.recordText(r.id),
-      advertiseCommands: (names) => { if (open) r.agentCommands = names; },
-      reportUsage: (key, model, usage) => { if (open) this.watchLive(live, key, model, usage); },
-      emit: (event) => {
-        if (!open) return;
-        if (secret) event = JSON.parse(JSON.stringify(event).split(JSON.stringify(secret).slice(1, -1)).join('•••')) as typeof event;
-        if (r.status === 'starting') this.emit(live, { kind: 'status', status: 'running' });
-        this.emit(live, event);
-        this.auditBypassed(r, event);
-        this.stopEscalation(live, event, sandbox);
-        live.guard.see(event);
-        if (event.kind === 'tool' && event.phase === 'call') for (const w of event.paths ?? []) live.written.add(r.root, w);
-        const loop = event.kind === 'tool' && event.phase === 'call' ? loops.see(event.name, event.summary) : null;
-        if (loop?.stop && r.status !== 'cancelling') { live.limit = loop.text; this.cancel(r.id, 'app', loop.text); }
-        else if (loop) this.emit(live, { kind: 'status', status: r.status, message: loop.text });
-      },
-      floor: this.coordinator.floor(live, gate),
-      ...(r.memberAsks || policy.approvalRequired?.length ? { mustAsk: this.coordinator.mustAsk(live, gate) } : {}),
-      requestApproval: this.coordinator.request(live, gate),
-    };
-    live.ask = ctx.requestApproval;
-    // A cancel must end the session even when the runtime does not answer it: after the grace period the turn is
-    // closed here, and says that the runtime never confirmed it stopped.
     let unconfirmed = false;
     const cancelled = (): SessionEventBody => (live.limit ? { kind: 'status', status: 'limited', message: `${live.limit}${unconfirmed ? ' The runtime did not confirm that it stopped.' : ''}` } : {
       kind: 'status', status: 'cancelled', stop: unconfirmed ? 'unconfirmed' : 'confirmed',
       message: unconfirmed ? 'Cancelled. The runtime did not confirm that it stopped.' : 'Cancelled. The runtime stopped.',
     });
+    this.emit(live, { kind: 'status', status: r.turn === 1 ? 'starting' : 'running', message: r.turn === 1 ? undefined : 'Continuing the session' });
+    this.emit(live, { kind: 'prompt', text: asked.slice(0, this.config.eventOutputChars) });
     try {
+      const mcpServers = mcpOf();
+      live.guard.localServers = new Set(mcpServers.filter((s) => (s.upstream ? s.upstream === 'local' : s.transport === 'stdio' || isLocal(s.url))).map((s) => mcpName(s.name)));
+      const loops = new LoopGuard(this.config.loopLimits, unattended);
+      const folder = workFolderProblem(r.root);
+      if (folder) {
+        this.emit(live, { kind: 'error', message: workFolderText(r.root, folder) });
+        this.emit(live, { kind: 'status', status: 'failed' });
+        return;
+      }
+      let policy: TurnPolicy;
+      try { policy = await this.turnPolicy(r); } catch (e) {
+        this.emit(live, { kind: 'error', message: `ERZA could not read the policy for this session, so the turn did not start: ${(e as Error).message}` });
+        this.emit(live, { kind: 'status', status: 'failed' });
+        return;
+      }
+      const unheld = approvalUnheld(adapter.descriptor, r.mode, policy.approvalRequired ?? []);
+      if (unheld) {
+        this.emit(live, { kind: 'error', message: `The turn did not start: ${unheld}` });
+        this.emit(live, { kind: 'status', status: 'failed' });
+        return;
+      }
+      // A stored key goes only into this child's environment, under the name the profile's runtime is told to read.
+      if (launch?.keyProvider) {
+        try { secret = await this.providerKey(launch.keyProvider); } catch (e) {
+          this.emit(live, { kind: 'error', message: `The turn did not start: ${(e as Error).message}` });
+          this.emit(live, { kind: 'status', status: 'failed' });
+          return;
+        }
+        if (secret) launch = { ...launch, keyEnv: STORED_KEY_ENV };
+      }
+      try {
+        egress = await startTurnEgress(this.config, { runtime: adapter.descriptor.id, launch, lists: policy.egressHosts ?? { allow: null, deny: [] }, onRefused: onceEach(live.egressRefused ??= new Set(), (host, why) => {
+          this.audit({ actor: 'agent', area: 'sessions', action: 'network refused', projectId: r.projectId, sessionId: r.id, detail: host, outcome: 'refused' });
+          this.emit(live, { kind: 'log', text: `Network: ERZA's proxy refused ${host} (${why}).` });
+        }) });
+      } catch (e) {
+        this.emit(live, { kind: 'error', message: `The turn did not start: this project's policy limits the network, and ERZA's proxy could not start: ${(e as Error).message}` });
+        this.emit(live, { kind: 'status', status: 'failed' });
+        return;
+      }
+      let sandbox: TurnSandbox | null = null;
+      if (this.sandboxer) {
+        const mode = adapter.descriptor.modes.find((m) => m.value === r.mode) ?? { value: r.mode, label: r.mode, note: '' };
+        try { sandbox = await this.sandboxer(adapter.descriptor.id, { root: r.root, projectId: r.projectId, mode, mcpServers, unattended, ...(this.autonomy(r.projectId) === 'bypass' ? { risky: true } : {}), ...(r.withoutIsolation ? { withoutIsolation: true } : {}), ...(live.escalated ? { risky: true, strict: true } : {}), ...(egress ? { egress: egress.lists } : {}) }); } catch (e) {
+          this.emit(live, { kind: 'error', message: `The turn did not start: ${(e as Error).message}` });
+          this.emit(live, { kind: 'status', status: 'failed' });
+          return;
+        }
+        if (sandbox) {
+          r.sandbox = sandbox.stamp;
+          if (!sandbox.stamp.active && !sandbox.stamp.quiet) this.emit(live, { kind: 'log', text: sandbox.stamp.note });
+        }
+      }
+      const bypass = bypassDecision({ descriptor: adapter.descriptor, record: r, autonomy: this.autonomy(r.projectId), sandbox, policy });
+      if (bypass && 'mode' in bypass) r.bypassed = true; else delete r.bypassed;
+      if (bypass && !live.bypassSaid) {
+        live.bypassSaid = true;
+        this.emit(live, { kind: 'log', text: 'mode' in bypass ? 'Bypass (isolated): approvals are off for this session, so ERZA cannot ask before a command runs. It still refuses what it never runs, keeps writes inside the project and records dangerous commands in Activity.' : `This project is set to Bypass while isolated, but ${bypass.why}, so the session runs as Automatic.` });
+      }
+      if (egress) this.emit(live, { kind: 'log', text: egressLevelText(sandbox, { noProxy: this.config.agentEgressNoProxy, bridged: mcpServers.some((m) => m.viaBridge) }) });
+      live.guard.tighten(policy.dataGuard);
+      live.refusals = 0;
+      delete r.breaker;
+      const gate = { unattended, servers: mcpServers, signal: abort.signal, open: () => open, runtime: { name, approvals: capabilities.approvals }, policy };
+      sessionToken = this.tokens.issue({ sessionId: r.id, projectId: r.projectId, mcp: live.bridged ?? [] });
+      const ctx: TurnContext = {
+        root: r.root,
+        prompt,
+        mode: bypass && 'mode' in bypass ? bypass.mode : r.mode,
+        resume: r.turn > 1 ? r.providerSessionId : null,
+        mcpServers: this.withSessionToken(mcpServers, sessionToken),
+        ...(r.model ? { model: r.model } : {}),
+        ...(r.effort?.level ? { effort: r.effort.level } : {}),
+        ...(launch ? { launch } : {}),
+        ...(live.skills ? { skills: live.skills } : {}),
+        ...(live.keepRuntimeMcp ? { keepRuntimeMcp: true } : {}),
+        ...(live.study ? { study: true } : {}),
+        ...(sandbox ? { sandbox } : {}),
+        ...(unattended ? { unattended: true } : {}),
+        ...(unattended && this.settingsReviewed(r.projectId) ? { projectSettings: true } : {}),
+        ...(hasCeiling(ceiling) ? { ceiling } : {}),
+        env: { ...harnessIdentityEnv(r), ...(unattended || r.origin === 'workflow' ? CLAUDE_NO_SELF_SCHEDULING : {}), ...egress?.env, ...(secret ? { [STORED_KEY_ENV]: secret } : {}) },
+        ...(egress ? { networkEnv: egress.env } : {}),
+        signal: abort.signal,
+        recordText: () => this.recordText(r.id),
+        advertiseCommands: (names) => { if (open) r.agentCommands = names; },
+        reportUsage: (key, model, usage) => { if (open) this.watchLive(live, key, model, usage); },
+        emit: (event) => {
+          if (!open) return;
+          if (secret) event = JSON.parse(JSON.stringify(event).split(JSON.stringify(secret).slice(1, -1)).join('•••')) as typeof event;
+          if (r.status === 'starting') this.emit(live, { kind: 'status', status: 'running' });
+          this.emit(live, event);
+          this.auditBypassed(r, event);
+          this.stopEscalation(live, event, sandbox);
+          live.guard.see(event);
+          if (event.kind === 'tool' && event.phase === 'call') for (const w of event.paths ?? []) live.written.add(r.root, w);
+          const loop = event.kind === 'tool' && event.phase === 'call' ? loops.see(event.name, event.summary, event.inputKey) : null;
+          if (loop?.stop && r.status !== 'cancelling') { live.limit = loop.text; this.cancel(r.id, 'app', loop.text); }
+          else if (loop && r.status !== 'awaiting-approval') this.emit(live, { kind: 'status', status: r.status, message: loop.text });
+        },
+        floor: this.coordinator.floor(live, gate),
+        ...(r.memberAsks || policy.approvalRequired?.length ? { mustAsk: this.coordinator.mustAsk(live, gate) } : {}),
+        requestApproval: this.coordinator.request(live, gate),
+      };
+      live.ask = ctx.requestApproval;
+      // A cancel must end the session even when the runtime does not answer it: after the grace period the turn is
+      // closed here, and says that the runtime never confirmed it stopped.
       for (const listener of this.startingListeners) await listener(r).catch(() => {});
       abort.signal.throwIfAborted();
       const turn = adapter.runTurn(ctx);
+      const mute = this.config.turnStartTimeoutMs > 0 ? setTimeout(() => {
+        if (open && r.status === 'starting') this.cancel(r.id, 'app', `The runtime gave no sign of life in ${Math.round(this.config.turnStartTimeoutMs / 60_000)} minutes, so ERZA stopped it. Check that the working folder opens and the runtime starts there.`);
+      }, this.config.turnStartTimeoutMs) : undefined;
+      void turn.then(() => clearTimeout(mute), () => clearTimeout(mute));
       const gaveUp = new Promise<'grace'>((resolve) => {
         abort.signal.addEventListener('abort', () => { setTimeout(() => resolve('grace'), this.config.cancelGraceMs).unref(); }, { once: true });
       });
@@ -828,7 +852,7 @@ export class SessionManager {
     } finally {
       open = false;
       live.ask = undefined;
-      this.tokens.revoke(sessionToken);
+      if (sessionToken) this.tokens.revoke(sessionToken);
       void egress?.proxy.close();
       clearTimeout(clock);
       live.estimate = undefined;

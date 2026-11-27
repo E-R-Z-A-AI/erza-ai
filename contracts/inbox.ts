@@ -47,9 +47,9 @@ export function approvalToItem(a: ApprovalCard): InboxItem {
     id: `workflow-approval:${a.interruptId}`, kind: 'approval', projectId: null, projectName: null, title: `${a.workflowName}: ${a.step}`, detail: a.preview ? `${a.question}
 ${a.preview}` : a.question,
     since: a.since, tone: 'warn', open: { label: 'Open the run', view: 'workflows', projectId: null, workflowId: a.workflowId, focus: a.runId },
-    action: { label: 'Approve', done: 'Approved', method: 'POST', path, body: { decision: 'approve' } },
-    dismiss: { label: 'Reject', done: 'Rejected', method: 'POST', path, body: { decision: 'reject' } },
-    ...(a.remember ? { also: [{ label: `Approve and remember for ${a.remember.hours} hour${a.remember.hours === 1 ? '' : 's'}`, done: 'Approved and remembered', method: 'POST' as const, path, body: { decision: 'approve', value: { remember: true } } }] } : {}),
+    action: { label: 'Allow', done: 'Allowed', method: 'POST', path, body: { decision: 'approve' } },
+    dismiss: { label: 'Deny', done: 'Denied', method: 'POST', path, body: { decision: 'reject' } },
+    ...(a.remember ? { also: [{ label: `Allow and remember for ${a.remember.hours} hour${a.remember.hours === 1 ? '' : 's'}`, done: 'Allowed and remembered', method: 'POST' as const, path, body: { decision: 'approve', value: { remember: true } } }] } : {}),
     approval: a,
   };
 }

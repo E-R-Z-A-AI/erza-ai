@@ -39,10 +39,12 @@ export class KitImport {
   private async wire(tx: Database, scope: Scope, projectId: string, made: BoardCard[]): Promise<KitSkip[]> {
     const held = new Map((await tx.query<{ ref: string; id: string; status: string }>("SELECT links->>'task' AS ref, id, status FROM board_card WHERE project_id = $1 AND links->>'task' IS NOT NULL", [projectId])).map((r) => [r.ref, r]));
     const views = new Map(this.kit.list(projectId).map((v) => [v.ref, v]));
+    const gone = new Set((await tx.query<{ task: string }>('SELECT task FROM board_kit_removed WHERE project_id = $1', [projectId])).map((r) => r.task));
     const skipped: KitSkip[] = [];
     const link = async (waiter: string, blocker: string) => {
       const [w, b] = [held.get(waiter), held.get(blocker)];
-      if (!w || !b || w.status === 'done') return;
+      if (!w || w.status === 'done') return;
+      if (!b) { if (gone.has(blocker)) skipped.push({ card: waiter, waitsFor: blocker }); return; }
       if ((await this.cards.linkBlockers(tx, scope, projectId, w.id, [b.id])).length) skipped.push({ card: waiter, waitsFor: blocker });
     };
     for (const card of made) {
@@ -57,6 +59,9 @@ export class KitImport {
     await this.db.guard(projectId);
     const db = await this.db.open();
     return db.transaction(async (tx) => {
+      const held = new Set((await tx.query<{ ref: string }>("SELECT links->>'task' AS ref FROM board_card WHERE project_id = $1 AND links->>'task' IS NOT NULL", [projectId])).map((r) => r.ref));
+      tasks = tasks.filter((t) => !held.has(t.ref));
+      if (!tasks.length) return { cards: [], parent: null, skipped: [] };
       const title = parentTitle?.slice(0, this.cfg.boardTitleChars) ?? null;
       const known = title ? (await tx.query<{ id: string }>("SELECT id FROM board_card WHERE project_id = $1 AND kind = 'epic' AND title = $2 ORDER BY number LIMIT 1", [projectId, title]))[0] : undefined;
       const parent = known ? (await fetchCard(tx, scope, projectId, known.id))! : title ? await this.cards.insertIn(tx, scope, projectId, { title, kind: 'epic', links: { files: [], branch: null, task: null } }, by) : null;

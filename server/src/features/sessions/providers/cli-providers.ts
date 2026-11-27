@@ -23,11 +23,11 @@ export function createCliProviders(config: Config): ProviderAdapter[] {
   const out: ProviderAdapter[] = [];
   const gemini = geminiExe(config);
   if (config.geminiMode === 'on' || (config.geminiMode === 'auto' && gemini())) {
-    out.push(createGeminiProvider({ agentEnv, executable: gemini, model: config.geminiModel, limits, models: modelsOf(config, 'gemini', 'gemini'), runDir, sandbox: config.geminiSandbox, dockerHealthy: () => dockerHealthy({ command: config.dockerPath, timeoutMs: config.probeTimeoutMs, cacheMs: config.toolchainCacheMs }), floor: { protectedPaths: config.protectedPaths, dataDir: config.dataDir, insensitive: process.platform === 'win32' } }));
+    out.push(createGeminiProvider({ agentEnv, executable: gemini, model: config.geminiModel, limits, models: modelsOf(config, 'gemini', 'gemini'), runDir, sandbox: config.geminiSandbox, dockerHealthy: () => dockerHealthy({ command: config.dockerPath, timeoutMs: config.probeTimeoutMs, cacheMs: config.toolchainCacheMs }), floor: { protectedPaths: config.protectedPaths, writeOnly: config.writeOnlyProtected, dataDir: config.dataDir, insensitive: process.platform === 'win32' } }));
   }
   const grok = grokExe(config);
   if (config.grokMode === 'on' || (config.grokMode === 'auto' && grok())) {
-    out.push(createGrokProvider({ agentEnv, executable: grok, model: config.grokModel, limits, models: modelsOf(config, 'grok', 'xai'), runDir, sandbox: config.grokSandbox, protectedPaths: config.protectedPaths, dataDir: config.dataDir }));
+    out.push(createGrokProvider({ agentEnv, executable: grok, model: config.grokModel, limits, models: modelsOf(config, 'grok', 'xai'), runDir, sandbox: config.grokSandbox, protectedPaths: config.protectedPaths, writeOnly: config.writeOnlyProtected, dataDir: config.dataDir }));
   }
   const agy = agyExe(config);
   if (config.agyMode === 'on' || (config.agyMode === 'auto' && agy())) {

@@ -1,8 +1,8 @@
 // The browser module under test touches Notification and window, which the server project has no types for.
 /// <reference lib="dom" />
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyUsage, addUsage, type HomeResponse, type ResultEvent, type SchedulesResponse, type ScheduleView, type SessionSummary } from '../../contracts/api.ts';
-import { alerts, snapshot } from '../../web/src/features/home/notify.ts';
+import { alerts, away, notifyEnabled, snapshot } from '../../web/src/features/home/notify.ts';
 
 const session = (id: string, status: string, pendingApprovals = 0) => ({ id, projectId: 'p1', title: `title ${id}`, status, pendingApprovals }) as unknown as SessionSummary;
 const home = (...list: SessionSummary[]) => ({ sessions: { active: list.filter((s) => ['running', 'starting', 'awaiting-approval'].includes(s.status)), recent: list.filter((s) => !['running', 'starting', 'awaiting-approval'].includes(s.status)) } }) as unknown as HomeResponse;
@@ -86,5 +86,37 @@ describe('usage totals', () => {
     addUsage(u, 'claude', result({ costUsd: 0 }));
     expect(u.costUsd).toBe(0);
     expect(u.costNotReportedBy).toEqual([]);
+  });
+});
+
+describe('notifying in the installed app', () => {
+  const stub = (saved: string | null, desktop: boolean, permission = 'granted') => {
+    vi.stubGlobal('localStorage', { getItem: () => saved });
+    vi.stubGlobal('Notification', { permission });
+    vi.stubGlobal('window', desktop ? { erzaDesktop: {} } : {});
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('notifies by default in the app, but never against a saved off or without permission', () => {
+    stub(null, true);
+    expect(notifyEnabled()).toBe(true);
+    stub('off', true);
+    expect(notifyEnabled()).toBe(false);
+    stub(null, true, 'denied');
+    expect(notifyEnabled()).toBe(false);
+  });
+
+  it('keeps a browser opt-in', () => {
+    stub(null, false);
+    expect(notifyEnabled()).toBe(false);
+    stub('on', false);
+    expect(notifyEnabled()).toBe(true);
+  });
+
+  it('counts a window that is visible but not focused as away', () => {
+    vi.stubGlobal('document', { hidden: false, hasFocus: () => false });
+    expect(away()).toBe(true);
+    vi.stubGlobal('document', { hidden: false, hasFocus: () => true });
+    expect(away()).toBe(false);
   });
 });

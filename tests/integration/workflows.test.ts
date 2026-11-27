@@ -68,7 +68,7 @@ describe('workflows over HTTP', () => {
       expect(events).toEqual([v1.body.version.id, v1.body.version.id, v2.id, v1.body.version.id]);
       const palette = (await app.json<{ nodes: { type: string }[] }>('/api/workflow-nodes')).body.nodes.map((n) => n.type);
       expect(palette).toHaveLength(50);
-      expect(palette).toEqual(expect.arrayContaining(['project.files', 'kit.tasks', 'board.cards', 'board.card.create', 'board.card', 'board.ready', 'git.integrate']));
+      expect(palette).toEqual(expect.arrayContaining(['project.files', 'kit.tasks', 'board.cards', 'board.card.create', 'board.card', 'board.ready', 'git.integrate', 'project.accept']));
       expect(palette.filter((t) => t.startsWith('file.'))).toEqual([]);
     } finally { await app.services.databases.close(); }
   }, 120_000);

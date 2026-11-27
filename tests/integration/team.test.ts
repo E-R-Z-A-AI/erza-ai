@@ -274,7 +274,7 @@ describe('team mode', () => {
 
   it('refuses a task whose writes overlap a running task, and asks the person about a write outside its scope', async () => {
     const c = await setup();
-    expect((await c.app.json(`/api/projects/${c.projectId}`, { method: 'PATCH', body: { approvalPolicy: { write: 'allow-logged' } } })).status).toBe(200);
+    expect((await c.app.json(`/api/projects/${c.projectId}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { write: 'allow-logged' } } })).status).toBe(200);
     const s = await startLead(c, { maxParallel: 3, allowedProfiles: ['worker'], isolateChildren: false });
     const first = await delegate(c, s.id, { instructions: 'HOLD until told', writes: ['src/**'] });
     expect(first.status).toBe(201);
@@ -296,7 +296,7 @@ describe('team mode', () => {
 
   it('auto-allows only read-only shell commands for a scoped child and asks the person about the rest', async () => {
     const c = await setup();
-    expect((await c.app.json(`/api/projects/${c.projectId}`, { method: 'PATCH', body: { approvalPolicy: { shell: 'allow-logged' } } })).status).toBe(200);
+    expect((await c.app.json(`/api/projects/${c.projectId}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { shell: 'allow-logged' } } })).status).toBe(200);
     const s = await startLead(c, { maxParallel: 3, allowedProfiles: ['worker'], isolateChildren: false });
     const t = (await delegate(c, s.id, { title: 'Part E', instructions: 'SHELL check', writes: ['src/**'] })).body;
     const pending: string[] = [];

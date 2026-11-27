@@ -187,7 +187,7 @@ describe('provider event mapping', () => {
     expect(mapClaudeMessage({ type: 'system', subtype: 'hook_response', hook_event: 'PreToolUse', hook_name: 'PreToolUse:Edit', outcome: 'error', exit_code: 2, output: 'BLOCKED by x', stdout: '', stderr: '' })[0])
       .toMatchObject({ kind: 'hook', event: 'PreToolUse', exitCode: 2, output: 'BLOCKED by x' });
     const assistant = mapClaudeMessage({ type: 'assistant', message: { content: [{ type: 'text', text: 'hi' }, { type: 'tool_use', id: 't1', name: 'Edit', input: { file_path: '/r/a.py' } }] } });
-    expect(assistant).toEqual([{ kind: 'text', text: 'hi' }, { kind: 'tool', phase: 'call', toolId: 't1', name: 'Edit', summary: '/r/a.py', paths: ['/r/a.py'] }]);
+    expect(assistant).toEqual([{ kind: 'text', text: 'hi' }, { kind: 'tool', phase: 'call', toolId: 't1', name: 'Edit', summary: '/r/a.py', inputKey: expect.any(String), paths: ['/r/a.py'] }]);
     expect(mapClaudeMessage({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't2', name: 'Bash', input: { command: 'echo > b.txt' } }] } })[0]).not.toHaveProperty('paths');
     expect(mapClaudeMessage({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: [{ type: 'text', text: 'denied' }] }] } })[0])
       .toMatchObject({ kind: 'tool', phase: 'result', toolId: 't1', isError: true, output: 'denied' });

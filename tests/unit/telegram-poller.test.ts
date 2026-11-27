@@ -76,4 +76,22 @@ describe('the fake Telegram', () => {
     expect(() => tg.check()).toThrow(/no script for sendPhoto/);
     tg.unknown.splice(0);
   });
+
+  it('ends a waiting long poll when it is stopped, without a warning or a handled update', async () => {
+    let aborted = false;
+    const hanging = ((_url: string, init: RequestInit) => new Promise((_, reject) => {
+      init.signal?.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')); });
+    })) as unknown as typeof fetch;
+    const api = new TelegramApi(async () => '123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ', hanging, { baseUrl: 'http://telegram.fake', timeoutMs: 60_000 });
+    const warns: string[] = [];
+    const handled: number[] = [];
+    const p = new TelegramPoller({ api, active: () => true, warn: (l) => warns.push(l), handle: async (u) => { handled.push(u.update_id); }, offset: { load: () => 0, save: () => {} }, settings: { pauseMs: 10, seconds: 30, backoffMaxMs: 80 } });
+    p.start();
+    await wait(30);
+    p.stop();
+    await until(() => aborted);
+    await wait(30);
+    expect(warns).toEqual([]);
+    expect(handled).toEqual([]);
+  });
 });

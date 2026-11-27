@@ -8,7 +8,7 @@ import { api } from '../shared/api.ts';
 import { ErrorBoundary } from '../shared/ErrorBoundary.tsx';
 import { setPersonalId } from '../shared/personalSpace.ts';
 import { setProjectOrder } from '../shared/projectLine.ts';
-import { Toaster } from '../shared/toast.tsx';
+import { toast, Toaster } from '../shared/toast.tsx';
 import { HelpTopic, Notice, PageHeader, ProjectMark, Skeleton } from '../shared/ui.tsx';
 import { useResource } from '../shared/useResource.ts';
 import { BridgeBanner } from './BridgeBanner.tsx';
@@ -23,7 +23,7 @@ import './shell.css';
 import { useScrollMemory } from './useScrollMemory.ts';
 import { DEFAULT_VIEW, GUIDE_VIEW, helpTopic, MOVED, PERSONAL_VIEW, preloadScreens, PROJECT_VIEW, serves, SETUP_VIEW, SetupView, switchedOn, VIEWS } from './views.tsx';
 
-function parseHash(): { view: string; project: string | null; rest: string[] } {
+function parseHash(): { view: string; project: string | null; rest: string[]; missing?: true } {
   const [asked, project, ...rest] = window.location.hash.replace(/^#\/?/, '').split('/');
   if (asked === GUIDE_VIEW) return { view: GUIDE_VIEW, project: null, rest: [] };
   // #/setup/<step> opens setup on that screen.
@@ -31,7 +31,8 @@ function parseHash(): { view: string; project: string | null; rest: string[] } {
   const moved = Object.hasOwn(MOVED, asked) ? MOVED[asked] : null;
   if (moved) window.history.replaceState(null, '', `#/${moved.view}/${project ?? ''}${moved.tab ? `/${moved.tab}` : ''}`);
   const view = moved?.view ?? asked;
-  return { view: VIEWS.some((v) => v.id === view) ? view : DEFAULT_VIEW, project: project || null, rest };
+  const known = VIEWS.some((v) => v.id === view);
+  return { view: known ? view : DEFAULT_VIEW, project: project || null, rest, ...(!known && asked ? { missing: true as const } : {}) };
 }
 
 const FOCUSABLE = 'button:not([disabled]), select, input, textarea, [href], [tabindex]:not([tabindex="-1"])';
@@ -100,6 +101,13 @@ export function App() {
   const ctx = { path: route.rest, project, projects, health: healthResource.data, healthError: healthResource.error, go, reloadProjects: projectsResource.reload, reloadHealth: healthResource.reload, theme, onTheme: setTheme };
   const screenKey = `${shown.id}/${shown.needsProject ? project?.id ?? '' : ''}`;
   useScrollMemory(screenKey, shown.id !== GUIDE_VIEW && (!shown.needsProject || project !== null));
+  const fellBack = !personal && (route.missing === true || shown.id !== asked.id) && projects !== null && (healthResource.data !== null || healthResource.error !== null);
+  const toasted = useRef<typeof route | null>(null);
+  useEffect(() => {
+    if (!fellBack || toasted.current === route) return;
+    toasted.current = route;
+    toast({ title: 'That screen is not available for this project' });
+  }, [fellBack, route]);
   // Counted for the list of screens nobody opens; a count that fails to send is simply not counted.
   useEffect(() => { void api('/api/usage/view', { method: 'POST', body: { view: shown.id } }).catch(() => undefined); }, [shown.id]);
 

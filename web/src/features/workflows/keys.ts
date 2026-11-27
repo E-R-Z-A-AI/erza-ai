@@ -2,7 +2,7 @@ import type { WorkflowDefinition, WorkflowNode } from '../../../../contracts/wor
 
 const GENERIC: Record<string, string> = {
   'agent.loop': 'answer', 'agent.persona': 'answer', 'agent.dispatch': 'report', 'model.call': 'answer', 'code.run': 'result', 'knowledge.search': 'hits', 'knowledge.answer': 'answer', 'chat.reply_wait': 'reply', 'chat.reply': 'chat', 'memory.search': 'memories',
-  'flow.map': 'results', 'flow.subworkflow': 'result', 'flow.wait_event': 'event', 'http.request': 'response', 'tool.mcp': 'result', 'service.action': 'result', 'data.set': 'value', 'human.approval': 'note', 'flow.ai_router': 'reason', 'model.ask_typed': 'verdict', 'project.files': 'files', 'kit.tasks': 'tasks', 'board.cards': 'cards', 'board.card.create': 'made', 'board.ready': 'wave', 'git.integrate': 'merged',
+  'flow.map': 'results', 'flow.subworkflow': 'result', 'flow.wait_event': 'event', 'http.request': 'response', 'tool.mcp': 'result', 'service.action': 'result', 'data.set': 'value', 'human.approval': 'note', 'flow.ai_router': 'reason', 'model.ask_typed': 'verdict', 'project.files': 'files', 'kit.tasks': 'tasks', 'board.cards': 'cards', 'board.card.create': 'made', 'board.ready': 'wave', 'git.integrate': 'merged', 'project.accept': 'checked',
 };
 
 const slug = (name: string): string => {

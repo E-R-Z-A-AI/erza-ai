@@ -17,9 +17,9 @@ export class LoopGuard {
     this.unattended = unattended;
   }
 
-  see(name: string, summary: string): LoopVerdict | null {
+  see(name: string, summary: string, inputKey?: string): LoopVerdict | null {
     if (this.limits.action === 'off' || ERZA_BROWSER_LOOK_TOOLS.includes(name.split(/__|\//).at(-1)!)) return null;
-    this.recent.push(`${name}\u0000${summary}`);
+    this.recent.push(`${name}\u0000${inputKey ?? summary}`);
     if (this.recent.length > this.limits.window) this.recent.shift();
     const repeats = Math.max(this.same(), this.alternating());
     if (repeats >= this.limits.repeat * 2 && (this.limits.action === 'stop' || this.unattended)) {

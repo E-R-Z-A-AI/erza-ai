@@ -57,4 +57,10 @@ CREATE INDEX board_proposal_project ON board_proposal (project_id, state);
 CREATE INDEX board_proposal_key ON board_proposal (dedupe_key);
 CREATE TABLE board_agent_fit (project_id TEXT NOT NULL, assignee_key TEXT NOT NULL, label TEXT NOT NULL, approved INTEGER NOT NULL DEFAULT 0, changes INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (project_id, assignee_key, label));`,
   },
+  {
+    id: '008-board-kit-task-unique',
+    up: `UPDATE board_card SET links = jsonb_set(links, '{task}', 'null'::jsonb)
+  WHERE id IN (SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY project_id, links->>'task' ORDER BY number) AS n FROM board_card WHERE links->>'task' IS NOT NULL) d WHERE d.n > 1);
+CREATE UNIQUE INDEX board_card_kit_task ON board_card (project_id, (links->>'task')) WHERE links->>'task' IS NOT NULL;`,
+  },
 ];

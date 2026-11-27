@@ -42,13 +42,13 @@ export function ProjectIsolation({ project, onChanged }: { project: ProjectListI
     try {
       await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { isolation: next, unattendedAllow: lines(unattended) } });
       setConfirm(null);
-      toast({ title: 'Isolation saved' });
+      toast({ title: 'Sandbox saved' });
       onChanged();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   return (
     <section aria-labelledby="ps-isolation" className="space-y-3">
-      <h2 id="ps-isolation" className="text-heading font-semibold">Agent isolation</h2>
+      <h2 id="ps-isolation" className="text-heading font-semibold">Sandbox</h2>
       <p className="text-body text-muted">What this project's sandboxed agents may reach beyond the defaults. Sign-ins and keys, ERZA's data folder, other projects and ERZA's own ports are never opened, whatever is written here. Only you, on this computer, can open more; every change is written to Activity.</p>
       <ListField id="iso-read" label="Extra folders agents may read" hint="One absolute folder per line." value={read} onChange={setRead} />
       <ListField id="iso-write" label="Extra folders agents may change" hint="One absolute folder per line." value={write} onChange={setWrite} />
@@ -72,7 +72,7 @@ export function ProjectIsolation({ project, onChanged }: { project: ProjectListI
           <ul className="list-disc ps-5">{confirm.map((o) => <li key={o} dir="ltr">{o}</li>)}</ul>
           <span className="mt-2 flex flex-wrap gap-2"><Button tone="danger" busy={busy} onClick={() => void save()}>Open them</Button><Button onClick={() => setConfirm(null)}>Keep it closed</Button></span>
         </Notice>
-      ) : <Button busy={busy} onClick={() => (opens.length ? setConfirm(opens) : void save())}>Save isolation settings</Button>}
+      ) : <Button busy={busy} onClick={() => (opens.length ? setConfirm(opens) : void save())}>Save sandbox settings</Button>}
     </section>
   );
 }

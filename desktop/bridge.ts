@@ -38,7 +38,7 @@ export function appendLog(file: string, text: string, maxBytes: number | null = 
   fs.appendFileSync(file, redactSecrets(text).text);
 }
 
-export interface ServerPlan { node: string; main: string; cwd: string; env: NodeJS.ProcessEnv; outputLog: string }
+export interface ServerPlan { node: string; main: string; cwd: string; env: NodeJS.ProcessEnv; outputLog: string; logBytes: number; stopTimeoutMs: number }
 export interface ServerEvents {
   message: (m: ServerToShell) => void;
   exit: (code: number | null, wanted: 'restart' | 'stop' | null) => void;
@@ -49,6 +49,8 @@ export class ServerChild {
   private child: ChildProcess | null = null;
   private wanted: 'restart' | 'stop' | null = null;
   private tail: string[] = [];
+  private partial = '';
+  private killTimer: NodeJS.Timeout | null = null;
   private readonly plan: ServerPlan;
   private readonly on: ServerEvents;
 
@@ -59,23 +61,26 @@ export class ServerChild {
   start(): void {
     this.wanted = null;
     this.tail = [];
+    this.partial = '';
     const child = spawn(this.plan.node, [this.plan.main], { cwd: this.plan.cwd, env: this.plan.env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true });
     this.child = child;
     const keep = (chunk: Buffer) => {
-      const text = chunk.toString('utf8');
-      appendLog(this.plan.outputLog, text);
-      this.tail = [...this.tail, ...redactSecrets(text).text.split(/\r?\n/).filter(Boolean)].slice(-TAIL_LINES);
+      const lines = (this.partial + chunk.toString('utf8')).split('\n');
+      this.partial = lines.pop() ?? '';
+      if (lines.length) this.record(lines.join('\n') + '\n');
     };
     child.stdout?.on('data', keep);
     child.stderr?.on('data', keep);
     child.on('message', (m: ServerToShell) => {
       if (m.type === 'restart-wanted') this.wanted = 'restart';
-      if (m.type === 'busy') this.wanted = null;
+      if (m.type === 'busy') { this.wanted = null; this.clearKill(); }
       this.on.message(m);
     });
     child.on('error', (e) => { this.tail.push(e.message); });
     child.on('exit', (code) => {
       this.child = null;
+      this.clearKill();
+      if (this.partial) { this.record(this.partial + '\n'); this.partial = ''; }
       const wanted = this.wanted;
       if (wanted === 'restart') this.start();
       this.on.exit(code, wanted);
@@ -88,6 +93,17 @@ export class ServerChild {
   stop(force: boolean): void {
     this.wanted = 'stop';
     this.send({ type: 'stop', force });
+    this.clearKill();
+    this.killTimer = setTimeout(() => this.kill(), this.plan.stopTimeoutMs);
+    this.killTimer.unref();
+  }
+
+  private clearKill(): void { if (this.killTimer) { clearTimeout(this.killTimer); this.killTimer = null; } }
+
+  // Whole lines only, so a key split across two chunks is still seen by the redaction.
+  private record(text: string): void {
+    appendLog(this.plan.outputLog, text, this.plan.logBytes);
+    this.tail = [...this.tail, ...redactSecrets(text).text.split(/\r?\n/).filter(Boolean)].slice(-TAIL_LINES);
   }
 
   kill(): void { this.child?.kill(); }

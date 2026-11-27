@@ -114,7 +114,7 @@ export function screenRequest(tool: string, summary: string, detail: ApprovalDet
   const command = detail?.command ?? (COMMAND_TOOLS.has(tool) && !detail?.opaque ? summary : undefined);
   let flagged: Danger | null = null;
   if (command !== undefined) {
-    const found = commandDanger(command, { maxChars, parseChars: config.dangerCheckParseChars, dataChars: config.dangerCheckDataChars, protects, strict, runUnreadable: runUnreadable && !gate, kit: isKitCommand(command, root), posix: tool === 'Bash', inside: (t, follows) => placed(t) && deepInside(t, root) && !protects(t) && !(follows && throughLink(t, root, config.dangerSoftWalkEntries)), own: ownSurfaceFor(config, root), allow: gate && { entries: [...config.executorAllowlist, ...(gate.extra ?? [])], scripts: config.executorAllowedScripts, denyFlags: config.executorDenyFlags, installs: config.executorAllowInstalls, cwd: gate.cwd ?? root, written: gate.written } });
+    const found = commandDanger(command, { maxChars, parseChars: config.dangerCheckParseChars, dataChars: config.dangerCheckDataChars, protects, strict, runUnreadable: runUnreadable && !gate, kit: isKitCommand(command, root), posix: tool === 'Bash', powershell: tool === 'PowerShell', inside: (t, follows) => placed(t) && deepInside(t, root) && !protects(t) && !(follows && throughLink(t, root, config.dangerSoftWalkEntries)), own: ownSurfaceFor(config, root), allow: gate && { entries: [...config.executorAllowlist, ...(gate.extra ?? [])], scripts: config.executorAllowedScripts, denyFlags: config.executorDenyFlags, installs: config.executorAllowInstalls, cwd: gate.cwd ?? root, written: gate.written } });
     if (found?.refuse) return found;
     flagged = found;
   }

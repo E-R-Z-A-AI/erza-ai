@@ -36,8 +36,8 @@ export function ApprovalCard({ card, onAnswered, onOpenRun, className }: Props) 
       <p id={`${id}-d`} className="apv-why">{card.why}{card.dueAt ? <> Answer before <When at={new Date(card.dueAt).toISOString()} />.<DueCountdown dueAt={card.dueAt} /></> : null}</p>
       {card.preview && <Bidi as="p" className="apv-data">{card.preview}</Bidi>}
       <dl className="apv-then">
-        <div><dt>If you approve</dt><dd><Bidi>{card.onApprove}</Bidi></dd></div>
-        <div><dt>If you reject</dt><dd><Bidi>{card.onReject}</Bidi></dd></div>
+        <div><dt>If you allow</dt><dd><Bidi>{card.onApprove}</Bidi></dd></div>
+        <div><dt>If you deny</dt><dd><Bidi>{card.onReject}</Bidi></dd></div>
       </dl>
       {done ? (
         <p role="status" className={cx('apv-done', done.decision === 'approve' ? 'ok' : 'no')}><Bidi>{done.text}</Bidi></p>
@@ -50,12 +50,12 @@ export function ApprovalCard({ card, onAnswered, onOpenRun, className }: Props) 
           )}
           {error && <Notice tone="bad" title="Not answered">{error}</Notice>}
           <div className="apv-actions">
-            <Button tone="safe" size="lg" icon={Check} busy={busy === 'approve'} disabled={busy !== null} onClick={() => void answer('approve')}>Approve</Button>
-            <Button tone="danger" size="lg" icon={X} busy={busy === 'reject'} disabled={busy !== null} onClick={() => void answer('reject')}>Reject</Button>
+            <Button tone="safe" size="lg" icon={Check} busy={busy === 'approve'} disabled={busy !== null} onClick={() => void answer('approve')}>Allow</Button>
+            <Button tone="danger" size="lg" icon={X} busy={busy === 'reject'} disabled={busy !== null} onClick={() => void answer('reject')}>Deny</Button>
             {onOpenRun && <Button tone="quiet" size="lg" icon={ArrowRight} disabled={busy !== null} onClick={onOpenRun}>Open the run</Button>}
             {card.remember && (
               <Button tone="quiet" size="lg" busy={busy === 'remember'} disabled={busy !== null} onClick={() => void answer('approve', { remember: true }, 'remember')}>
-                Approve and remember for {card.remember.hours} hour{card.remember.hours === 1 ? '' : 's'}
+                Allow and remember for {card.remember.hours} hour{card.remember.hours === 1 ? '' : 's'}
               </Button>
             )}
           </div>

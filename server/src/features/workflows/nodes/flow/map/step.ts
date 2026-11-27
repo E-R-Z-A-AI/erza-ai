@@ -5,12 +5,19 @@ import { dynamicOf, type Expr } from '../../../engine/step-access.ts';
 import { cfg, type NodeContext, type Outcome, type StepExecutor } from '../../../engine/steps.ts';
 import { ENDED, parkFor } from '../../../engine/waits.ts';
 import { itemRowOf, type MapConfig } from './items.ts';
+import { reattach } from './reattach.ts';
 import { refill } from './refill.ts';
 
 const NO_BUDGET = 'Not started: the run with the runs below it has used its budget.';
 
 interface Legacy { inputs: Record<string, unknown>[]; started: Record<string, string>; results: Record<string, unknown>; errors: Record<string, string> }
 export interface MapHeld extends Partial<Legacy> { key: string; workflowId: string; concurrency: number; failFast: boolean; next?: number }
+
+// An item workflow that ends having set its "blocked" value to text stopped on purpose: the item waits for a person, as a blocked one, not as done.
+export const blockedBy = (output: unknown): string | null => {
+  const said = (output as { blocked?: unknown } | null)?.blocked;
+  return typeof said === 'string' && said.trim() ? said : null;
+};
 
 const legacyPending = (h: Legacy): string[] => Object.entries(h.started).filter(([i]) => !(i in h.results) && !(i in h.errors)).map(([, runId]) => runId);
 
@@ -56,12 +63,14 @@ async function runMap(ctx: NodeContext): Promise<Outcome> {
   const held = h;
   const pending = async () => (await d.items.started(runId, held.key));
   const cancelPending = async (why: string) => { await Promise.all((await pending()).map((s) => d.cancelChild(s.child, ctx.run.scope, why).catch(() => {}))); };
+  await reattach(held, parent, d);
   for (const { idx, child: childId } of await pending()) {
     const child = await d.child(childId);
     if (!child || !ENDED.includes(child.status)) continue;
-    if (child.status === 'finished') { await d.items.settle(runId, h.key, idx, { result: child.output }); continue; }
-    const error = child.failure ?? `The run ${child.status}.`;
-    await d.items.settle(runId, h.key, idx, { error, cancelled: child.status === 'cancelled', blocked: error.includes(WAITED_FOR_ANSWER) });
+    const stopped = child.status === 'finished' ? blockedBy(child.output) : null;
+    if (child.status === 'finished' && !stopped) { await d.items.settle(runId, h.key, idx, { result: child.output }); continue; }
+    const error = stopped ?? child.failure ?? `The run ${child.status}.`;
+    await d.items.settle(runId, h.key, idx, { error, cancelled: child.status === 'cancelled', blocked: !!stopped || error.includes(WAITED_FOR_ANSWER) });
     if (h.failFast) {
       await cancelPending(`Item ${idx} of ${id} failed.`);
       throw new Error(`${id}: item ${idx} ${child.status}: ${error}`);

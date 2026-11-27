@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { CapacityPort } from '../../../../contracts/agile.ts';
-import { KIT_CLOSED_STATES, type BoardCard, type BoardCardRow, type CardStartPlan, type ReadyPlan } from '../../../../contracts/board.ts';
+import { KIT_CLOSED_STATES, KIT_NOT_READY_STATES, type BoardCard, type BoardCardRow, type CardStartPlan, type ReadyPlan } from '../../../../contracts/board.ts';
 import type { Audit } from '../../shared/audit.ts';
 import type { BoardConfig } from '../../shared/config/board.ts';
 import { HttpError } from '../../shared/http.ts';
@@ -112,7 +112,7 @@ export class CardStarts {
     const claimed = (await query(['in_progress'])).cards.map((c) => ({ c, writes: writesOf(c) }));
     const out: ReadyPlan = { start: [], skipped: [], max, more: 0, uncommitted: 0 };
     const planned = { count: 0, usd: 0 };
-    for (const c of (await query(['todo', 'backlog'], met ? undefined : false)).cards) {
+    for (const c of (await query(['todo'], met ? undefined : false)).cards) {
       if (c.kind === 'epic') continue;
       if (inRun?.ids.has(c.id)) {
         if (inRun.running.has(c.id)) { claimed.push({ c, writes: writesOf(c) }); planned.count++; planned.usd += c.budgetUsd ?? 0; }
@@ -124,7 +124,7 @@ export class CardStarts {
         if (waiting.length) { out.skipped.push({ id: c.id, reason: `${this.label(projectId, c.number)} waits for ${waiting.join(', ')}` }); continue; }
       }
       const task = c.links.task ? this.d.kit.find(projectId, c.links.task) : null;
-      if (task && KIT_CLOSED_STATES.includes(task.state)) { out.skipped.push({ id: c.id, reason: `${this.label(projectId, c.number)} is linked to kit task ${task.ref}, which is ${task.state}` }); continue; }
+      if (task && (KIT_CLOSED_STATES.includes(task.state) || KIT_NOT_READY_STATES.includes(task.state))) { out.skipped.push({ id: c.id, reason: `${this.label(projectId, c.number)} is linked to kit task ${task.ref}, which is ${task.state}` }); continue; }
       const writes = writesOf(c);
       const clash = writes.length ? claimed.find((o) => o.writes.length && writesOverlap(writes, o.writes)) : undefined;
       if (clash) { out.skipped.push({ id: c.id, reason: `${this.label(projectId, c.number)} writes to the same files as ${this.label(projectId, clash.c.number)}` }); continue; }
@@ -138,7 +138,7 @@ export class CardStarts {
     out.uncommitted = out.start.length && !preview ? await this.d.uncommitted(projectId) : 0;
     if (this.d.route && out.start.length) {
       const route = this.d.route;
-      const byId = new Map((await query(['todo', 'backlog'], met ? undefined : false)).cards.map((c) => [c.id, c]));
+      const byId = new Map((await query(['todo'], met ? undefined : false)).cards.map((c) => [c.id, c]));
       out.routing = Object.fromEntries(await Promise.all(out.start.map(async (cid) => [cid, await route(cardRequest(projectId, byId.get(cid)!, writesOf(byId.get(cid)!), null, {}))] as const)));
     }
     return out;

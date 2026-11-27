@@ -16,6 +16,7 @@ const BY_TYPE: Record<string, (def: Pick<WorkflowDefinition, 'state'>, key: stri
   'project.files': () => ({ folder: '' }),
   'board.card.create': () => ({ cards: expr('[]') }),
   'git.integrate': () => ({ branch: expr('item.runId') }),
+  'project.accept': () => ({ card: expr('state.current.cardId') }),
   'flow.until': () => ({ condition: expr('true'), max: tunables().untilMax, onMax: 'fail' }),
   'flow.wait_event': (def, key) => ({ secret: '', urlOutput: uniqueKey({ state: { ...def.state, [key]: def.state[key] ?? { schema: {}, reducer: 'last' } } }, `${key}_url`) }),
   'chat.reply': () => ({ message: '', history: 'chat' }),

@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { APPROVAL_RULES, KNOWLEDGE_STRATEGIES, RISK_TIERS, WORK_STATUSES, type ApprovalPolicy, type KnowledgeStrategy, type Project, type ProjectInspection, type ProjectItem, type ProjectKind, type ProjectTriggers } from '../../../../contracts/api.ts';
+import { APPROVAL_RULES, KNOWLEDGE_STRATEGIES, PROJECT_AUTONOMY, RISK_TIERS, WORK_STATUSES, type ApprovalPolicy, type KnowledgeStrategy, type Project, type ProjectInspection, type ProjectItem, type ProjectAutonomy, type ProjectKind, type ProjectTriggers } from '../../../../contracts/api.ts';
 import type { ProjectAgile } from '../../../../contracts/iterations.ts';
 import { cleanAliases } from './aliases.ts';
+import { refuseUnsafeFolder } from './folder-guard.ts';
 import { projectIsolation, unattendedEntries } from './isolation.ts';
 import { loadConfig, type Config } from '../../shared/config.ts';
 import { HttpError } from '../../shared/http.ts';
@@ -63,7 +64,9 @@ const recordSchema = z.looseObject({
   fullAccess: z.boolean().optional().catch(undefined),
   runUnreadable: z.literal(true).optional().catch(undefined),
   trustedScripts: z.boolean().optional().catch(undefined),
+  autonomy: z.enum(PROJECT_AUTONOMY).optional().catch(undefined),
   unattendedWait: z.literal(true).optional().catch(undefined),
+  hostChecks: z.literal(true).optional().catch(undefined),
   privateHosts: z.array(z.string()).optional().catch(undefined),
   unattendedAllow: z.array(z.string()).optional().catch(undefined),
   isolation: z.object({ readPaths: z.array(z.string()).optional(), writePaths: z.array(z.string()).optional(), docker: z.literal(true).optional(), privateNetwork: z.array(z.string()).optional(), codexNetwork: z.boolean().optional() }).optional().catch(undefined),
@@ -102,7 +105,7 @@ interface RegistryFile { projects: ProjectRecord[]; [key: string]: unknown }
 const FILE = 'projects.json';
 const APP_ROOT = path.resolve(import.meta.dirname, '..', '..', '..', '..');
 
-export interface ProjectPatch { path?: unknown; aliases?: unknown; name?: unknown; description?: unknown; goals?: unknown; kind?: unknown; home?: unknown; keepRuntimeMcp?: unknown; area?: unknown; approvalPolicy?: unknown; retrieval?: unknown; fullAccess?: unknown; runUnreadable?: unknown; trustedScripts?: unknown; unattendedWait?: unknown; privateHosts?: unknown; isolation?: unknown; unattendedAllow?: unknown; agile?: unknown; triggers?: unknown }
+export interface ProjectPatch { path?: unknown; aliases?: unknown; name?: unknown; description?: unknown; goals?: unknown; kind?: unknown; home?: unknown; keepRuntimeMcp?: unknown; area?: unknown; approvalPolicy?: unknown; retrieval?: unknown; fullAccess?: unknown; runUnreadable?: unknown; trustedScripts?: unknown; autonomy?: unknown; unattendedWait?: unknown; hostChecks?: unknown; privateHosts?: unknown; isolation?: unknown; unattendedAllow?: unknown; agile?: unknown; triggers?: unknown }
 
 export class ProjectRegistry {
   private readonly store: Store;
@@ -172,6 +175,12 @@ export class ProjectRegistry {
     return record;
   }
 
+  private registrable(input: unknown): string {
+    const canonical = canonicalFolder(input);
+    refuseUnsafeFolder(canonical, this.config);
+    return canonical;
+  }
+
   get(id: string): ProjectRecord | undefined { return this.list().find((p) => p.id === id); }
 
   // A registered project whose folder still exists, or an error the API answers with.
@@ -189,7 +198,7 @@ export class ProjectRegistry {
 
   // What registering this folder would do, decided by the same rules as add and without changing anything.
   inspect(input: unknown): ProjectInspection {
-    const canonical = canonicalFolder(input);
+    const canonical = this.registrable(input);
     const existing = this.get(projectId(canonical)) ?? this.byFolder(canonical);
     if (isPersonal(existing)) throw new HttpError(RESERVED, 409);
     const git = fs.existsSync(path.join(canonical, '.git'));
@@ -198,7 +207,7 @@ export class ProjectRegistry {
 
   // A registered folder with a .git entry is a software project; anything else starts as general work.
   add(input: unknown, fields: ProjectPatch = {}): ProjectRecord {
-    const canonical = canonicalFolder(input);
+    const canonical = this.registrable(input);
     const id = projectId(canonical);
     const existing = this.get(id) ?? this.byFolder(canonical);
     if (isPersonal(existing)) throw new HttpError(RESERVED, 409);
@@ -270,9 +279,17 @@ export class ProjectRegistry {
       if (typeof patch.trustedScripts !== 'boolean') throw new HttpError('trustedScripts must be true or false.');
       p.trustedScripts = patch.trustedScripts || undefined;
     }
+    if (patch.autonomy !== undefined) {
+      if (patch.autonomy !== null && !(PROJECT_AUTONOMY as readonly unknown[]).includes(patch.autonomy)) throw new HttpError(`autonomy must be ${PROJECT_AUTONOMY.join(', ')} or null.`);
+      p.autonomy = (patch.autonomy as ProjectAutonomy | null) ?? undefined;
+    }
     if (patch.unattendedWait !== undefined) {
       if (typeof patch.unattendedWait !== 'boolean') throw new HttpError('unattendedWait must be true or false.');
       p.unattendedWait = patch.unattendedWait || undefined;
+    }
+    if (patch.hostChecks !== undefined) {
+      if (typeof patch.hostChecks !== 'boolean') throw new HttpError('hostChecks must be true or false.');
+      p.hostChecks = patch.hostChecks || undefined;
     }
     if (patch.privateHosts !== undefined) p.privateHosts = this.privateHostsFor(patch.privateHosts);
     if (patch.isolation !== undefined) p.isolation = this.isolationFor(id, patch.isolation);
@@ -323,7 +340,7 @@ export class ProjectRegistry {
   // A project that moved: same id, so its sessions and history stay linked, at the folder it lives in now.
   private relocate(p: ProjectRecord, folder: unknown): void {
     if (isPersonal(p)) throw new HttpError(RESERVED, 409);
-    const canonical = canonicalFolder(folder);
+    const canonical = this.registrable(folder);
     const taken = this.byFolder(canonical);
     if (taken && taken.id !== p.id) throw new HttpError(`That folder is already registered as ${taken.name}.`, 409);
     p.path = canonical;

@@ -17,7 +17,7 @@ const KIND: Record<InboxKind, { label: string; chip: string; icon: LucideIcon }>
   schedule: { label: 'Schedule', chip: 'Schedules', icon: CalendarClock },
   health: { label: 'Problem', chip: 'Setup', icon: ShieldAlert },
   copy: { label: 'Changes', chip: 'Changes', icon: GitBranch },
-  card: { label: 'Card to review', chip: 'Board', icon: KanbanSquare },
+  card: { label: 'Card to review', chip: 'Cards to review', icon: KanbanSquare },
   note: { label: 'Note', chip: 'Notes', icon: MessageSquare },
 };
 

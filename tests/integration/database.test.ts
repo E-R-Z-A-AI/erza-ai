@@ -111,11 +111,11 @@ describe('the embedded database', () => {
 describe('the dump route for a backup made while ERZA runs', () => {
   it('answers nothing before the database exists, then the database itself', async () => {
     const app = makeApp();
-    expect((await app.json<{ dump: string | null }>('/api/lifecycle/structured-dump')).body).toEqual({ dump: null });
+    expect((await app.json<{ dump: string | null }>('/api/lifecycle/structured-dump', { method: 'POST' })).body).toEqual({ dump: null });
     const db = await app.services.databases.store('structured');
     try {
       await migrate(db, 'notes', NOTES);
-      const { body } = await app.json<{ dump: string | null }>('/api/lifecycle/structured-dump');
+      const { body } = await app.json<{ dump: string | null }>('/api/lifecycle/structured-dump', { method: 'POST' });
       expect(Buffer.from(body.dump!, 'base64').subarray(0, 2)).toEqual(Buffer.from([0x1f, 0x8b]));
     } finally { await app.services.databases.close(); }
   }, 120_000);

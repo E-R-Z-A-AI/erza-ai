@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeAtomic } from '../../shared/atomic-write.ts';
 import { HttpError } from '../../shared/http.ts';
 import { parseService, ServiceSchema, problemsOf, type ServiceDefinition } from './definition.ts';
 import type { CodeConnector } from './sdk/connector.ts';
@@ -76,7 +77,7 @@ export class ServiceCatalog {
     if (!this.userDir) throw new HttpError('This install has nowhere to keep imported services.', 409);
     if (this.builtIn.some((s) => s.id === def.id)) throw new HttpError(`"${def.id}" is a built-in service; choose another id.`, 409);
     fs.mkdirSync(this.userDir, { recursive: true });
-    fs.writeFileSync(path.join(this.userDir, `${def.id}.json`), JSON.stringify(def, null, 2));
+    writeAtomic(path.join(this.userDir, `${def.id}.json`), JSON.stringify(def, null, 2));
     this.held = null;
   }
 

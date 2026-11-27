@@ -68,7 +68,7 @@ for (const [name, size] of [['desktop', { width: 1280, height: 900 }], ['phone',
 test('a workflow-step session is labelled as coming from a workflow', async ({ page }) => {
   const id = await mock(page);
   await page.goto(`/#/sessions/${id}`);
-  await page.getByRole('button', { name: /^Workflow steps/ }).click();
+  await page.getByRole('switch', { name: /^Workflow steps/ }).click();
   await expect(page.getByRole('button', { name: /Workflow step prd/ })).toContainText('from a workflow');
 });
 
@@ -76,10 +76,11 @@ test('a project whose only chats are workflow steps still offers them, so the Ch
   await mock(page, true);
   await page.goto('/#/sessions');
   const show = page.getByRole('group', { name: 'Show' });
-  for (const f of [/^All/, /^Needs me/, /^Running/, /^Failed/, /^Workflow steps/]) await expect(show.getByRole('button', { name: f })).toBeVisible();
-  await show.getByRole('button', { name: /^Failed/ }).click();
-  await expect(page.getByText(/^No chat failed./)).toBeVisible();
+  for (const f of [/^All/, /^Needs me/, /^Running/, /^Stopped/]) await expect(show.getByRole('button', { name: f })).toBeVisible();
+  await expect(page.getByRole('switch', { name: /^Workflow steps/ })).toBeVisible();
+  await show.getByRole('button', { name: /^Stopped/ }).click();
+  await expect(page.getByText(/^No chat stopped./)).toBeVisible();
   await show.getByRole('button', { name: /^All/ }).click();
-  await page.getByRole('button', { name: /^Workflow steps/ }).click();
+  await page.getByRole('switch', { name: /^Workflow steps/ }).click();
   await expect(page.getByRole('button', { name: /Workflow step prd/ })).toBeVisible();
 });

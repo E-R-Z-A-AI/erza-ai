@@ -34,7 +34,7 @@ export const categoryOf = (type: string, category: string): CreatorCategory => {
 const ICONS: Record<string, LucideIcon> = {
   'trigger.manual': Play, 'trigger.webhook': Webhook, 'trigger.schedule': CalendarClock,
   'agent.persona': UserRound, 'agent.dispatch': Users, 'model.call': MessageSquare, 'model.ask_typed': CircleHelp, 'agent.loop': Bot,
-  'code.run': Code, 'data.set': Braces, 'board.card': SquareKanban, 'project.files': FolderTree, 'kit.tasks': ClipboardList, 'board.cards': LayoutList, 'board.card.create': SquarePlus, 'board.ready': ListTodo, 'git.integrate': GitMerge, notify: Bell,
+  'code.run': Code, 'data.set': Braces, 'board.card': SquareKanban, 'project.files': FolderTree, 'kit.tasks': ClipboardList, 'board.cards': LayoutList, 'board.card.create': SquarePlus, 'board.ready': ListTodo, 'git.integrate': GitMerge, 'project.accept': ShieldCheck, notify: Bell,
   'human.approval': Hand,
   'flow.router': GitBranch, 'flow.join': Merge, 'flow.loop': Repeat, 'flow.foreach': Repeat2, 'flow.wait': Hourglass, 'flow.wait_event': Hourglass, 'flow.guard': ShieldCheck, 'flow.ai_router': Route, 'flow.until': ListChecks, 'flow.map': Network,
   'trigger.workflow_finished': CircleDot, 'trigger.inbox': Inbox, 'trigger.file': FileClock, 'trigger.chat': MessageCircle, 'flow.subworkflow': Workflow, 'flow.end': Square,

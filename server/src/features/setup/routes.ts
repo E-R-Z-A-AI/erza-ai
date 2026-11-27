@@ -68,7 +68,7 @@ export function setupRoutes(deps: SetupDeps): Hono {
     const wingetOn = config.setupWinget && winget.found;
     const offModes: Record<string, string> = { gemini: config.geminiMode, agy: config.agyMode, grok: config.grokMode };
     const inputs = {
-      checks, sandbox, winget, pwsh7, wingetOn, hint: deps.hint, download: (id: string) => downloadOffer(deps.root, id), off: (id: string) => offModes[id] === 'off',
+      checks, sandbox, winget, pwsh7, wingetOn, hint: deps.hint, download: (id: string) => downloadOffer(deps.root, id, config.setupNpmRegistry), off: (id: string) => offModes[id] === 'off',
       windowsBuild: win ? windowsBuild(os.release()) : null, minWindowsBuild: config.setupMinWindowsBuild,
       signIn: {
         claude: signInLine(resolveExecutable(config.claudePath, 'claude') ?? builtinExe('claude'), SIGN_IN.claude),
@@ -150,7 +150,7 @@ export function setupRoutes(deps: SetupDeps): Hono {
     const id = c.req.param('runtime');
     const agent = (await rows(false)).agents.find((r) => r.id === id);
     if (!agent) throw new HttpError('Setup downloads only the agents it lists.');
-    const offer = downloadOffer(deps.root, id);
+    const offer = downloadOffer(deps.root, id, config.setupNpmRegistry);
     if (!offer || !agent.download) throw new HttpError(`${agent.label} is already on this computer, or ERZA pins no copy of it to download.`, 409);
     const what = `${offer.package}@${offer.version} from ${offer.url}`;
     try { await fetchRuntime(offer, { ...deps.download, timeoutMs: config.setupDownloadTimeoutMs }); } catch (e) {

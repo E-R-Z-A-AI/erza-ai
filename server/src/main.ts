@@ -64,7 +64,7 @@ if (indexes) console.log(`Removed ${indexes} knowledge index${indexes === 1 ? ''
 
 const supervisor = new Supervisor(config.services, {
   startTimeoutMs: config.serviceStartTimeoutMs, pollMs: config.serviceHealthPollMs,
-  backoffMs: config.serviceBackoffMs, backoffMaxMs: config.serviceBackoffMaxMs, restartLimit: config.serviceRestartLimit,
+  backoffMs: config.serviceBackoffMs, backoffMaxMs: config.serviceBackoffMaxMs, restartLimit: config.serviceRestartLimit, minUptimeMs: config.serviceMinUptimeMs,
 }, (line) => console.log(`[services] ${line}`));
 // Whatever ends the process, what the supervisor started ends with it.
 process.on('exit', () => supervisor.stop());
@@ -83,15 +83,15 @@ const sweepRuns = () => void services.workflowRuns.service.sweep().catch((e: Err
 const workflowSweep = setInterval(sweepRuns, config.workflowSweepMs);
 workflowSweep.unref();
 sweepRuns();
-void services.workflowRuns.reap().catch(() => {});
+void services.workflowRuns.reap().catch((e: Error) => console.warn(`Workflow runs left over from before the restart could not be cleaned up: ${e.message}`));
 // Model lists start the runtimes once, so team mode's profile list is complete before a lead asks for it.
-void services.agents.list().catch(() => {});
+void services.agents.list().catch((e: Error) => console.warn(`The agent list could not be loaded ahead of time: ${e.message}`));
 void services.sessionSearch.sync().catch((e: Error) => console.warn(`Past conversations could not be indexed: ${e.message}`));
 void services.models.prewarm().catch((e: Error) => console.warn(`The chat model could not be loaded ahead of time: ${e.message}`));
 void services.browser.sessions.recover().then((n) => { if (n) console.warn(`${n} agent browser session${n === 1 ? '' : 's'} from before the restart closed and cleaned up.`); }, (e: Error) => console.warn(`Agent browser leftovers could not be cleaned up: ${e.message}`));
 void services.isolation.orphans(registry.list(), (id) => sessions.get(id) !== undefined).then((found) => {
   if (found.length) console.warn(`${found.length} orphaned ERZA worktree${found.length === 1 ? '' : 's'}, listed on the Projects page for cleanup:\n${found.map((o) => `  ${o.path} (${o.reason})`).join('\n')}`);
-}, () => {});
+}, (e: Error) => console.warn(`Orphaned ERZA worktrees could not be looked for: ${e.message}`));
 
 let notifier: InboxNotifier | null = null;
 let stopping = false;

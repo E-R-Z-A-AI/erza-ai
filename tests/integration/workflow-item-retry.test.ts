@@ -51,6 +51,7 @@ describe('retry one item', () => {
     expect(child?.workflowId).toBe(firstChild?.workflowId);
     expect(child?.input).toEqual(firstChild?.input);
     expect(child?.item?.cardId).toBe(a.id);
+    expect(child?.item?.rootRunId).toBe(before.runId);
     const now = (await itemsOf(w, runId))[0];
     expect([now.index, now.status, now.runId, now.attempts, now.error]).toEqual([0, 'running', r.body.runId, 2, null]);
 
@@ -93,6 +94,28 @@ describe('retry one item', () => {
     await waitFor(async () => (await w.app.services.workflowRuns.runs.get(runId))?.status === 'cancelled', 20_000);
     expect((await w.app.json(retryPath(runId, 0), { method: 'POST' })).status).toBe(409);
   }, 120_000);
+
+  it('starting an item whose run already exists, as after a restart, returns that run instead of refusing its open card', async () => {
+    const w = world();
+    const { b, runId } = await failedFirst(w);
+    const wr = w.app.services.workflowRuns;
+    const live = (await itemsOf(w, runId))[1].runId!;
+    const row = await wr.runs.get(live);
+    const key = (await (await wr.runs.database()).query<{ k: string }>('SELECT idempotency_key AS k FROM run WHERE id = $1', [live]))[0].k;
+    const again = await wr.service.start({ workflowId: row!.workflowId, input: row!.input as Record<string, unknown>, scope: PERSONAL_SCOPE, actor: localOwner(), projectId: w.projectId, parentRunId: runId, idempotencyKey: key, item: { index: 1, label: null, parallel: true, cardId: b.id } });
+    expect(again).toBe(live);
+  }, 60_000);
+
+  it('a retry claimed but never tied to a run (a stop in between) is started when the map wakes, instead of waiting forever', async () => {
+    const w = world();
+    const { runId } = await failedFirst(w);
+    const wr = w.app.services.workflowRuns;
+    const key = (await wr.runs.maps.latestKey(runId, 'fan'))!;
+    expect(await wr.runs.maps.claim(runId, key, 0, 'failed')).toBe(true);
+    await wr.service.nudge(runId);
+    await waitFor(async () => { const i = (await itemsOf(w, runId))[0]; return i.status === 'running' && !!i.runId; }, 20_000);
+    expect((await itemsOf(w, runId))[0]).toMatchObject({ status: 'running', attempts: 2 });
+  }, 60_000);
 
   it('AC-55: with nothing left in the tree budget the retry is refused with the reason and the item stays failed', async () => {
     const w = world();
@@ -162,7 +185,10 @@ describe('retry one item', () => {
       expect(child).not.toBe('');
       await waitFor(async () => kids.some((k) => k.id === child) && (await w.app.services.workflowRuns.runs.get(child))?.status === 'cancelled', 20_000);
       expect(notes.map((n) => n.action)).toEqual(['item retry undone']);
-      expect((await itemsOf(w, runId))[0]).toMatchObject({ status: 'failed', attempts: 1 });
+      expect((await itemsOf(w, runId))[0]).toMatchObject({ status: 'failed', attempts: 2 });
+      const next = await retryWith(w, {})(runId, 'fan', 0, PERSONAL_SCOPE);
+      expect(next.attempts).toBe(3);
+      expect(next.runId).not.toBe(child);
     }, 60_000);
 
     it('a wake that fails after the run is tied to its item still reports the retry as started', async () => {

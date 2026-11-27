@@ -3,7 +3,7 @@ import type { SessionSkill } from './providers/types.ts';
 import fs from 'node:fs';
 import { Hono } from 'hono';
 import { stream } from 'hono/streaming';
-import { isActiveSession, SESSION_STAGES, type AutoStamp, type IsolationCheck, type ProviderMode, type RoutingStamp, type ProviderDescriptor, type SessionCreatedResponse, type SessionRecord, type SessionPlanResponse, type SessionPlansResponse, type SessionPersona, type SessionResponse, type SessionsResponse, type SessionStage, type HandoffRecordResponse } from '../../../../contracts/api.ts';
+import { isActiveSession, SESSION_STAGES, type AutoStamp, type IsolationCheck, type ProviderMode, type RoutingStamp, type ProviderDescriptor, type SessionCreatedResponse, type SessionRecord, type SessionPlanResponse, type SessionPlansResponse, type SessionPersona, type SessionResponse, type SessionsResponse, type SessionStage, type HandoffRecordResponse, type HandoffRecordListResponse } from '../../../../contracts/api.ts';
 import type { Config } from '../../shared/config.ts';
 import { HttpError, readBody } from '../../shared/http.ts';
 import { byPersonHere } from '../../shared/security.ts';
@@ -202,6 +202,11 @@ export function sessionRoutes({ audit, teamRefusal, config, registry, sessions, 
       ...(persona || stamp || b.profile ? { more: { ...(persona ? { persona: persona.session, personaInstructions: persona.text } : {}), ...(stamp ? { routing: { ...stamp, source: 'handoff' as const } } : {}), ...(typeof b.profile === 'string' ? { effort: { profile: b.profile } } : {}) } } : {}),
     });
     return c.json({ session: { ...record, events: [] } } satisfies SessionCreatedResponse, 201);
+  });
+
+  app.get('/api/projects/:id/handoff-records', (c) => {
+    const p = registry.require(c.req.param('id'));
+    return c.json((records?.list(p.id, config.handoffRecordsListed) ?? { records: [], total: 0 }) satisfies HandoffRecordListResponse);
   });
 
   app.get('/api/sessions/:sid/handoff-record', (c) => {

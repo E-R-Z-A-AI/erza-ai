@@ -179,7 +179,7 @@ export function createWorkflowRuns(d: WiringDeps): WorkflowRuns {
       }
     },
   };
-  const project = d.project ? projectBindings({ ...d.project, db: () => runs.database(), audit: d.audit, children: async (id) => (await runs.childrenOf(id)).map((c) => c.id), cardOf: async (id) => (await runs.get(id))?.item?.cardId ?? null, runBranch: (id) => runBranchName(config.boardBranchPrefix, config.workflowRunBranchSegment, id) }) : undefined;
+  const project = d.project ? projectBindings({ ...d.project, db: () => runs.database(), audit: d.audit, children: async (id) => (await runs.childrenOf(id)).map((c) => c.id), cardOf: async (id) => (await runs.get(id))?.item?.cardId ?? null, rootOf: async (id) => (await runs.get(id))?.item?.rootRunId ?? id, runBranch: (id) => runBranchName(config.boardBranchPrefix, config.workflowRunBranchSegment, id) }) : undefined;
   const copy = d.isolation ? itemCopy({ runs, isolation: d.isolation, prefix: config.boardBranchPrefix, segment: config.workflowRunBranchSegment, audit: d.audit }) : undefined;
   const iso = d.isolation;
   const runCopy = iso ? ({ runId, project, discard }: { runId: string; project: ProjectRecord; discard?: boolean }) => iso.runCopy(project, runBranchName(config.boardBranchPrefix, config.workflowRunBranchSegment, runId), discard) : undefined;

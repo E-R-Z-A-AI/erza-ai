@@ -15,7 +15,7 @@ import { tempDir } from '../support/fixture.ts';
 
 const limits = { outputChars: 500, summaryChars: 80 };
 const fixture = (name: string) => fs.readFileSync(path.join(import.meta.dirname, '..', 'fixtures', 'cli-agents', name), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
-const floor = { protectedPaths: ['.env'], dataDir: '/data/erza', insensitive: false };
+const floor = { protectedPaths: ['.env'], dataDir: '/data/erza', writeOnly: [], insensitive: false };
 
 describe('Antigravity CLI stream', () => {
   const parse = agyParser(limits);

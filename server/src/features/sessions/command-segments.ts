@@ -3,9 +3,11 @@ import { cmdName, KEYWORDS, split, type Piece, type Word } from './command-lexer
 // words: every word as written, also of a command whose arguments are kept out of args (see INERT).
 // writes: files it writes to, under the folder an earlier cd in the chain moved to; stdin: heredoc bodies it reads;
 // assigns: NAME=value words set for this command alone.
-export interface Segment { cmd: string; raw: string; args: string[]; words: string[]; via: string | null; pipedFrom: Segment | null; writes: string[]; stdin: string[]; fed: boolean; assigns: string[] }
-// left: characters still to be read before the check gives up on reading it completely.
-export interface Parsed { segments: Segment[]; left: number }
+export interface Segment { cmd: string; raw: string; args: string[]; words: string[]; via: string | null; pipedFrom: Segment | null; writes: string[]; stdin: string[]; fed: boolean; assigns: string[];
+  // string: the first word opens with a quote; nested: read out of text a shell, substitution or wrapper carried; afterSub: see Piece.
+  string: boolean; nested: boolean; afterSub: boolean }
+// left: characters still to be read before the check gives up on reading it completely; depth: how deep collect is inside text it read from another command.
+export interface Parsed { segments: Segment[]; left: number; depth?: number }
 
 export const DOWNLOAD = new Set(['curl', 'wget', 'iwr', 'irm', 'invoke-webrequest', 'invoke-restmethod', 'start-bitstransfer', 'certutil']);
 export const PIPE_SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'pwsh', 'powershell', 'cmd', 'iex', 'invoke-expression']);
@@ -223,6 +225,7 @@ export function decodedCommand(args: string[]): string | null {
 export function collect(text: string, p: Parsed, via: string | null = null, dir: string | null = null): void {
   p.left -= text.length;
   if (p.left < 0) return;
+  p.depth = (p.depth ?? 0) + 1;
   let previous: Segment | null = null;
   for (const piece of split(text)) {
     const s = add(piece.words, piece.piped ? previous : null, via, p, piece, dir);
@@ -232,13 +235,14 @@ export function collect(text: string, p: Parsed, via: string | null = null, dir:
     }
     previous = s;
   }
+  p.depth--;
 }
 
-const NOTHING: Pick<Piece, 'stdin' | 'fed'> = { stdin: [], fed: false };
+const NOTHING: Pick<Piece, 'stdin' | 'fed' | 'afterSub'> = { stdin: [], fed: false, afterSub: false };
 
 // Only what a shell would run is read again as commands: a shell's command text, a heredoc it reads, a wrapped command,
 // find -exec, forfiles /c and ssh's remote command. Every other argument is data.
-function add(all: Word[], pipedFrom: Segment | null, via: string | null, p: Parsed, piece: Pick<Piece, 'stdin' | 'fed'>, dir: string | null): Segment | null {
+function add(all: Word[], pipedFrom: Segment | null, via: string | null, p: Parsed, piece: Pick<Piece, 'stdin' | 'fed' | 'afterSub'>, dir: string | null): Segment | null {
   p.left -= all.length;
   if (p.left < 0) return null;
   let words = all;
@@ -262,6 +266,7 @@ function add(all: Word[], pipedFrom: Segment | null, via: string | null, p: Pars
   const segment: Segment = {
     cmd, raw: texts[0], args: inert ? [] : args, words: texts, via, pipedFrom, writes: writes(cmd, words).map((w) => under(dir, w)),
     stdin: piece.stdin, fed: piece.fed || words.some((w) => w.subs.length > 0), assigns,
+    string: words[0].lead, nested: (p.depth ?? 0) > 1, afterSub: piece.afterSub,
   };
   p.segments.push(segment);
   if (inert) return segment;

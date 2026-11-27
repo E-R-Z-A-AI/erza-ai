@@ -25,7 +25,7 @@ export function ProjectPrivateHosts({ project, onChanged }: { project: ProjectLi
   return (
     <section aria-labelledby="ps-private-hosts" className="space-y-3">
       <h2 id="ps-private-hosts" className="text-heading font-semibold">Workflow steps on your network</h2>
-      <p className="text-body text-muted">Private addresses, this computer included, that this project's workflow steps and its agent browser may reach, such as a service at home or a dev server on localhost:5173. A step reaches one only when its approved manifest names it; the agent browser reaches this computer only on a port listed here. ERZA's own ports never open. Agents' other tools do not use this list; theirs is under Agent isolation. Only you, on this computer, can add one; every change is written to Activity.</p>
+      <p className="text-body text-muted">Private addresses, this computer included, that this project's workflow steps and its agent browser may reach, such as a service at home or a dev server on localhost:5173. A step reaches one only when its approved manifest names it; the agent browser reaches this computer only on a port listed here. ERZA's own ports never open. Agents' other tools do not use this list; theirs is under Sandbox. Only you, on this computer, can add one; every change is written to Activity.</p>
       <ListField id="ps-hosts" label="Private addresses workflow steps may reach" hint="One per line: localhost, 127.0.0.1:8080, nas.local or [::1]:3000. No http:// and no path." value={text} onChange={setText} />
       {error && <Notice tone="bad" title="Not saved">{error}</Notice>}
       {confirm ? (

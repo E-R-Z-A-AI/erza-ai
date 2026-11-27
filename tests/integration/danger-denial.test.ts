@@ -18,7 +18,7 @@ const deny = async (app: TestApp, command: string) => {
   summary = command;
   const before = reasons.length;
   const p = (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name: `P${Math.random().toString(36).slice(2, 8)}` } })).body.project;
-  await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: { read: 'allow-logged', write: 'allow-logged' } } });
+  await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { read: 'allow-logged', write: 'allow-logged' } } });
   const s = app.sessions.create(app.registry.require(p.id), 'asker', 'go', undefined, { origin: 'workflow' });
   const ask = await waitFor(async () => approvals(app.sessions.get(s.id)!).find((e) => e.state === 'pending'), 20_000);
   app.sessions.decide(s.id, ask.approvalId, 'deny');

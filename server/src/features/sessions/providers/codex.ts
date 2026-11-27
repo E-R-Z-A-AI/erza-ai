@@ -207,12 +207,12 @@ export function createCodexProvider(options: CodexOptions): ProviderAdapter {
         : runSdkTurn(ctx, options);
     },
     sandboxReadiness: async () => (options.transport === 'app-server'
-      ? readAppServerSandbox({ launch: appServerLaunch(), startupTimeoutMs: options.startupTimeoutMs, clientName: options.clientName, agentEnv: options.agentEnv })
+      ? readAppServerSandbox({ launch: appServerLaunch(), startupTimeoutMs: options.startupTimeoutMs, clientName: options.clientName, agentEnv: options.agentEnv, limits: options.limits })
       : { available: false, backend: null, reason: 'The Codex SDK transport cannot take a permission profile; use the app-server transport.' }),
     listModels: async () => {
-      try { return await listAppServerModels({ launch: appServerLaunch(), startupTimeoutMs: options.startupTimeoutMs, clientName: options.clientName, agentEnv: options.agentEnv }); } catch (e) { return configuredModels(options.fallbackModels, e, 'ACC_CODEX_MODELS'); }
+      try { return await listAppServerModels({ launch: appServerLaunch(), startupTimeoutMs: options.startupTimeoutMs, clientName: options.clientName, agentEnv: options.agentEnv, limits: options.limits }); } catch (e) { return configuredModels(options.fallbackModels, e, 'ACC_CODEX_MODELS'); }
     },
     // The SDK transport cannot read the account, so it stays unknown there.
-    ...(options.transport === 'app-server' ? { account: async () => readAppServerAccount({ launch: appServerLaunch(), startupTimeoutMs: options.startupTimeoutMs, clientName: options.clientName, agentEnv: options.agentEnv }) } : {}),
+    ...(options.transport === 'app-server' ? { account: async () => readAppServerAccount({ launch: appServerLaunch(), startupTimeoutMs: options.startupTimeoutMs, clientName: options.clientName, agentEnv: options.agentEnv, limits: options.limits }) } : {}),
   };
 }

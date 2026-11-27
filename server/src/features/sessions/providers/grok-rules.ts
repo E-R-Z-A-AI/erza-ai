@@ -18,9 +18,10 @@ const SANDBOXED_PROFILES = ['workspace', 'strict'];
 export const grokShellAllowed = (profile: string, study: boolean | undefined, platform = process.platform): boolean => !study && SANDBOXED_PROFILES.includes(profile) && (platform === 'linux' || platform === 'darwin');
 
 // What the person's allow rules cannot undo: deny beats allow in Grok.
-export function grokDenyRules(protectedPaths: string[], dataDir: string, shell = false): string[] {
+export function grokDenyRules(protectedPaths: string[], dataDir: string, shell = false, writeOnly: string[] = []): string[] {
   return [
     ...protectedPaths.filter((e) => e && !e.startsWith('!')).map((e) => `Edit(${glob(e)})`),
+    ...protectedPaths.filter((e) => e && !e.startsWith('!') && !writeOnly.includes(e)).map((e) => `Read(${glob(e)})`),
     `Edit(${glob(dataDir)})`,
     `Read(${glob(dataDir)})`,
     ...(shell ? SANDBOXED_SHELL_DENY.map((c) => `Bash(${c} *)`) : ['Bash']),

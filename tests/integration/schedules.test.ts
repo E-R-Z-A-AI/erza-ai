@@ -371,7 +371,7 @@ describe('the runner', () => {
     const connections = (await c.app.json<McpConnectionsResponse>('/api/mcp/connections')).body.connections;
     const id = (name: string) => connections.find((x) => x.name === name)!.id;
     for (const name of ['alpha', 'beta']) expect((await c.app.json(`/api/projects/${c.projectId}/mcp/${id(name)}`, { method: 'PUT', body: { enabled: true } })).status).toBe(200);
-    expect((await c.app.json(`/api/projects/${c.projectId}`, { method: 'PATCH', body: { keepRuntimeMcp: true } })).status).toBe(200);
+    expect((await c.app.json(`/api/projects/${c.projectId}`, { method: 'PATCH', body: { confirmDangerous: true, keepRuntimeMcp: true } })).status).toBe(200);
 
     const foreign = await create(c, { connections: ['not-enabled'] });
     expect(foreign.status).toBe(400);

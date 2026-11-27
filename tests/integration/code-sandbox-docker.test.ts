@@ -7,10 +7,10 @@ import { DockerCodeSandbox } from '../../server/src/features/executor/code-docke
 import { loadConfig } from '../../server/src/shared/config.ts';
 import { isolatedEnv } from '../support/app.ts';
 import { GET_VIA_PROXY, listen, step } from '../support/code-sandbox.ts';
-import { tempDir } from '../support/fixture.ts';
+import { readableTemp, tempDir } from '../support/fixture.ts';
 
 const dataDir = tempDir('code-sandbox-data');
-const configWith = (poolSize: number) => loadConfig({ ...process.env, ...isolatedEnv(dataDir), ACC_EXECUTOR_SANDBOX: 'docker', ACC_EGRESS_PRIVATE_HOSTS: 'host.docker.internal', ACC_CODE_SANDBOX_POOL_SIZE: String(poolSize) });
+const configWith = (poolSize: number) => readableTemp(loadConfig({ ...process.env, ...isolatedEnv(dataDir), ACC_EXECUTOR_SANDBOX: 'docker', ACC_EGRESS_PRIVATE_HOSTS: 'host.docker.internal', ACC_CODE_SANDBOX_POOL_SIZE: String(poolSize) }));
 const config = configWith(0);
 const up = spawnSync(config.executorSandboxDocker, ['image', 'inspect', config.executorSandboxImage], { stdio: 'ignore' }).status === 0;
 

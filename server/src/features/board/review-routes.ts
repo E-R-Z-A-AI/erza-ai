@@ -9,7 +9,7 @@ import type { Board } from './service.ts';
 const PERSON = { kind: 'person' } as const;
 
 // Approve is the person's step; the gate says whether it is ready, needs a reason, or is refused.
-export function reviewRoutes({ board, config, audit, known, prefix }: { board: Board; config: BoardConfig; audit: Audit; known: (projectId: string) => void; prefix: (projectId: string) => string }): Hono {
+export function reviewRoutes({ board, config, audit, known }: { board: Board; config: BoardConfig; audit: Audit; known: (projectId: string) => void }): Hono {
   const app = new Hono();
   const { cards, gates } = board;
   const note = (projectId: string, area: 'board' | 'agile', action: string, detail: string, outcome: string) => audit({ actor: 'person', area, action, projectId, detail, outcome });
@@ -35,7 +35,8 @@ export function reviewRoutes({ board, config, audit, known, prefix }: { board: B
 
   const approve = async (projectId: string, cid: string, anyway: { reason?: unknown } | undefined) => {
     const before = await card(projectId, cid);
-    const gate = await gates.build(projectId, cid);
+    const built = await gates.build(projectId, cid);
+    const gate = before.doneWhen && !built.checker ? await gates.check(projectId, cid) : built;
     if (gate.state === 'blocked') throw new HttpError(`This card cannot be approved: ${gate.reasons.filter((r) => !r.overridable).map((r) => r.text).join(' ')}`, 409, 'gate-blocked');
     const reason = typeof anyway?.reason === 'string' ? anyway.reason.trim() : '';
     if (gate.state === 'needs-attention') {
@@ -44,7 +45,7 @@ export function reviewRoutes({ board, config, audit, known, prefix }: { board: B
       await board.activity.add(cid, PERSON, 'review', null, { anyway: true, reason });
       note(projectId, 'agile', 'approved anyway', `card ${before.number}: ${reason}`, 'approved');
     }
-    const done = await cards.markDone(PERSONAL_SCOPE, projectId, cid, PERSON, `${prefix(projectId)}-${before.number}`);
+    const done = await cards.markDone(PERSONAL_SCOPE, projectId, cid, PERSON);
     note(projectId, 'board', 'card done', `card ${done.number}`, 'done');
     return { card: done, gate };
   };
@@ -66,7 +67,7 @@ export function reviewRoutes({ board, config, audit, known, prefix }: { board: B
       if (open && body.confirmOpen !== true) throw new HttpError(`${open} card${open === 1 ? ' is' : 's are'} still open. Close the big job anyway?`, 409, 'open-children');
       if (open) note(projectId, 'agile', 'epic closed with open cards', `card ${before.number}: ${open} open`, 'done');
     }
-    const done = await cards.markDone(PERSONAL_SCOPE, projectId, cid, PERSON, `${prefix(projectId)}-${before.number}`);
+    const done = await cards.markDone(PERSONAL_SCOPE, projectId, cid, PERSON);
     note(projectId, 'board', 'card done', `card ${done.number}`, 'done');
     return c.json({ card: done });
   });

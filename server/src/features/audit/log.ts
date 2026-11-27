@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { AuditChain, AuditResponse, AuditRow } from '../../../../contracts/api.ts';
 import type { AuditNote } from '../../shared/audit.ts';
 import type { Config } from '../../shared/config.ts';
+import { writeAtomic } from '../../shared/atomic-write.ts';
 import { redactSecrets } from '../../shared/redact.ts';
 
 const GENESIS = '0'.repeat(64);
@@ -59,6 +60,7 @@ export class AuditLog {
   private readonly rolled: string;
   private readonly head: string;
   private last: Head;
+  private size = 0;
   private readonly listeners = new Set<(row: AuditRow) => void>();
 
   constructor(config: Config) {
@@ -83,12 +85,14 @@ export class AuditLog {
     const file = this.config.auditFile;
     try {
       const size = fs.existsSync(file) ? fs.statSync(file).size : 0;
+      this.size = size;
       if (!size) return false;
       const last = Buffer.alloc(1);
       const fd = fs.openSync(file, 'r');
       try { fs.readSync(fd, last, 0, 1, size - 1); } finally { fs.closeSync(fd); }
       if (last[0] === 0x0a) return false;
       fs.appendFileSync(file, '\n', 'utf8');
+      this.size++;
       return true;
     } catch (error) {
       console.warn(`The audit log could not be checked: ${(error as Error).message}`);
@@ -111,15 +115,16 @@ export class AuditLog {
       const hash = rowHash(body);
       const line = `${JSON.stringify({ ...body, hash })}\n`;
       const file = this.config.auditFile;
-      const size = fs.existsSync(file) ? fs.statSync(file).size : 0;
+      const bytes = Buffer.byteLength(line);
       const known = this.verified?.key === this.stamp() ? this.verified.chain : null;
-      const rotate = size > 0 && size + Buffer.byteLength(line) > this.config.auditRotateBytes;
-      if (rotate) fs.renameSync(file, this.rolled);
+      const rotate = this.size > 0 && this.size + bytes > this.config.auditRotateBytes;
+      if (rotate) { fs.renameSync(file, this.rolled); this.size = 0; }
       fs.appendFileSync(file, line, { encoding: 'utf8', mode: 0o600 });
+      this.size += bytes;
       // Our own row follows the verified chain, so the result moves on without reading the log again.
       this.verified = known?.ok && !rotate ? { key: this.stamp(), chain: { ...known, rows: known.rows + 1, anchored: known.anchored === 'empty' ? 'genesis' : known.anchored } } : null;
       this.last = { seq: body.seq, hash };
-      fs.writeFileSync(this.head, JSON.stringify(this.last), { encoding: 'utf8', mode: 0o600 });
+      writeAtomic(this.head, JSON.stringify(this.last), { mode: 0o600, sync: false });
       for (const listener of this.listeners) try { listener({ ...body, hash }); } catch { /* a listener must not undo the write */ }
     } catch (error) {
       console.warn(`The audit log could not be written: ${(error as Error).message}`);

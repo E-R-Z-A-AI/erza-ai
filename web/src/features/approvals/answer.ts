@@ -9,6 +9,6 @@ export function answerApproval(card: ApprovalCard, decision: Decision, value?: u
 
 // What happened, in the words the card shows after an answer.
 export function outcomeWords(card: ApprovalCard, decision: Decision): string {
-  if (decision === 'reject') return card.risk ? 'Rejected. Nothing was run. The workflow took its Rejected path.' : 'Rejected. The workflow took its Rejected path.';
-  return card.risk ? `Approved. ERZA is running it now: ${card.risk}` : 'Approved. The workflow continues on its Approved path.';
+  if (decision === 'reject') return card.risk ? 'Denied. Nothing was run. The workflow took its Denied path.' : 'Denied. The workflow took its Denied path.';
+  return card.risk ? `Allowed. ERZA is running it now: ${card.risk}` : 'Allowed. The workflow continues on its Allowed path.';
 }

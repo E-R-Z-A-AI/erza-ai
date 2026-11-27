@@ -1,14 +1,14 @@
 import type { HomeResponse, InboxItem, SchedulesResponse, SessionSummary } from '../../../../contracts/api.ts';
+import { isStoppedSession } from '../../../../contracts/api.ts';
 import { plural } from '../../shared/format.ts';
 
 export interface Fact { id: string; pill: string; text: string; link: { label: string; view: string } }
 
-const STOPPED = new Set<string>(['failed', 'cancelled', 'interrupted', 'limited']);
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
 function sessions(recent: SessionSummary[]): Fact | null {
   const finished = recent.filter((s) => s.status === 'completed').length;
-  const stopped = recent.filter((s) => STOPPED.has(s.status));
+  const stopped = recent.filter((s) => isStoppedSession(s.status));
   if (!finished && !stopped.length) return null;
   const pill = [finished ? `${finished} finished` : '', stopped.length ? `${stopped.length} stopped` : ''].filter(Boolean).join(' · ');
   return { id: 'sessions', pill, text: `Of the ${recent.length} most recent chats.${stopped[0] ? ` ${stopped[0].title} stopped.` : ''}`, link: { label: 'Chats', view: 'sessions' } };

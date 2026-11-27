@@ -48,6 +48,14 @@ export class BrowserAuth {
     return session && session.until > this.now() ? session.kind : undefined;
   }
 
+  revokeAll(): number {
+    const n = Object.keys(this.sessions).length;
+    for (const key of Object.keys(this.sessions)) delete this.sessions[key];
+    this.codes.clear();
+    this.save();
+    return n;
+  }
+
   private prune(): void {
     const now = this.now();
     for (const [key, c] of this.codes) if (c.until < now) this.codes.delete(key);

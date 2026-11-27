@@ -109,6 +109,25 @@ describe('the own runner after a process stops', () => {
     expect(calls).toBe(2);
   }, 60_000);
 
+  it('sends a non-idempotent step that was under way down its error route, without repeating it', async () => {
+    const dataDir = tempDir('recovery');
+    let calls = 0;
+    const never = new Promise<never>(() => {});
+    const bindings = { runtime: async () => { calls += 1; await never; return { text: '', costUsd: null }; } };
+    const node = { id: 'p', type: 'agent.persona', config: { personaId: 'writer', prompt: 'go', output: 'out' }, onError: 'continue' as const };
+    const first = boot(dataDir, one(node), bindings);
+    const id = await first.service.start({ workflowId: 'w1', input: {}, scope: PERSONAL_SCOPE, actor: OWNER });
+    await until(async () => calls === 1);
+    await first.databases.close();
+
+    const second = boot(dataDir, one(node), bindings);
+    await new Promise((r) => setTimeout(r, LEASE_MS + 100));
+    await second.service.sweep();
+    await until(async () => (await second.service.state(id, PERSONAL_SCOPE)).status === 'finished');
+    expect((await second.service.state(id, PERSONAL_SCOPE)).status).toBe('finished');
+    expect(calls).toBe(1);
+  }, 60_000);
+
   it('does not repeat a non-idempotent step that was under way; the run fails and says why', async () => {
     const dataDir = tempDir('recovery');
     let calls = 0;

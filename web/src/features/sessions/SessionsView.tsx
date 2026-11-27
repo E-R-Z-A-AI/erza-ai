@@ -1,6 +1,6 @@
 import { ChevronDown, MessagesSquare, SquarePen } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { isActiveSession, isQuietStep, isRunningSession, isWaitingSession, type HealthResponse, type ProjectListItem, type SessionsResponse, type SessionSummary } from '../../../../contracts/api.ts';
+import { isActiveSession, isQuietStep, isRunningSession, isStoppedSession, isWaitingSession, type HealthResponse, type ProjectListItem, type SessionsResponse, type SessionSummary } from '../../../../contracts/api.ts';
 import { api } from '../../shared/api.ts';
 import { chatAgentWaiting, clearOpenSession, isolateNext, openSessionNext, readDraft, readOpenSession } from '../../shared/draft.ts';
 import { settings } from '../../shared/settings.ts';
@@ -24,7 +24,7 @@ const NEW = 'new';
 const QUICK = {
   needs: { label: 'Needs me', empty: 'Nothing is waiting for you.', test: (s: SessionSummary) => isWaitingSession(s) },
   running: { label: 'Running', empty: 'No chat is running.', test: (s: SessionSummary) => isRunningSession(s) },
-  failed: { label: 'Failed', empty: 'No chat failed.', test: (s: SessionSummary) => Boolean(s.failure) || s.status === 'failed' },
+  stopped: { label: 'Stopped', empty: 'No chat stopped.', test: (s: SessionSummary) => Boolean(s.failure) || isStoppedSession(s.status) },
 } as const;
 type Quick = keyof typeof QUICK;
 
@@ -58,11 +58,13 @@ export function SessionsView({ project, projects, health, healthError, onChanged
 
   const everyone = sessions?.filter((s) => !leaving.has(s.id)) ?? null;
   const steps = everyone?.filter(isQuietStep).length ?? 0;
-  const kept = everyone && (withSteps ? everyone : everyone.filter((s) => !isQuietStep(s) || s.id === selected));
+  const stepsRunning = everyone?.filter((s) => isQuietStep(s) && isRunningSession(s)).length ?? 0;
+  const kept = everyone && (withSteps ? everyone : everyone.filter((s) => !isQuietStep(s)));
   const current = (selected && !leaving.has(selected) ? selected : null) ?? kept?.[0]?.id ?? (kept ? NEW : null);
   const needle = query.trim().toLocaleLowerCase();
   const quick = only;
-  const listed = kept?.filter((s) => (!needle || s.title.toLocaleLowerCase().includes(needle)) && (!quick || QUICK[quick].test(s))) ?? null;
+  const found = kept?.filter((s) => !needle || s.title.toLocaleLowerCase().includes(needle)) ?? null;
+  const listed = found?.filter((s) => !quick || QUICK[quick].test(s)) ?? null;
   const groups = listed ? groupConversations(listed, pinned, new Date()) : [];
   const order = groups.flatMap((g) => g.sessions);
   const pin = (id: string, on: boolean) => setPinned((was) => { const next = new Set(was); if (on) next.add(id); else next.delete(id); keepPins(project.id, next); return next; });
@@ -128,14 +130,24 @@ export function SessionsView({ project, projects, health, healthError, onChanged
                 {([null, ...(Object.keys(QUICK) as Quick[])] as (Quick | null)[]).map((k) => (
                   <button key={k ?? 'all'} type="button" aria-pressed={quick === k} onClick={() => setOnly(k)}
                     className={cx('inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-note font-medium transition-colors', quick === k ? 'bg-bubble-press text-ink' : 'bg-bubble text-muted hover:bg-bubble-hi hover:text-ink')}>
-                    {k ? QUICK[k].label : 'All'}<span className="font-normal text-faint">{k ? kept.filter(QUICK[k].test).length : kept.length}</span>
+                    {k ? QUICK[k].label : 'All'}<span className="font-normal text-faint">{k ? found?.filter(QUICK[k].test).length : found?.length}</span>
                   </button>
                 ))}
-                <button type="button" aria-pressed={withSteps} onClick={() => setWithSteps((on) => !on)}
-                  className={cx('inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-note font-medium transition-colors', withSteps ? 'bg-bubble-press text-ink' : 'bg-bubble text-muted hover:bg-bubble-hi hover:text-ink')}>
-                  Workflow steps<span className="font-normal text-faint">{steps}</span>
-                </button>
               </div>
+            )}
+            {everyone && steps > 0 && (
+              <button type="button" role="switch" aria-checked={withSteps} onClick={() => setWithSteps((on) => !on)}
+                className="flex items-center gap-2 px-2 text-note text-muted transition-colors hover:text-ink">
+                <span aria-hidden className={cx('inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors', withSteps ? 'bg-bubble-press' : 'bg-bubble')}>
+                  <span className={cx('size-3 rounded-full bg-ink transition-transform', withSteps ? 'translate-x-3' : 'opacity-40')} />
+                </span>
+                Workflow steps<span className="font-normal text-faint">{steps} {withSteps ? 'shown' : 'hidden'}</span>
+              </button>
+            )}
+            {!withSteps && stepsRunning > 0 && (
+              <button type="button" onClick={() => setWithSteps(true)} className="px-2 text-left text-note text-muted underline-offset-2 transition-colors hover:text-ink hover:underline">
+                {stepsRunning} workflow step{stepsRunning === 1 ? '' : 's'} running
+              </button>
             )}
             {quick && !needle && listed?.length === 0 && <p role="status" className="px-3 text-note text-muted">{QUICK[quick].empty}{!withSteps && steps > 0 ? ' Workflow steps are hidden; turn them on to include them.' : ''}</p>}
             {groups.length > 0 && <ConversationList groups={groups} current={current} pinned={pinned} nameOf={nameOf} onSelect={open} onPin={pin} />}

@@ -210,7 +210,7 @@ describe('polling triggers', () => {
   });
 });
 
-describe('risky service actions and "Approve and remember for this workflow"', () => {
+describe('risky service actions and "Allow and remember for this workflow"', () => {
   const edge = (from: string, fromPort: string, to: string) => ({ from, fromPort, to, toPort: 'in' });
   const flow = (connection: string): WorkflowDefinition => ({
     schemaVersion: 1, inputs: { type: 'object', properties: {} }, outputs: { type: 'object', properties: {} }, state: { result: { schema: {}, reducer: 'last' } }, entry: 'start',
@@ -238,7 +238,7 @@ describe('risky service actions and "Approve and remember for this workflow"', (
     const asked = await settled(app, first, 'waiting');
     expect(sends()).toHaveLength(0);
     const inbox = (await app.json<{ items: InboxItem[] }>('/api/inbox')).body.items.find((i) => i.id.startsWith('workflow-approval:'))!;
-    expect(inbox.also?.[0].label).toMatch(/^Approve and remember for \d+ hours?$/);
+    expect(inbox.also?.[0].label).toMatch(/^Allow and remember for \d+ hours?$/);
     const answer = await app.json(`/api/workflow-runs/${first}/interrupts/${asked.openInterrupts[0].id}`, { method: 'POST', body: inbox.also![0].body });
     expect(answer.status).toBe(200);
     expect((await settled(app, first, 'finished', 'failed')).status).toBe('finished');

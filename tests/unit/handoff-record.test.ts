@@ -3,6 +3,7 @@ import type { SessionEvent, SessionRecord } from '../../contracts/api.ts';
 import { handoffPreamble } from '../../server/src/features/sessions/handoff.ts';
 import { HandoffRecords, renderRecord } from '../../server/src/features/sessions/index.ts';
 import { retellAfterCompaction } from '../../server/src/features/sessions/handoff-record.ts';
+import { UNTRUSTED_NOTICE } from '../../server/src/shared/untrusted.ts';
 import { loadConfig } from '../../server/src/shared/config.ts';
 import { Store } from '../../server/src/shared/store.ts';
 import { isolatedEnv } from '../support/app.ts';
@@ -86,5 +87,28 @@ describe('handoff records', () => {
     const forever = records(0);
     forever.afterTurn(session(1, [], { id: 'd' }), []);
     expect(forever.prune(Date.now() + 10_000 * 86_400_000)).toBe(0);
+  });
+});
+
+describe('handoff record goal', () => {
+  it('drops ERZA\'s untrusted-content notice and the Card word, so a workflow step is named by its card', () => {
+    const prompt = `${UNTRUSTED_NOTICE}\n\nCard ORDE-40: A Branches module stores branches. Read the card first.`;
+    const r = records().afterTurn(session(1, [ev(1, { kind: 'prompt', text: prompt })], { title: 'ORDE-40: Workflow step build' }), []);
+    expect(r.goal).toBe('ORDE-40: A Branches module stores branches. Read the card first.');
+    expect(r.id).toBe('0001-orde-40-a-branches-module-stores-branches-read-t');
+  });
+
+  it('falls back to the session title when nothing but the notice is left', () => {
+    expect(records().afterTurn(session(1, [ev(1, { kind: 'prompt', text: UNTRUSTED_NOTICE })]), []).goal).toBe('Fix the login timeout');
+  });
+
+  it('lists a project\'s records newest first, bounded, with the open count', () => {
+    const store = records();
+    store.afterTurn(session(1, [ev(1, { kind: 'prompt', text: 'one' })], { id: 'a' }), [], new Date('2026-01-01'));
+    store.afterTurn(session(1, [ev(1, { kind: 'prompt', text: 'two' })], { id: 'b' }), [], new Date('2026-02-01'));
+    store.afterTurn(session(1, [ev(1, { kind: 'prompt', text: 'other' })], { id: 'c', projectId: 'p2' }), []);
+    const listed = store.list('p1', 1);
+    expect(listed.total).toBe(2);
+    expect(listed.records).toEqual([expect.objectContaining({ sessionId: 'b', goal: 'two', open: 0 })]);
   });
 });

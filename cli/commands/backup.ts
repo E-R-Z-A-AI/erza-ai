@@ -24,7 +24,7 @@ export const backup: Command = async ({ api, opts, emit }) => {
 async function structuredDump(api: Parameters<Command>[0]['api']): Promise<Uint8Array | null> {
   try { return await dumpStopped(api.config.dataDir); } catch (e) {
     if (!/open in another ERZA process/.test((e as Error).message)) throw e;
-    const r = await api.get<{ dump: string | null }>('/api/lifecycle/structured-dump');
+    const r = await api.post<{ dump: string | null }>('/api/lifecycle/structured-dump');
     return r.dump ? Buffer.from(r.dump, 'base64') : null;
   }
 }

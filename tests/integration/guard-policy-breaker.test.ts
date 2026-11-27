@@ -22,7 +22,7 @@ const prober = scriptedProvider('prober', async (ctx: TurnContext) => {
 // Every tier allowed and logged by the project, so only the stored policy can deny.
 const project = async (app: TestApp, name = 'Guarded') => {
   const p = (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name } })).body.project;
-  expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: { read: 'allow-logged', write: 'allow-logged', shell: 'allow-logged', network: 'allow-logged', external: 'allow-logged' } } })).status).toBe(200);
+  expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { read: 'allow-logged', write: 'allow-logged', shell: 'allow-logged', network: 'allow-logged', external: 'allow-logged' } } })).status).toBe(200);
   return p;
 };
 const owner = { id: 'owner', kind: 'person' as const, instance: 'local' };

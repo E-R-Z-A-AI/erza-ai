@@ -28,12 +28,13 @@ export function isolationRoutes({ isolation, session, projects, busy }: Isolatio
     return c.json(await isolation.view(c.req.param('sid'), !!record && !isActiveSession(record.status)) satisfies IsolationResponse);
   });
 
-  app.post('/api/isolation/sessions/:sid/merge', async (c) => c.json(await isolation.merge(c.req.param('sid'), settled(c.req.param('sid')).title) satisfies IsolationActionResponse));
-  app.post('/api/isolation/sessions/:sid/keep', async (c) => c.json(await isolation.keep(c.req.param('sid'), settled(c.req.param('sid')).title) satisfies IsolationActionResponse));
+  app.post('/api/isolation/sessions/:sid/merge', async (c) => { const sid = c.req.param('sid'); return c.json(await isolation.exclusive(sid, () => isolation.merge(sid, settled(sid).title)) satisfies IsolationActionResponse); });
+  app.post('/api/isolation/sessions/:sid/keep', async (c) => { const sid = c.req.param('sid'); return c.json(await isolation.exclusive(sid, () => isolation.keep(sid, settled(sid).title)) satisfies IsolationActionResponse); });
   app.post('/api/isolation/sessions/:sid/discard', async (c) => {
-    settled(c.req.param('sid'));
+    const sid = c.req.param('sid');
+    settled(sid);
     if ((await readBody(c)).confirm !== true) throw new HttpError('Discarding deletes the branch and its changes; confirm it first.');
-    return c.json(await isolation.discard(c.req.param('sid')) satisfies IsolationActionResponse);
+    return c.json(await isolation.exclusive(sid, () => { settled(sid); return isolation.discard(sid); }) satisfies IsolationActionResponse);
   });
 
   app.get('/api/isolation/orphans', async (c) => c.json({ orphans: await isolation.orphans(projects(), known) } satisfies OrphansResponse));

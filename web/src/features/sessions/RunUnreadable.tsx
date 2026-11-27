@@ -15,7 +15,7 @@ export function RunUnreadable({ project, onChanged, via }: { project: ProjectLis
   const save = async (value: boolean) => {
     setBusy(true); setError(null); setSaving(value);
     try {
-      await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { runUnreadable: value }, headers: viaHeaders(via) });
+      await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { runUnreadable: value, confirmDangerous: value }, headers: viaHeaders(via) });
       setConfirm(false);
       onChanged();
     } catch (e) { setError((e as Error).message); setSaving(null); } finally { setBusy(false); }

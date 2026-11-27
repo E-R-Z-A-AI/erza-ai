@@ -33,7 +33,7 @@ export interface DoneGateInput {
   guardStops: string[];
 }
 
-export interface CardChecker { check(a: { cardId: string; sessionId: string; doneWhen: string; signal: AbortSignal }): Promise<GateChecker> }
+export interface CardChecker { check(a: { cardId: string; sessionIds: string[]; doneWhen: string; signal: AbortSignal }): Promise<GateChecker> }
 
 export interface ReviewQueue {
   projectId: string;

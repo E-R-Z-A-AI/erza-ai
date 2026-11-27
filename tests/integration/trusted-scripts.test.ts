@@ -35,7 +35,7 @@ const project = async (app: TestApp, body: Record<string, unknown> = {}) => {
   const p = (await app.json<{ project: Project }>('/api/projects', { method: 'POST', body: { name: `P${Math.random().toString(36).slice(2, 8)}` } })).body.project;
   fs.mkdirSync(path.join(p.path, '.claude', 'scripts', 'workflow'), { recursive: true });
   fs.writeFileSync(path.join(p.path, '.claude', 'scripts', 'workflow', 'workflow'), '');
-  if (Object.keys(body).length) expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body })).status).toBe(200);
+  if (Object.keys(body).length) expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, ...body } })).status).toBe(200);
   return p;
 };
 const start = async (app: TestApp, projectId: string) => (await app.json<SessionResponse>('/api/sessions', { method: 'POST', body: { projectId, provider: 'asker', prompt: 'go' } })).body.session.id;
@@ -100,10 +100,10 @@ describe('a project trusted for agent scripts', () => {
   it('is changed with a real boolean, and the change is audited as the person', async () => {
     const app = makeApp({}, [asker]);
     const p = await project(app);
-    expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { trustedScripts: 'yes' } })).status).toBe(400);
-    const on = await app.json<{ project: Project }>(`/api/projects/${p.id}`, { method: 'PATCH', body: { trustedScripts: true } });
+    expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, trustedScripts: 'yes' } })).status).toBe(400);
+    const on = await app.json<{ project: Project }>(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, trustedScripts: true } });
     expect(on.body.project.trustedScripts).toBe(true);
-    const off = await app.json<{ project: Project }>(`/api/projects/${p.id}`, { method: 'PATCH', body: { trustedScripts: false } });
+    const off = await app.json<{ project: Project }>(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, trustedScripts: false } });
     expect(off.body.project.trustedScripts).toBeUndefined();
     const changed = app.services.audit.snapshot({ area: 'approvals', projectId: p.id }).rows.filter((x) => x.action === 'trusted scripts changed').reverse();
     expect(changed.map((x) => [x.actor, x.outcome])).toEqual([['person', 'trusted'], ['person', 'not trusted']]);

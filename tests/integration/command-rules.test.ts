@@ -78,7 +78,7 @@ describe('command rules', () => {
   it('answers before the tier policy, never a flagged command, and never in an unattended run', async () => {
     const app = makeApp({}, [runner]);
     const p = await project(app);
-    expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { approvalPolicy: { shell: 'allow-logged' } } })).status).toBe(200);
+    expect((await app.json(`/api/projects/${p.id}`, { method: 'PATCH', body: { confirmDangerous: true, approvalPolicy: { shell: 'allow-logged' } } })).status).toBe(200);
     expect((await app.json(`/api/projects/${p.id}/command-rules`, { method: 'POST', body: { pattern: 'git push …' } })).status).toBe(201);
     script = ['git push origin main', 'git push --force'];
     const id = await start(app, p.id);

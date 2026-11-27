@@ -26,8 +26,8 @@ describe("a project's choice to keep the runtime's own MCP servers", () => {
     expect(seen[0].keepRuntimeMcp).toBeUndefined();
     expect(off.capabilities?.runtimeMcp).toBe(false);
 
-    expect((await app.json(`/api/projects/${project.id}`, { method: 'PATCH', body: { keepRuntimeMcp: 'yes' } })).status).toBe(400);
-    expect((await app.json<{ project: Project }>(`/api/projects/${project.id}`, { method: 'PATCH', body: { keepRuntimeMcp: true } })).body.project.keepRuntimeMcp).toBe(true);
+    expect((await app.json(`/api/projects/${project.id}`, { method: 'PATCH', body: { confirmDangerous: true, keepRuntimeMcp: 'yes' } })).status).toBe(400);
+    expect((await app.json<{ project: Project }>(`/api/projects/${project.id}`, { method: 'PATCH', body: { confirmDangerous: true, keepRuntimeMcp: true } })).body.project.keepRuntimeMcp).toBe(true);
     const on = await start();
     expect(seen[1].keepRuntimeMcp).toBe(true);
     expect(on.capabilities?.runtimeMcp).toBe(true);

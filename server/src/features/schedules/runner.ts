@@ -56,6 +56,7 @@ export class Scheduler {
   private unsubscribe: (() => void) | null = null;
   private readonly debounce: EventDebounce;
   private ticking = false;
+  private stopped = false;
   // The slot each schedule is waiting on for a free run slot, so running out of time is not called "app not running".
   private readonly waiting = new Map<string, string>();
   // Jobs under way, by schedule, with when they started; a job holds no session to look up.
@@ -70,6 +71,7 @@ export class Scheduler {
 
   start(env: ScheduleEnv): void {
     if (this.timer) return;
+    this.stopped = false;
     this.timer = setInterval(() => void this.tick(env), this.config.scheduleTickMs);
     this.timer.unref();
     this.unsubscribe = env.events?.on((e) => this.hear(e, env)) ?? null;
@@ -77,6 +79,7 @@ export class Scheduler {
   }
 
   stop(): void {
+    this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.unsubscribe?.();
@@ -151,6 +154,7 @@ export class Scheduler {
       const now = new Date();
       for (const s of this.store.list()) {
         // Deleted or replaced while an earlier launch in this tick awaited its context.
+        if (this.stopped) break;
         if (this.store.get(s.id) !== s) continue;
         try {
           if (!s.enabled || !s.trust) continue;
@@ -220,6 +224,7 @@ export class Scheduler {
   }
 
   private async launch(s: StoredSchedule, env: ScheduleEnv, manual = false, retry?: Retry, event?: string): Promise<void> {
+    if (this.stopped) return;
     this.starting.add(s.id);
     const startedAt = new Date().toISOString();
     try {

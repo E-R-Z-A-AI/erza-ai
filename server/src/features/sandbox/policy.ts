@@ -92,13 +92,35 @@ export function codexProfile(input: { mode: string; deny: string[]; network: boo
 
 // A linked worktree keeps its git data in the main clone, outside the project, so a commit needs it opened: only what a commit
 // writes is writable; config and hooks stay read-only, because git outside the sandbox would run what they name.
-export function linkedGitPaths(root: string, read: (file: string) => string | null): { read: string[]; write: string[] } {
+// Of the refs only the session's own branch folder (and its reflog) opens, and every other branch file in it is denied,
+// so the session cannot move another branch. shortcut: a branch kept only in packed-refs has no file to deny; pack none.
+// The kit's agent-harness folder holds claim/lock data only, nothing that is run.
+export function linkedGitPaths(root: string, read: (file: string) => string | null, list: (dir: string) => string[] = () => []): { read: string[]; write: string[]; deny: string[] } {
+  const none = { read: [], write: [], deny: [] };
   const pointer = /^gitdir:\s*(.+?)\s*$/m.exec(read(path.join(root, '.git')) ?? '')?.[1];
-  if (!pointer) return { read: [], write: [] };
+  if (!pointer) return none;
   const admin = path.resolve(root, pointer);
   const common = path.resolve(admin, (read(path.join(admin, 'commondir')) ?? '.').trim() || '.');
-  if (within(admin, root) && within(common, root)) return { read: [], write: [] };
-  return { read: [common], write: unique([admin, ...['objects', 'refs', 'logs'].map((d) => path.join(common, d))]) };
+  if (within(admin, root) && within(common, root)) return none;
+  const branch = /^ref:\s*refs\/heads\/(\S+)\s*$/m.exec(read(path.join(admin, 'HEAD')) ?? '')?.[1];
+  const trees = branch ? [path.join(common, 'refs', 'heads'), path.join(common, 'logs', 'refs', 'heads')] : [];
+  const own = branch ? trees.map((t) => path.join(t, ...branch.split('/'))) : [];
+  const folders = own.map((f) => path.dirname(f));
+  const deny = folders.flatMap((dir) => list(dir)).filter((f) => !own.some((o) => same(f, o) || same(f, `${o}.lock`)));
+  return { read: [common], write: unique([admin, path.join(common, 'objects'), ...folders, path.join(common, HARNESS_STATE_DIR)]), deny: unique(deny) };
+}
+
+export const HARNESS_STATE_DIR = 'agent-harness';
+
+// A commit's automatic maintenance would pack refs in the main .git, which stays closed; it fails loudly after the commit landed.
+export function withoutGitMaintenance(env: Record<string, string>): void {
+  const count = Number.parseInt(env.GIT_CONFIG_COUNT ?? '0', 10);
+  const start = Number.isInteger(count) && count > 0 ? count : 0;
+  [['maintenance.auto', 'false'], ['gc.auto', '0']].forEach(([key, value], i) => {
+    env[`GIT_CONFIG_KEY_${start + i}`] = key;
+    env[`GIT_CONFIG_VALUE_${start + i}`] = value;
+  });
+  env.GIT_CONFIG_COUNT = String(start + 2);
 }
 
 // A denied project that holds this worktree's clone stays denied but for its .git, which is this project's own repository.

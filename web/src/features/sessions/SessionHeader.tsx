@@ -43,7 +43,7 @@ export function SessionHeader({ record, spend, runtime, modeLabel, active, dange
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-muted">
             <StateText look={sessionLook(record.status, stop?.stop, endedUnanswered(record))} />
             <span><span aria-hidden className="me-2">·</span>{runtimeWithModel(runtime, record)} · {modeLabel}{record.persona && <> · as <Bidi>{record.persona.name}</Bidi></>}</span>
-            {record.withoutIsolation && <><span aria-hidden>·</span><span data-testid="isolation-choice" title={record.sandbox?.note} className="inline-flex items-center gap-1 font-medium text-warn"><ShieldAlert aria-hidden className="size-3.5" />Not isolated (your choice)</span></>}
+            {record.withoutIsolation && <><span aria-hidden>·</span><span data-testid="isolation-choice" title={record.sandbox?.note} className="inline-flex items-center gap-1 font-medium text-warn"><ShieldAlert aria-hidden className="size-3.5" />Not sandboxed (your choice)</span></>}
             {record.sandbox?.active && <><span aria-hidden>·</span><span data-testid="sandbox-state" title={record.sandbox.note} className="inline-flex items-center gap-1"><ShieldCheck aria-hidden className="size-3.5" />Sandboxed</span></>}
             {spend && (spend.costUsd !== null || spend.sessions > 1) && <span><span aria-hidden className="me-2">·</span>task: {taskSpendText(spend)}</span>}
             {liveCost && <span><span aria-hidden className="me-2">·</span><span data-testid="live-cost" title="Estimated from the tokens streamed so far and the price table; the agent's own figure replaces it when the turn ends." className="tabular-nums">{liveCostText(liveCost)}</span></span>}

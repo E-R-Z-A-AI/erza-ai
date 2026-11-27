@@ -1,3 +1,4 @@
+import type { Audit } from '../../shared/audit.ts';
 import type { BoardConfig } from '../../shared/config/board.ts';
 import type { Scope } from '../access/index.ts';
 import { KitImport, scopeOf, scopeTitle } from './kit-import.ts';
@@ -11,6 +12,7 @@ export interface KitAutoDeps {
   scope: Scope;
   config: BoardConfig;
   kit: KitSource;
+  audit: Audit;
   imports: KitImport;
   // Changes when anything in the project folder changes; null when the folder is not watched.
   generation: (projectId: string) => number | null;
@@ -21,6 +23,7 @@ export class KitAuto {
   private readonly d: KitAutoDeps;
   private readonly seen = new Map<string, { generation: number | null; at: number }>();
   private readonly running = new Map<string, Promise<void>>();
+  private readonly failed = new Map<string, string>();
   constructor(d: KitAutoDeps) { this.d = d; }
 
   private fresh(projectId: string): boolean {
@@ -34,9 +37,17 @@ export class KitAuto {
 
   sync(projectId: string): Promise<void> {
     if (!this.d.config.boardKitAuto || !this.fresh(projectId)) return this.running.get(projectId) ?? Promise.resolve();
-    const run = this.run(projectId).catch(() => {}).finally(() => this.running.delete(projectId));
+    const run = this.run(projectId).then(() => { this.failed.delete(projectId); }, (e: unknown) => this.fail(projectId, e)).finally(() => this.running.delete(projectId));
     this.running.set(projectId, run);
     return run;
+  }
+
+  problem(projectId: string): string | undefined { return this.failed.get(projectId); }
+
+  private fail(projectId: string, e: unknown): void {
+    const why = e instanceof Error ? e.message : String(e);
+    this.failed.set(projectId, `New kit tasks were not turned into cards: ${why}`);
+    this.d.audit({ actor: 'app', area: 'board', action: 'kit import failed', projectId, detail: why, outcome: 'failed' });
   }
 
   private async run(projectId: string): Promise<void> {
@@ -48,7 +59,8 @@ export class KitAuto {
     for (const t of tasks) scopes.set(scopeOf(t.ref), [...scopes.get(scopeOf(t.ref)) ?? [], t]);
     for (const [scope, list] of scopes) {
       const made = await imports.add(owner, projectId, list, scopeTitle(scope, list[0].contract), APP);
-      for (const card of [made.parent!, ...made.cards]) await board.announce(projectId, card.id, card.status);
+      for (const card of [made.parent, ...made.cards]) if (card) await board.announce(projectId, card.id, card.status);
+      if (made.cards.length) this.d.audit({ actor: 'app', area: 'board', action: 'kit tasks imported', projectId, detail: `${made.cards.length} cards for ${scope}`, outcome: 'imported' });
     }
   }
 }

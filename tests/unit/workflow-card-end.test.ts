@@ -9,7 +9,7 @@ function world() {
     root: () => 'C:/proj', limits: { commentChars: 500 } as never, listFiles: (async () => []) as never, kit: {} as never, label: () => 'P-1',
     board: { get: async () => ({ id: 'c1' }), settle: async (_p: string, card: string, to: string) => { settled.push(`${card}:${to}`); }, comment: async () => {} } as never,
     work: { ended: async (_p: string, card: string, to: string) => { ended.push(`${card}:${to}`); return true; }, dropEmpty: async (runId: string) => { dropped.push(runId); return 1; } } as never,
-    audit: () => {}, children: async () => [], cardOf: async () => null, runBranch: (id: string) => id, db: (async () => ({})) as never,
+    audit: () => {}, children: async () => [], cardOf: async () => null, rootOf: async (id: string) => id, runBranch: (id: string) => id, db: (async () => ({})) as never,
   });
   return { bindings, settled, ended, dropped };
 }

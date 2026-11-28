@@ -9,6 +9,7 @@ export { KitAuto } from './kit-auto.ts';
 export { KitImport } from './kit-import.ts';
 export { proposalInboxItems } from './proposal-routes.ts';
 export { readyReport } from './ready-report.ts';
+export { specGaps } from './spec-gaps.ts';
 export { CardStarts, isCardBranch, withinWrites, writesOverlap } from './start.ts';
 export { Board, type BoardDeps } from './service.ts';
 export type { KitSource } from './kit.ts';

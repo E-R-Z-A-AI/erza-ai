@@ -86,7 +86,7 @@ import { DAY_MS } from './shared/time.ts';
 import { DatabaseProviders } from './shared/infrastructure/database/index.ts';
 import { BackgroundService, BackgroundStore, backgroundRoutes } from './features/background/index.ts';
 import { GraphReader, graphMapRoutes, graphSource, graphToolRoutes, GraphService } from './features/graph/index.ts';
-import { Board, boardRoutes, proposalInboxItems, SmartWatch, type SmartDeps, type SmartRole, CardStarts, KitAuto, KitImport, legacyItemRoutes, workExchangePort, readyReport } from './features/board/index.ts';
+import { Board, boardRoutes, proposalInboxItems, SmartWatch, type SmartDeps, type SmartRole, CardStarts, KitAuto, KitImport, legacyItemRoutes, workExchangePort, readyReport, specGaps } from './features/board/index.ts';
 import { agileRoutes, cardChecker, createAgile, createRituals, chartRoutes, ChartsService, estimateRoutes, exchangeRoutes, GateService, guardStopsOf, iterationRoutes, ritualRoutes, SpecFiles, type Agile, type EstimateModel, type Rituals } from './features/agile/index.ts';
 import { SampleWorkspace, sampleRoutes } from './features/sample/index.ts';
 import { improvementDataOf, ImprovementService, ImprovementStore, improvementRoutes } from './features/improvement/index.ts';
@@ -916,7 +916,7 @@ export function createApp(deps: AppDeps): Hono {
     auto: deps.kitAuto,
     specGaps: (id) => {
       const root = registry.require(id).path;
-      return readWorkspace(root, readTaskDetails(root, config.fileLimitChars), new Map(), config.fileLimitChars, config.harnessRecordLimit).specs.filter((s) => !s.tasks.length).map((s) => ({ file: s.path, number: s.number, title: s.title }));
+      return specGaps(readWorkspace(root, readTaskDetails(root, config.fileLimitChars), new Map(), config.fileLimitChars, config.harnessRecordLimit).specs);
     } }));
   app.route('/', scopeApprovalRoutes({ approvals: scopeApprovals, config, known: (id) => { registry.known(id); }, card: (projectId, cardId) => workExchangePort(deps.board, config).get(projectId, cardId) }));
   app.route('/', legacyItemRoutes({ board: deps.board, config, audit, view: (id) => registry.known(id) }));

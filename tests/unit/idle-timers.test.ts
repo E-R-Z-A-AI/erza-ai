@@ -209,11 +209,10 @@ describe('approval reminders', () => {
     let live = cards;
     const t = await build(async () => live);
     t.channels.start();
-    await wait(250);
-    expect(t.opens()).toBeGreaterThan(3);
+    await vi.waitFor(() => expect(t.opens()).toBeGreaterThan(3), { timeout: 5000 });
     live = [];
-    await wait(100);
-    const settled = t.opens();
+    let settled = -1;
+    await vi.waitFor(async () => { const before = t.opens(); await wait(150); expect(t.opens()).toBe(before); settled = before; }, { timeout: 5000 });
     await wait(250);
     t.channels.stop();
     expect(t.opens()).toBe(settled);

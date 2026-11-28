@@ -292,13 +292,21 @@ function Invoke-TaskAccept {
     finally { Exit-Lock $lock }
 }
 
+# In a sandbox MSBuild worker nodes cannot open their pipes and the build stalls, so dotnet runs on one node there.
+function Get-IsolatedCommand {
+    param([Parameter(Mandatory)][string] $Command)
+    if (-not (Test-HostOnlySkipped)) { return $Command }
+    if ($Command -match '^\s*dotnet\s+(build|test|msbuild|publish|pack)\b' -and $Command -notmatch '(^|\s)(-m|-maxcpucount|/m|/maxcpucount)(:|\s|$)') { return "$Command -m:1" }
+    $Command
+}
+
 function Invoke-AcceptBlock {
     param([Parameter(Mandatory)] $Task, [Parameter(Mandatory)][string] $WorkingDirectory, [string] $Source = 'accept')
     $run = (Import-ScopeConfig).run
     $files = @(Get-TaskChangedFiles -Task $Task -Root $WorkingDirectory)
     $commands = @($Task.accept) + $(if (Test-HostOnlySkipped) { @() } else { @($Task.acceptHost) })
     foreach ($cmd in $commands) {
-        $r = Invoke-RecordedCheck -Command $cmd -WorkingDirectory $WorkingDirectory -RunSettings $run -Source $Source -RepoRoot $WorkingDirectory -Files $files -Name "$($Task.scope)/$($Task.id)"
+        $r = Invoke-RecordedCheck -Command (Get-IsolatedCommand $cmd) -WorkingDirectory $WorkingDirectory -RunSettings $run -Source $Source -RepoRoot $WorkingDirectory -Files $files -Name "$($Task.scope)/$($Task.id)"
         $output = "$($r.stdout)`n$($r.stderr)"
         [pscustomobject]@{ command = $cmd; exit = $(if ($r.timedOut) { 124 } else { $r.exitCode }); tail = (($output -split '\r?\n' | Where-Object { $_ } | Select-Object -Last 8) -join "`n") }
     }

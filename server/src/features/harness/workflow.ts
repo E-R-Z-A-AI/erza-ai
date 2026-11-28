@@ -159,3 +159,8 @@ export function parseReport(stdout: string): HarnessReport {
   if (!parsed.success) throw new HarnessOutputError(`workflow.ps1 report -Json printed JSON this version does not understand: ${parsed.error.issues[0]?.path.join('.')} ${parsed.error.issues[0]?.message}`);
   return parsed.data;
 }
+
+// A project-declared install command, run by PowerShell in the folder with the same env allowlist as the workflow runs (so no NODE_ENV).
+export function runInstallCommand(config: Config, cwd: string, command: string, timeoutMs: number): Promise<ProcessResult> {
+  return runProcess(config.pwsh, ['-NoProfile', '-NonInteractive', '-Command', command], { env: minimalEnv(process.env, config.agentEnvBase), cwd, timeoutMs, outputLimitChars: config.outputLimitChars });
+}

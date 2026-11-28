@@ -3,6 +3,7 @@ import type { Audit } from '../../../shared/audit.ts';
 import { redactSecrets } from '../../../shared/redact.ts';
 import type { ProcessResult } from '../../../shared/process.ts';
 import type { KitSource, WorkExchangePort } from '../../board/index.ts';
+import { installSteps } from './host-install.ts';
 import type { HostCheck, ProjectBindings } from './project-port.ts';
 
 export interface HostCheckPort {
@@ -12,7 +13,9 @@ export interface HostCheckPort {
   kit(cwd: string, args: string[], timeoutMs: number): Promise<ProcessResult>;
   read(cwd: string, file: string): string | null;
   keep?(projectId: string, copy: string, branch: string, files: string[], message: string): Promise<string | null>;
+  install(cwd: string, command: string, workingDirectory: string, timeoutMs: number): Promise<ProcessResult>;
   timeoutMs: number;
+  installTimeoutMs: number;
   evidenceChars: number;
 }
 
@@ -42,7 +45,17 @@ export function hostCheck(s: { port: HostCheckPort; board: Pick<WorkExchangePort
     const copy = await port.copy(projectId, branch);
     if (!copy) return refuse('The run branch does not exist, so nothing was run.');
     try {
-      if (port.read(copy.cwd, `${folder}/contract.json`) === null) return refuse('The task has no contract.json on the run branch; host checks need one, so nothing was run.');
+      const contractJson = port.read(copy.cwd, `${folder}/contract.json`);
+      if (contractJson === null) return refuse('The task has no contract.json on the run branch; host checks need one, so nothing was run.');
+      for (const step of installSteps(port.read(copy.cwd, '.agents/harness/scopes.json'), contractJson, task.writes)) {
+        const ran = await port.install(copy.cwd, step.command, step.workingDirectory, port.installTimeoutMs);
+        if (ran.outcome === 'exited' && ran.exitCode === 0) continue;
+        s.audit({ actor: 'app', area: 'workflows', action: 'host check install failed', projectId, detail: `run ${runId}: ${ref}: ${step.name}`, outcome: ran.outcome });
+        const why = redactSecrets(`${ran.stderr}
+${ran.stdout}`.trim() || ran.error || ran.outcome).text;
+        return { outcome: 'failed', ref, evidence: `Install \`${step.command}\` (${step.name}, in ${step.workingDirectory}) ${ran.outcome === 'timeout' ? 'did not finish in time' : 'failed'}, so the acceptance commands were not run.
+${why.slice(-port.evidenceChars)}` };
+      }
       const done = await port.kit(copy.cwd, ['tasks', 'accept', ref], port.timeoutMs);
       const outcome = done.outcome === 'timeout' ? 'timeout' : done.outcome === 'exited' && done.exitCode === 0 ? 'passed' : done.outcome === 'exited' && done.exitCode === 1 ? 'failed' : null;
       s.audit({ actor: 'app', area: 'workflows', action: 'host check run', projectId, detail: `run ${runId}: ${ref} on ${branch}`, outcome: outcome ?? 'not run' });

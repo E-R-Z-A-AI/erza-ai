@@ -1160,6 +1160,10 @@
     "text": "Longest one card's acceptance commands may run on this computer in a host check before they are stopped and the card goes back to To do.",
     "internal": true
   },
+  "ACC_WORKFLOW_HOST_CHECK_INSTALL_TIMEOUT_MS": {
+    "text": "Longest one install command the project declares (npm ci and the like) may run in a host check's fresh copy before it is stopped and the check fails.",
+    "internal": true
+  },
   "ACC_WORKFLOW_HOST_CHECK_EVIDENCE_CHARS": {
     "text": "Most characters of a host check's output kept in the card's comment.",
     "internal": true

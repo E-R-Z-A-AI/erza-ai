@@ -8,22 +8,23 @@ const REF = 'S-001/T-001';
 const FOLDER = '.agents/tasks/S-001-x/T-001-y';
 const result = (o: Partial<ProcessResult>): ProcessResult => ({ outcome: 'exited', exitCode: 0, stdout: '', stderr: '', durationMs: 1, truncated: false, ...o });
 
-interface World { enabled?: boolean; changed?: string[] | null; kit?: ProcessResult; report?: string | null; contract?: string | null; accept?: string[]; copy?: boolean }
+interface World { enabled?: boolean; changed?: string[] | null; kit?: ProcessResult; report?: string | null; contract?: string | null; accept?: string[]; acceptJson?: string; copy?: boolean; scopes?: string | null; install?: ProcessResult }
 
 function world(o: World = {}) {
-  const log = { kit: [] as string[][], released: 0, audited: [] as string[] };
+  const log = { kit: [] as string[][], install: [] as string[], released: 0, audited: [] as string[] };
   const port: HostCheckPort = {
     enabled: () => o.enabled ?? true,
     copy: async () => (o.copy === false ? null : { cwd: 'C:/copy', release: async () => { log.released += 1; } }),
     changed: async () => (o.changed === undefined ? [] : o.changed),
     kit: async (_cwd, args) => { log.kit.push(args); return o.kit ?? result({}); },
-    read: (_cwd, file) => (file.endsWith('contract.json') ? (o.contract === undefined ? '{}' : o.contract) : o.report === undefined ? '# r\n\n## Evidence\n- PASS dotnet test\n\n## Notes\nx' : o.report),
-    timeoutMs: 1000, evidenceChars: 60,
+    install: async (_cwd, command, dir) => { log.install.push(`${dir}: ${command}`); return o.install ?? result({}); },
+    read: (_cwd, file) => (file.endsWith('scopes.json') ? o.scopes ?? null : file.endsWith('contract.json') ? (o.contract === undefined ? (o.acceptJson ?? '{}') : o.contract) : o.report === undefined ? '# r\n\n## Evidence\n- PASS dotnet test\n\n## Notes\nx' : o.report),
+    timeoutMs: 1000, installTimeoutMs: 1000, evidenceChars: 60,
   };
   const check = hostCheck({
     port, runBranch: (id) => `card/run-${id}`,
     board: { get: async () => ({ links: { task: REF } }) as never },
-    kit: { find: () => ({ ref: REF, contract: `${FOLDER}/CONTRACT.md`, accept: o.accept ?? ['dotnet test'] }) as never, list: () => [] },
+    kit: { find: () => ({ ref: REF, contract: `${FOLDER}/CONTRACT.md`, accept: o.accept ?? ['dotnet test'], writes: [] }) as never, list: () => [] },
     audit: (r) => { log.audited.push(`${r.action}:${r.outcome}`); },
   });
   return { run: () => check({ runId: 'r1', projectId: 'p', cardId: 'c' }), log };
@@ -44,6 +45,19 @@ describe('the host check of a merged card', () => {
     expect(out.evidence).not.toContain('sk-ant');
     expect(out.evidence.length).toBeLessThanOrEqual(60);
     expect(w.log.released).toBe(1);
+  });
+
+  it('runs the declared install commands of the folders the accept commands use before the kit accept, and a failed install stops the check', async () => {
+    const scopes = JSON.stringify({ commands: { 'dash-install': { operation: 'install', command: 'npm ci', workingDirectory: 'clients/dashboard' }, 'admin-install': { operation: 'install', command: 'npm ci', workingDirectory: 'clients/admin' }, build: { operation: 'build', command: 'npm run build', workingDirectory: 'clients/dashboard' } } });
+    const ok = world({ scopes, acceptJson: JSON.stringify({ accept: ['npm --prefix clients/dashboard run lint'] }) });
+    expect((await ok.run()).outcome).toBe('passed');
+    expect(ok.log.install).toEqual(['clients/dashboard: npm ci']);
+    const bad = world({ scopes, acceptJson: JSON.stringify({ accept: ['npm --prefix clients/dashboard run lint'] }), install: result({ exitCode: 1, stderr: 'ENOTFOUND' }) });
+    const out = (await bad.run()) as Extract<HostCheck, { evidence: string }>;
+    expect(out.outcome).toBe('failed');
+    expect(out.evidence).toContain('`npm ci`');
+    expect(bad.log.kit).toEqual([]);
+    expect(bad.log.released).toBe(1);
   });
 
   it('a timeout is its own outcome and the copy is still released', async () => {

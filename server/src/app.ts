@@ -20,7 +20,7 @@ import { ApprovalStore, commandVerdict, evidenceReader, evidenceRoutes, sessionF
 import { AuditLog, auditRoutes } from './features/audit/index.ts';
 import { ActivityReader, createApprovalChannels, type ApprovalChannels } from './features/approval-channels/index.ts';
 import { createOwnerChat } from './features/owner-chat/index.ts';
-import { detectHarness, GATE_COMMAND_RULES, harnessRoutes, kitUpdates, OperationRunner, runWorkflowArgs, watchReportRefresh } from './features/harness/index.ts';
+import { detectHarness, GATE_COMMAND_RULES, harnessRoutes, kitUpdates, OperationRunner, runInstallCommand, runWorkflowArgs, watchReportRefresh } from './features/harness/index.ts';
 import { guideRoutes } from './features/guide/index.ts';
 import { homeRoutes } from './features/home/index.ts';
 import { readHeadSha } from './shared/git-head.ts';
@@ -454,8 +454,9 @@ export function createServices(config: Config, store: Store, providers: Provider
         changed: (id: string, branch: string, paths: string[]) => changedSinceBase(config)(registry.require(id).path, branch, paths),
         kit: (cwd: string, args: string[], timeoutMs: number) => runWorkflowArgs(config, cwd, args, timeoutMs),
         read: (cwd: string, file: string) => readText(cwd, path.join(cwd, file), config.fileLimitChars),
+        install: (cwd: string, command: string, dir: string, timeoutMs: number) => runInstallCommand(config, path.join(cwd, dir), command, timeoutMs),
         keep: (id: string, copy: string, branch: string, files: string[], message: string) => keepEvidence(config)(registry.require(id).path, copy, branch, files, message),
-        timeoutMs: config.workflowHostCheckTimeoutMs, evidenceChars: config.workflowHostCheckEvidenceChars,
+        timeoutMs: config.workflowHostCheckTimeoutMs, installTimeoutMs: config.workflowHostCheckInstallTimeoutMs, evidenceChars: config.workflowHostCheckEvidenceChars,
       },
       kit: projectKit, board: workExchangePort(board, config), label: (id: string, n: number) => `${workPrefix(registry.require(id).name)}-${n}`,
       work: {

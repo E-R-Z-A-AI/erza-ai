@@ -1476,6 +1476,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_WORKFLOW_GUARD_THRESHOLD` | `0.7` | How sure a model check must be that a text passes, from 0 to 1, when the guard sets no threshold. |
 | `ACC_WORKFLOW_GUARD_TIMEOUT_MS` | 5_000, 100 | How long checking a step against its workflow's permission manifest may take before the step is refused. |
 | `ACC_WORKFLOW_HOST_CHECK_EVIDENCE_CHARS` | `4000` | Most characters of a host check's output kept in the card's comment. |
+| `ACC_WORKFLOW_HOST_CHECK_INSTALL_TIMEOUT_MS` | `900000` | Longest one install command the project declares (npm ci and the like) may run in a host check's fresh copy before it is stopped and the check fails. |
 | `ACC_WORKFLOW_HOST_CHECK_TIMEOUT_MS` | `3600000` | Longest one card's acceptance commands may run on this computer in a host check before they are stopped and the card goes back to To do. |
 | `ACC_WORKFLOW_HTTP_MAX_TIMEOUT_MS` | 120_000, 100 | The longest timeout an HTTP step may ask for. |
 | `ACC_WORKFLOW_HTTP_RESPONSE_CHARS` | 200_000, 100 | Most characters of an HTTP answer a step keeps; the rest is cut. |

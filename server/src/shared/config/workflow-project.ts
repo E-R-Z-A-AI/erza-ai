@@ -24,6 +24,7 @@ export interface WorkflowProjectConfig {
   workflowIntegrateLockMs: number;
   workflowUnattendedWait: boolean;
   workflowHostCheckTimeoutMs: number;
+  workflowHostCheckInstallTimeoutMs: number;
   workflowHostCheckEvidenceChars: number;
   workflowFileBatchMs: number;
   workflowFileBatchMax: number;
@@ -55,6 +56,7 @@ export function workflowProjectConfig(env: NodeJS.ProcessEnv): WorkflowProjectCo
     workflowIntegrateLockMs: int(env, 'ACC_WORKFLOW_INTEGRATE_LOCK_MS', 120_000),
     workflowUnattendedWait: flag(env, 'ACC_WORKFLOW_UNATTENDED_WAIT', true),
     workflowHostCheckTimeoutMs: int(env, 'ACC_WORKFLOW_HOST_CHECK_TIMEOUT_MS', 3_600_000),
+    workflowHostCheckInstallTimeoutMs: int(env, 'ACC_WORKFLOW_HOST_CHECK_INSTALL_TIMEOUT_MS', 900_000),
     workflowHostCheckEvidenceChars: int(env, 'ACC_WORKFLOW_HOST_CHECK_EVIDENCE_CHARS', 4_000),
     workflowFileBatchMs: int(env, 'ACC_WORKFLOW_FILE_BATCH_MS', 5_000),
     workflowFileBatchMax: int(env, 'ACC_WORKFLOW_FILE_BATCH_MAX', 200),

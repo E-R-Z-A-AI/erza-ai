@@ -191,7 +191,8 @@ function Test-TaskContracts {
         if (-not $t.machine -and $t.state -notin 'done', 'cancelled') {
             $warnings.Add("$($t.path): writes, accept and updates_docs are in CONTRACT.md; move them into contract.json beside it, the file a task cannot change")
         }
-        if ($t.accept.Count -and -not @($t.accept | Where-Object { $_ -notmatch $script:BuildOnlyPattern }).Count) {
+        $checks = @($t.accept) + @($t.acceptHost)
+        if ($checks.Count -and -not @($checks | Where-Object { $_ -notmatch $script:BuildOnlyPattern }).Count) {
             $warnings.Add("$($t.scope)/$($t.id): every accept command only builds, lints or type-checks - add one that checks the goal itself (a test, a request, a query whose answer the task changes)")
         }
         foreach ($doc in @($t.updates_docs | Where-Object { -not (Test-GlobMatch -Path $_ -Globs $t.writes) })) {

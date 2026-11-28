@@ -2,7 +2,7 @@ import { ArrowRight, Play, RefreshCw, Square } from 'lucide-react';
 import { ProjectLinks } from '../workflows/project-run/index.ts';
 import { ProjectCardPanel } from './ProjectCardPanel.tsx';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { claimsDone, type Attention, type Operation, type OperationName, type OverviewResponse, type Status } from '../../../../contracts/api.ts';
+import { claimsDone, owesProof, type Attention, type Operation, type OperationName, type OverviewResponse, type Status } from '../../../../contracts/api.ts';
 import { api } from '../../shared/api.ts';
 import { duration, plural, when } from '../../shared/format.ts';
 import { settings } from '../../shared/settings.ts';
@@ -43,8 +43,8 @@ function evidenceCell(o: OverviewResponse): { status: Status; detail: string } {
   if (!o.report || !o.tasks) return { status: 'unknown', detail: 'Report not loaded' };
   const claims = o.report.tasks.filter((t) => claimsDone(t.state));
   if (claims.length === 0) return { status: 'not-tested', detail: 'No task claims review or done' };
-  const bad = claims.filter((t) => t.evidence.status !== 'fresh');
-  if (bad.length === 0) return { status: 'verified', detail: `${plural(claims.length, 'claim')} backed by fresh evidence` };
+  const bad = claims.filter(owesProof);
+  if (bad.length === 0) return { status: 'verified', detail: `${plural(claims.length, 'claim')} backed by evidence the kit accepts` };
   const stale = bad.filter((t) => t.evidence.status === 'stale').length;
   return { status: stale === bad.length ? 'stale' : 'failed', detail: `${bad.length} of ${plural(claims.length, 'claim')} lack fresh evidence` };
 }

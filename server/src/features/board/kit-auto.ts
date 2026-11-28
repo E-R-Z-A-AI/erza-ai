@@ -42,6 +42,9 @@ export class KitAuto {
     return run;
   }
 
+  // For a caller that just changed the folder itself and cannot wait for the watcher's generation to move.
+  refresh(projectId: string): Promise<void> { this.seen.delete(projectId); return this.sync(projectId); }
+
   problem(projectId: string): string | undefined { return this.failed.get(projectId); }
 
   private fail(projectId: string, e: unknown): void {

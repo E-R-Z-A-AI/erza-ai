@@ -6,7 +6,6 @@ import type { BoardConfig } from '../../shared/config/board.ts';
 import { HttpError, readBody } from '../../shared/http.ts';
 import { PERSONAL_SCOPE } from '../access/index.ts';
 import { KitAuto } from './kit-auto.ts';
-import { KitImport } from './kit-import.ts';
 import { kitRoutes } from './kit-routes.ts';
 import { isCardBranch, type CardStarts } from './start.ts';
 import { startRoutes } from './start-routes.ts';
@@ -28,19 +27,18 @@ export interface BoardRouteDeps {
   // Throws when a linked spec path is not a Markdown file inside the project.
   checkSpec: (projectId: string, file: string) => void;
   starts: CardStarts;
-  kitGeneration: (projectId: string) => number | null;
+  auto: KitAuto;
   specGaps: (projectId: string) => KitSpecGap[];
   smart?: Pick<SmartRouteDeps, 'smart' | 'stepProblem'>;
 }
 
 const PERSON = { kind: 'person' } as const;
 
-export function boardRoutes({ board, config, audit, kit, known, checkSpec, starts, kitGeneration, specGaps, smart }: BoardRouteDeps): Hono {
+export function boardRoutes({ board, config, audit, kit, known, checkSpec, starts, auto, specGaps, smart }: BoardRouteDeps): Hono {
   const app = new Hono();
   const schemas = cardSchemas(config);
   const { cards } = board;
   const note = (projectId: string, action: string, detail: string, outcome: string) => audit({ actor: 'person', area: 'board', action, projectId, detail, outcome });
-  const auto = new KitAuto({ board, scope: PERSONAL_SCOPE, config, kit, audit, imports: new KitImport(board.cards, board.db, kit, config), generation: kitGeneration });
   app.route('/', kitRoutes({ board, config, kit, known, auto, specGaps }));
   app.route('/', startRoutes({ starts, config, known, note }));
   app.route('/', reviewRoutes({ board, config, audit, known }));

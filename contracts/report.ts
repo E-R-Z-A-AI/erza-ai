@@ -8,6 +8,9 @@ export type ApprovalState = 'pending' | 'allowed' | 'denied' | 'expired';
 
 // A task that claims to be finished owes fresh evidence; the kit enforces it, the screens only point at it.
 export const claimsDone = (state: string): boolean => state === 'review' || state === 'done';
+// The kit's tasks check: once done, later merged work may move the same files, so only missing or failed proof counts.
+export const owesProof = (t: { state: string; evidence: { status: EvidenceState } }): boolean =>
+  claimsDone(t.state) && t.evidence.status !== 'fresh' && !(t.state === 'done' && (t.evidence.status === 'stale' || t.evidence.status === 'unknown'));
 
 export interface Evidence { status: EvidenceState; when: string | null; recorded: string | null; current: string | null }
 // The agent holding a task's lease in the kit (workflow.ps1 tasks claim); stale: the lease ran out and anyone may take it over.

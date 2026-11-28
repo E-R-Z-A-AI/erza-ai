@@ -21,6 +21,8 @@ export interface BoardConfig {
   boardKitReasonChars: number;
   boardKitAuto: boolean;
   boardKitAutoMs: number;
+  stagedGitRetries: number;
+  stagedGitRetryMs: number;
   boardBranchPrefix: string;
   boardBranchSlugChars: number;
   boardStartAllMax: number;
@@ -62,6 +64,8 @@ export function boardConfig(env: NodeJS.ProcessEnv): BoardConfig {
     boardKitReasonChars: int(env, 'ACC_BOARD_KIT_REASON_CHARS', 400),
     boardKitAuto: flag(env, 'ACC_BOARD_KIT_AUTO', true),
     boardKitAutoMs: int(env, 'ACC_BOARD_KIT_AUTO_MS', 30_000),
+    stagedGitRetries: int(env, 'ACC_STAGED_GIT_RETRIES', 4),
+    stagedGitRetryMs: int(env, 'ACC_STAGED_GIT_RETRY_MS', 750),
     boardBranchPrefix: env.ACC_BOARD_BRANCH_PREFIX?.trim() || 'card',
     boardBranchSlugChars: int(env, 'ACC_BOARD_BRANCH_SLUG_CHARS', 40),
     boardStartAllMax: int(env, 'ACC_BOARD_START_ALL_MAX', 3),

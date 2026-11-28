@@ -5,6 +5,8 @@ export { BoardReader, type CapacityInputs, type GateInputs, type RollupInputs } 
 export type { WorkRecord } from './history.ts';
 export type { GatePort } from './gates.ts';
 export { boardRoutes } from './routes.ts';
+export { KitAuto } from './kit-auto.ts';
+export { KitImport } from './kit-import.ts';
 export { proposalInboxItems } from './proposal-routes.ts';
 export { readyReport } from './ready-report.ts';
 export { CardStarts, isCardBranch, withinWrites, writesOverlap } from './start.ts';

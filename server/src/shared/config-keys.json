@@ -4054,6 +4054,14 @@
     "text": "How often, at most, the board looks for new kit tasks in a project whose folder cannot be watched for changes.",
     "internal": true
   },
+  "ACC_STAGED_GIT_RETRIES": {
+    "text": "How many more times opening staged kit tasks tries a git step that found another git process holding the project's index lock.",
+    "internal": true
+  },
+  "ACC_STAGED_GIT_RETRY_MS": {
+    "text": "How long opening staged kit tasks waits between those git retries.",
+    "internal": true
+  },
   "ACC_BOARD_BRANCH_PREFIX": {
     "text": "Folder name in front of the branch each board card works on, such as card/NOVA-4-fix-login."
   },

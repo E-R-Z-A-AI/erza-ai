@@ -1387,6 +1387,8 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_SETUP_RECHECK_MS` | `5000` | How often an open setup row checks again whether its program is there now. |
 | `ACC_SETUP_SEARCH_DIRS` | (both Program Files folders, the Programs folder in LocalAppData, the WinGet Links and WindowsApps folders, the npm global folder, the .local bin folder in your profile and scoop shims) | Folders setup also looks in for a program that is not on PATH, comma-separated; `%NAME%` is read from the environment and a folder naming an unset variable is skipped. A program found there shows as Found and is never offered for install. |
 | `ACC_SETUP_WINGET` | `1` | Setup installs a missing program with winget, after showing the exact command and asking you. `0`: setup only opens each program's official download page. |
+| `ACC_STAGED_GIT_RETRIES` | `4` | How many more times opening staged kit tasks tries a git step that found another git process holding the project's index lock. |
+| `ACC_STAGED_GIT_RETRY_MS` | `750` | How long opening staged kit tasks waits between those git retries. |
 | `ACC_TASK_ITEM_CHARS` | `300` | Longest single acceptance bullet or allowed-write path. |
 | `ACC_TASK_LIST_MAX` | `50` | Most acceptance bullets or allowed-write paths the Harness screen will write to one task. |
 | `ACC_TASK_LOG` | on (0 turns it off) | Write one line per finished turn (agent, model, mode, Auto pick, outcome, cost, approvals) to the task log in the data folder. |

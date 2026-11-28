@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attention } from '../../server/src/features/overview/overview.ts';
-import type { HarnessReport } from '../../server/src/features/harness/workflow.ts';
+import type { HarnessReport } from '../../contracts/api.ts';
 
 const report = (tasks: { id: string; state: string; status: string }[]) => ({
   doctor: { errors: [] }, handoff: [], verification: null,

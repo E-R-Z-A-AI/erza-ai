@@ -2,16 +2,17 @@ import { Hono, type Context } from 'hono';
 import { describe, expect, it } from 'vitest';
 import type { AuditNote } from '../../server/src/shared/audit.ts';
 import { authorise, LocalIdentity, OwnerAuthoriser } from '../../server/src/features/access/index.ts';
-import { boardAccess, boardRoutes, CardStarts, legacyItemRoutes } from '../../server/src/features/board/index.ts';
+import { boardAccess, boardRoutes, CardStarts, KitAuto, KitImport, legacyItemRoutes } from '../../server/src/features/board/index.ts';
 import { routeAccess } from '../../server/src/route-access.ts';
 import { CREDENTIAL_KEY } from '../../server/src/shared/security.ts';
+import { PERSONAL_SCOPE } from '../../server/src/features/access/index.ts';
 import { boardWorld, type BoardWorld } from '../support/board.ts';
 
 const lane = (w: BoardWorld) => {
   const app = new Hono();
   const kit = { find: () => null, list: () => [] };
   const starts = new CardStarts({ board: w.app.services.board, config: w.app.config, kit, prefix: () => 'T', uncommitted: async () => 0, capacity: { check: async () => ({ ok: true }) }, audit: () => {}, passMs: 1_000 });
-  app.route('/', boardRoutes({ board: w.app.services.board, config: w.app.config, audit: () => {}, kit, starts, checkSpec: () => {}, known: () => {}, kitGeneration: () => null, specGaps: () => [],
+  app.route('/', boardRoutes({ board: w.app.services.board, config: w.app.config, audit: () => {}, kit, starts, checkSpec: () => {}, known: () => {}, auto: new KitAuto({ board: w.app.services.board, scope: PERSONAL_SCOPE, config: w.app.config, kit, audit: () => {}, imports: new KitImport(w.app.services.board.cards, w.app.services.board.db, kit, w.app.config), generation: () => null }), specGaps: () => [],
     smart: { smart: { model: { ask: async () => { throw new Error('no model in this test'); } }, profile: () => 'p', timeoutMs: 1_000, labelChars: 40 }, stepProblem: () => null } }));
   app.route('/', legacyItemRoutes({ board: w.app.services.board, config: w.app.config, audit: () => {}, view: () => w.app.registry.get(w.projectId)! }));
   return app;

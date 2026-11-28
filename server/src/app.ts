@@ -86,7 +86,7 @@ import { DAY_MS } from './shared/time.ts';
 import { DatabaseProviders } from './shared/infrastructure/database/index.ts';
 import { BackgroundService, BackgroundStore, backgroundRoutes } from './features/background/index.ts';
 import { GraphReader, graphMapRoutes, graphSource, graphToolRoutes, GraphService } from './features/graph/index.ts';
-import { Board, boardRoutes, proposalInboxItems, SmartWatch, type SmartDeps, type SmartRole, CardStarts, legacyItemRoutes, workExchangePort, readyReport } from './features/board/index.ts';
+import { Board, boardRoutes, proposalInboxItems, SmartWatch, type SmartDeps, type SmartRole, CardStarts, KitAuto, KitImport, legacyItemRoutes, workExchangePort, readyReport } from './features/board/index.ts';
 import { agileRoutes, cardChecker, createAgile, createRituals, chartRoutes, ChartsService, estimateRoutes, exchangeRoutes, GateService, guardStopsOf, iterationRoutes, ritualRoutes, SpecFiles, type Agile, type EstimateModel, type Rituals } from './features/agile/index.ts';
 import { SampleWorkspace, sampleRoutes } from './features/sample/index.ts';
 import { improvementDataOf, ImprovementService, ImprovementStore, improvementRoutes } from './features/improvement/index.ts';
@@ -165,6 +165,7 @@ export interface AppDeps {
   background: BackgroundService;
   improvement: ImprovementService;
   board: Board;
+  kitAuto: KitAuto;
   agile: Agile;
   rituals: Rituals;
   workflows: WorkflowStore;
@@ -427,7 +428,8 @@ export function createServices(config: Config, store: Store, providers: Provider
   // Its own instance: a person's Start-anyway pass never lets a workflow past a limit.
   let workStarts: CardStarts | undefined;
   const starts = () => (workStarts ??= new CardStarts({ board, config, kit: projectKit, prefix: (id) => workPrefix(registry.require(id).name), uncommitted: (id) => isolation.uncommitted(registry.require(id)), capacity: agile.capacity, audit: audit.record, passMs: config.agileOverrideSeconds * 1_000 }));
-  const stagedTasks = new StagedOpener({ config, git: gitRunner(config), kit: (cwd, args, ms) => runWorkflowArgs(config, cwd, args, ms), project: (id) => registry.get(id), task: projectKit.find, note: (n) => { inboxNotes.add(n); }, audit: audit.record });
+  const kitAuto = new KitAuto({ board, scope: PERSONAL_SCOPE, config, kit: projectKit, audit: audit.record, imports: new KitImport(board.cards, board.db, projectKit, config), generation: (id) => folderWatch.generation(registry.require(id).path) });
+  const stagedTasks = new StagedOpener({ config, git: gitRunner(config), refresh: (id) => kitAuto.refresh(id), kit: (cwd, args, ms) => runWorkflowArgs(config, cwd, args, ms), project: (id) => registry.get(id), task: projectKit.find, note: (n) => { inboxNotes.add(n); }, audit: audit.record });
   const reportReady = readyReport((n) => { inboxNotes.add(n); });
   const workflowRuns = createWorkflowRuns({
     scope: PERSONAL_SCOPE,
@@ -457,7 +459,7 @@ export function createServices(config: Config, store: Store, providers: Provider
       },
       kit: projectKit, board: workExchangePort(board, config), label: (id: string, n: number) => `${workPrefix(registry.require(id).name)}-${n}`,
       work: {
-        ready: async (id: string, met?: (blockerId: string) => Promise<boolean>, inRun?: { ids: ReadonlySet<string>; running: ReadonlySet<string> }) => { await stagedTasks.open(id); const plan = await starts().ready(id, true, met, inRun); reportReady(id, plan); return plan.start; },
+        ready: async (id: string, met?: (blockerId: string) => Promise<boolean>, inRun?: { ids: ReadonlySet<string>; running: ReadonlySet<string> }) => { await stagedTasks.open(id); let plan = await starts().ready(id, true, met, inRun); if (!plan.start.length && !plan.skipped.length) { await kitAuto.refresh(id); plan = await starts().ready(id, true, met, inRun); } reportReady(id, plan); return plan.start; },
         admit: async (projectId: string, cardId: string) => {
           const card = await board.cards.get(PERSONAL_SCOPE, projectId, cardId);
           if (card && !['backlog', 'todo', 'blocked'].includes(card.status)) throw new HttpError('That card is already being worked on or finished.', 409);
@@ -689,6 +691,7 @@ export function createServices(config: Config, store: Store, providers: Provider
     background,
     improvement,
     board,
+    kitAuto,
     agile,
     rituals,
   };
@@ -909,7 +912,7 @@ export function createApp(deps: AppDeps): Hono {
   };
   const stepProblem = (projectId: string, step: { title: string; files: string[]; check: string }) => planProblem({ goal: '', steps: [step], checks: [] }, { root: registry.require(projectId).path, maxSteps: 1, protects: (f) => isProtected(f, registry.require(projectId).path, config.protectedPaths) });
   app.route('/', boardRoutes({ board: deps.board, config, audit, kit, starts, smart: { smart, stepProblem }, checkSpec: (id, file) => specs.check(id, file), known: (id) => { registry.known(id); },
-    kitGeneration: (id) => folderWatch.generation(registry.require(id).path),
+    auto: deps.kitAuto,
     specGaps: (id) => {
       const root = registry.require(id).path;
       return readWorkspace(root, readTaskDetails(root, config.fileLimitChars), new Map(), config.fileLimitChars, config.harnessRecordLimit).specs.filter((s) => !s.tasks.length).map((s) => ({ file: s.path, number: s.number, title: s.title }));

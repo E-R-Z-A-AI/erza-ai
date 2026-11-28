@@ -4,7 +4,7 @@ import { addUsage, emptyUsage, isActiveSession, type ArtifactsResponse, type Pro
 import { duration } from '../../shared/format.ts';
 import { isPersonalSpace } from '../../shared/personalSpace.ts';
 import { costText, taskSpendText, tokensText } from '../../shared/usage.ts';
-import { Bidi, Button, Facts, PathText, Tabs, When, cx } from '../../shared/ui.tsx';
+import { Bidi, Button, PathText, Tabs, When, cx } from '../../shared/ui.tsx';
 import { useResource } from '../../shared/useResource.ts';
 import { ReviewChanges } from '../isolation/index.ts';
 import { ProposedNotice } from '../memory/index.ts';
@@ -12,7 +12,7 @@ import { RestorePoints } from '../restore/index.ts';
 import { SessionSkillSteps } from '../skills/index.ts';
 import { SessionCard } from '../work/index.ts';
 import { liveCostOf } from './liveCost.ts';
-import { SessionFacts } from './SessionFacts.tsx';
+import { Group, SessionFacts } from './SessionFacts.tsx';
 import { SessionEvidence } from './SessionEvidence.tsx';
 import { skillOpened } from './timeline.ts';
 
@@ -88,7 +88,7 @@ export function SessionContext({ record, spend, provider, events, onGo, onClose,
           {shown === 'files' && !active && <RestorePoints projectId={record.projectId} sessionId={record.id} />}
           {shown === 'summary' && <>
             <SessionFacts liveCost={liveCostOf(events, active)} record={record} provider={provider} spend={spend} usage={usage} runtimeName={runtimeName} modeLabel={modeLabel} />
-            <Facts rows={[
+            <Group title="Skills" rows={[
 
               ...(given && given.skills.length > 0 ? [['Skills given', given.skills.map((s) => `${s.name}: ${s.how === 'native' ? 'given to the agent by name' : s.how ? 'named in the request with its file' : 'given'}`).join('; ')] as [string, ReactNode]] : []),
               ...(given?.skillsRestricted !== undefined ? [['Other skills', given.skillsRestricted ? 'The agent was limited to these skills: it lists and opens no others itself, though their files stay readable.' : 'The agent also kept every skill it finds on its own.'] as [string, ReactNode]] : []),

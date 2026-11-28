@@ -9,7 +9,7 @@ import { ModelFact } from './ModelFact.tsx';
 
 type Row = [string, ReactNode];
 
-function Group({ title, rows }: { title: string; rows: Row[] }) {
+export function Group({ title, rows }: { title: string; rows: Row[] }) {
   if (rows.length === 0) return null;
   return (
     <section aria-label={title} className="space-y-2">

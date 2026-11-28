@@ -10,7 +10,6 @@ describe('specs offered for breaking into tasks', () => {
       spec('.agents/specs/02-tasked.md', '❌', ['S-001/T-001']),
       spec('.agents/specs/09-open.md', '❌ not started'),
       spec('.agents/specs/10-unlisted.md', null),
-      spec('.agents/specs/sources/PRD-admin.md', null),
     ]);
     expect(gaps.map((g) => g.file)).toEqual(['.agents/specs/09-open.md', '.agents/specs/10-unlisted.md']);
   });

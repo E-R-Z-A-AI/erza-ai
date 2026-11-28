@@ -33,6 +33,7 @@ describe('harness records, read in the kit\'s own shapes', () => {
 
   it('links specs, decisions and tasks only through what the files name', () => {
     const root = kitLayout();
+    fs.writeFileSync(path.join(root, '.agents', 'specs', 'sources', 'PRD-shop.md'), '# PRD — Shop\n');
     const ws = readWorkspace(root, [task('S-001/T-005', ['.agents/specs/01-checkout-tax.md §2', '.agents/decisions/gift-card-tax.md']), task('S-001/T-009', ['src/**'])], new Map([['x', true]]), LIMIT, 500);
     expect(ws.specs.map((s) => [s.number, s.title])).toEqual([['01', 'Checkout tax'], ['02', 'Refund rounding']]);
     const tax = ws.specs[0];

@@ -11,6 +11,8 @@ import { redactSecrets } from '../../shared/redact.ts';
 
 export const SHELVES = ['briefs', 'proposals', 'evaluations', 'map', 'modules', 'archive'] as const;
 const NOT_RECORDS = new Set(['readme.md', 'spec-index.md']);
+// The PRDs specs are written from, kept word for word: input, not specs.
+const SPEC_SOURCES = '.agents/specs/sources/';
 
 interface Read { rel: string; base: string; text: string; modified: string | null }
 interface Folder { files: Read[]; truncated: boolean }
@@ -116,7 +118,7 @@ export function readWorkspace(root: string, tasks: TaskDetail[], staleById: Map<
   const decisionRows = readme('decisions');
   const learnRows = readme('learn');
 
-  const specFiles = folder('specs');
+  const specFiles = folder('specs').filter((f) => !f.rel.startsWith(SPEC_SOURCES));
   const decisions: HarnessDecision[] = folder('decisions').map((f) => {
     const facts = factsOf(f.text);
     const numbers = (facts.Spec ?? '').match(/\d+/g) ?? [];

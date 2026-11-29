@@ -8,7 +8,7 @@ import { fenceUntrusted } from '../../shared/untrusted.ts';
 import type { BrowserLog } from './action-log.ts';
 import { classify, under, type BrowserVerb, type ElementFacts, type Verdict } from './classify.ts';
 import { authCookies, handbackNote, signedInSince } from './handoff.ts';
-import { elementFacts, extract, hostOf, labelText, NO_ELEMENT, snapshot } from './inspect.ts';
+import { elementFacts, extract, fullPageClip, hostOf, labelText, maskSecrets, NO_ELEMENT, snapshot } from './inspect.ts';
 import { allowedNow, type BrowserSessions, type LiveBrowser } from './sessions.ts';
 import { checkedUrl, goTo, listTabs, tabOf, type Tab } from './tabs.ts';
 import { holdsSecret, secretsOf, type VaultActions } from './vault-actions.ts';
@@ -36,6 +36,11 @@ export class BrowserActions {
   }
 
   private optStr(v: unknown, name: string): string | undefined { return v === undefined ? undefined : this.str(v, name); }
+
+  private urlText(b: LiveBrowser, url: string): string {
+    const secrets = secretsOf(b);
+    return maskSecrets(url, [...secrets, ...secrets.map(encodeURIComponent)]);
+  }
 
   private fence(text: string, source: string): string { return fenceUntrusted(text, source, this.d.config.untrustedLabelChars); }
 
@@ -71,7 +76,7 @@ export class BrowserActions {
       case 'navigate': case 'open': {
         const raw = verb === 'open' && body.url === undefined ? null : body.url;
         const tab = tabOf(b, this.optStr(body.tabId, 'tabId'));
-        if (raw === null) return this.where(tab);
+        if (raw === null) return this.where(b, tab);
         const url = String(raw);
         const v = classify(this.input(b, tab, verb, { url }));
         if (v.class === 'refused') return this.refuse(b, tab, verb, v, null);
@@ -80,13 +85,13 @@ export class BrowserActions {
         this.stillAgent(b, epoch);
         const status = await goTo(tab, target, c.browserNavTimeoutMs);
         await this.record(b, tab, verb, v, `${status === null ? 'opened' : `opened, status ${status}`}${note}`);
-        return this.where(tab, status);
+        return this.where(b, tab, status);
       }
       case 'snapshot': {
         const tab = tabOf(b, this.optStr(body.tabId, 'tabId'));
         const s = await snapshot(tab.page, c.browserSnapshotChars, secretsOf(b));
         await this.record(b, tab, verb, classify(this.input(b, tab, verb)), 'read');
-        return { text: `${(await this.where(tab)).text}\n\n${this.fence(s.text, `snapshot of ${hostOf(tab.page.url())}`)}${s.truncated ? '\n[Cut at ERZA\'s snapshot limit.]' : ''}` };
+        return { text: `${(await this.where(b, tab)).text}\n\n${this.fence(s.text, `snapshot of ${hostOf(tab.page.url())}`)}${s.truncated ? '\n[Cut at ERZA\'s snapshot limit.]' : ''}` };
       }
       case 'extract': {
         const what = body.what;
@@ -101,7 +106,7 @@ export class BrowserActions {
         const tab = tabOf(b);
         const target = body.ref === undefined ? null : await this.element(tab, body.ref);
         if (await holdsSecret(tab, secretsOf(b))) throw new HttpError('A saved sign-in ERZA typed is still in a field of this page, so no screenshot is taken. Go on once the page has moved past the sign-in.', 409);
-        const shot = target ? await target.screenshot({ type: 'jpeg', quality: c.browserStreamQuality }) : await tab.page.screenshot({ type: 'jpeg', quality: c.browserStreamQuality, fullPage: body.fullPage === true });
+        const shot = target ? await target.screenshot({ type: 'jpeg', quality: c.browserStreamQuality }) : await tab.page.screenshot({ type: 'jpeg', quality: c.browserStreamQuality, ...(body.fullPage === true ? { fullPage: true, clip: await fullPageClip(tab.page, c.browserScreenshotMaxHeight, c.browserViewport.width) } : {}) });
         this.stillAgent(b, epoch);
         await this.record(b, tab, verb, classify(this.input(b, tab, verb)), 'read');
         return { text: `Screenshot of ${hostOf(tab.page.url())}.`, image: shot.toString('base64') };
@@ -124,13 +129,13 @@ export class BrowserActions {
         const text = this.optStr(body.forText, 'forText');
         if (text) await tab.page.getByText(text).first().waitFor({ timeout: c.browserActionTimeoutMs }).catch(() => { throw new HttpError(`The text did not appear within ${c.browserActionTimeoutMs} ms.`, 408); });
         else if (ms > 0) await tab.page.waitForTimeout(ms);
-        return this.where(tab);
+        return this.where(b, tab);
       }
       case 'tabs': return this.tabs(b, body, epoch);
       case 'sign-in': case 'upload': {
         if (!this.d.vault) throw new HttpError('This is not available in the ERZA browser here.', 409);
         const text = await this.d.vault[verb === 'sign-in' ? 'signIn' : 'upload'](b, tabOf(b), body, () => this.stillAgent(b, epoch));
-        return { text: `${text}\n${(await this.where(tabOf(b))).text}` };
+        return { text: `${text}\n${(await this.where(b, tabOf(b))).text}` };
       }
       case 'click': case 'type': case 'press': case 'select': return this.act(b, verb, body, epoch);
       case 'ask-person': {
@@ -192,7 +197,7 @@ export class BrowserActions {
       await tabOf(b, this.str(body.tabId, 'tabId')).page.close();
     } else if (action !== 'list') throw new HttpError('action must be list, open, activate or close.');
     const tabs = await listTabs(b);
-    return { text: this.fence(tabs.map((t) => `${t.active ? '* ' : '  '}${t.tabId}: ${t.title} (${t.url})`).join('\n') || 'No tabs.', 'tabs of the ERZA browser') };
+    return { text: this.fence(tabs.map((t) => `${t.active ? '* ' : '  '}${t.tabId}: ${t.title} (${this.urlText(b, t.url)})`).join('\n') || 'No tabs.', 'tabs of the ERZA browser') };
   }
 
   private async element(tab: Tab, ref: unknown): Promise<Locator> {
@@ -204,7 +209,7 @@ export class BrowserActions {
 
   private input(b: LiveBrowser, tab: Tab, verb: BrowserVerb, more: { url?: string; element?: ElementFacts | null; typing?: { personal: boolean; submit: boolean } } = {}) {
     const c = this.d.config;
-    return { verb, pageHost: hostOf(tab.page.url()), authority: [...b.authority], allowed: allowedNow(b), payHosts: c.browserPayHosts, payWords: c.browserPayWords, ...more };
+    return { verb, pageHost: hostOf(tab.page.url()), authority: [...b.authority], allowed: allowedNow(b), guardOffSite: [...b.authority].some((d) => !c.browserSsoHosts.includes(d)), payHosts: c.browserPayHosts, payWords: c.browserPayWords, ...more };
   }
 
   private async act(b: LiveBrowser, verb: 'click' | 'type' | 'press' | 'select', body: Body, epoch: number): Promise<ToolAnswer> {
@@ -246,7 +251,7 @@ export class BrowserActions {
     else await target.selectOption(values as string[], { timeout: c.browserActionTimeoutMs });
     await this.record(b, tab, verb, v, `done${approvalNote}`, facts);
     await page.waitForLoadState('domcontentloaded', { timeout: c.browserNavTimeoutMs }).catch(() => {});
-    return this.where(tab);
+    return this.where(b, tab);
   }
 
   // A sensitive action goes to the person; a browser with nobody to ask (a workflow step) refuses it.
@@ -263,9 +268,9 @@ export class BrowserActions {
     if (b.control.epoch !== epoch || b.control.agentMayAct()) throw new HttpError('The person took over the browser before this was done, so it was not done.', 409);
   }
 
-  private async where(tab: Tab, status?: number | null): Promise<ToolAnswer> {
+  private async where(b: LiveBrowser, tab: Tab, status?: number | null): Promise<ToolAnswer> {
     const title = await tab.page.title().catch(() => '');
-    return { text: `Tab ${tab.id}${status ? `, status ${status}` : ''}:\n${this.fence(`${title}\n${tab.page.url()}`, 'page title and address')}` };
+    return { text: `Tab ${tab.id}${status ? `, status ${status}` : ''}:\n${this.fence(`${title}\n${this.urlText(b, tab.page.url())}`, 'page title and address')}` };
   }
 
   private async refuse(b: LiveBrowser, tab: Tab, verb: string, v: Verdict, facts: ElementFacts | null): Promise<never> {

@@ -26,6 +26,8 @@ export interface BrowserConfig {
   browserActionTimeoutMs: number;
   browserNavTimeoutMs: number;
   browserViewport: { width: number; height: number };
+  browserScreenshotMaxHeight: number;
+  browserEnvPass: string[];
   browserStreamQuality: number;
   browserStreamMaxWidth: number;
   browserSnapshotChars: number;
@@ -60,6 +62,7 @@ export interface BrowserConfig {
   browserSignInKeysFile: string;
 }
 
+const ENV_PASS = 'PATH,PATHEXT,SystemRoot,SystemDrive,windir,ComSpec,TEMP,TMP,USERPROFILE,HOMEDRIVE,HOMEPATH,APPDATA,LOCALAPPDATA,ProgramData,ProgramFiles,ProgramFiles(x86),ProgramW6432,CommonProgramFiles,CommonProgramFiles(x86),ALLUSERSPROFILE,PUBLIC,USERNAME,USERDOMAIN,COMPUTERNAME,NUMBER_OF_PROCESSORS,PROCESSOR_ARCHITECTURE,OS,HOME,USER,LOGNAME,SHELL,TMPDIR,LANG,LC_*,TZ,DISPLAY,XDG_*,DBUS_SESSION_BUS_ADDRESS,WAYLAND_DISPLAY';
 const EDGE_PATHS = String.raw`%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe,%ProgramFiles%\Microsoft\Edge\Application\msedge.exe,%LOCALAPPDATA%\Microsoft\Edge\Application\msedge.exe`;
 
 function viewport(env: NodeJS.ProcessEnv): { width: number; height: number } {
@@ -77,6 +80,7 @@ export function browserConfig(env: NodeJS.ProcessEnv, ctx: ConfigContext): Brows
   note('ACC_BROWSER_SSO_HOSTS', 'text', null);
   note('ACC_BROWSER_TRACKER_COOKIES', 'text', null);
   note('ACC_BROWSER_EDGE_PATHS', 'text', EDGE_PATHS);
+  note('ACC_BROWSER_ENV_PASS', 'text', ENV_PASS);
   note('ACC_BROWSER_PROFILE_KEYS_FILE', 'text', 'browser-profile-keys.json');
   note('ACC_BROWSER_SIGNIN_KEYS_FILE', 'text', 'browser-signin-keys.json');
   const channel = choice(env, 'ACC_BROWSER_CHANNEL', BROWSER_CHANNELS, 'auto');
@@ -98,6 +102,8 @@ export function browserConfig(env: NodeJS.ProcessEnv, ctx: ConfigContext): Brows
     browserActionTimeoutMs: int(env, 'ACC_BROWSER_ACTION_TIMEOUT_MS', 15_000, 100),
     browserNavTimeoutMs: int(env, 'ACC_BROWSER_NAV_TIMEOUT_MS', 30_000, 100),
     browserViewport: viewport(env),
+    browserScreenshotMaxHeight: int(env, 'ACC_BROWSER_SCREENSHOT_MAX_HEIGHT', 8_000, 100),
+    browserEnvPass: list(env.ACC_BROWSER_ENV_PASS || ENV_PASS),
     browserStreamQuality: int(env, 'ACC_BROWSER_STREAM_QUALITY', 60),
     browserStreamMaxWidth: int(env, 'ACC_BROWSER_STREAM_MAX_WIDTH', 1280, 100),
     browserSnapshotChars: int(env, 'ACC_BROWSER_SNAPSHOT_CHARS', 20_000, 100),

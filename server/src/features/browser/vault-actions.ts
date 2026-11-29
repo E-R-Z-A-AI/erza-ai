@@ -17,11 +17,15 @@ const httpsOrigin = (raw: string): string | null => { try { const u = new URL(ra
 const USER_FIELDS = 'input[autocomplete~="username" i]:visible, input[type="email" i]:visible, input[autocomplete="email" i]:visible';
 const PASSWORD_FIELDS = 'input[type="password" i]:visible';
 
-// Where the password's form sends it, as an absolute address; '' when the field sits in no form.
-const FORM_TARGET = (el: unknown): string => {
-  const f = (el as { form: { getAttribute(n: string): string | null } | null; baseURI: string }).form;
-  if (!f) return '';
-  try { return new URL(f.getAttribute('action') ?? '', (el as { baseURI: string }).baseURI).href; } catch { return 'invalid'; }
+// Where Enter in the password field sends the form, as an absolute address ('' when the field sits in no form), and whether it posts.
+// The form's default submit button may override the form's own action and method.
+export const FORM_TARGET = (el: unknown): { to: string; post: boolean } => {
+  type Btn = { type: string; hasAttribute(n: string): boolean; getAttribute(n: string): string | null; formMethod: string };
+  const f = (el as { form: { getAttribute(n: string): string | null; method: string; elements: ArrayLike<Btn> } | null; baseURI: string }).form;
+  if (!f) return { to: '', post: true };
+  const btn = Array.from(f.elements).find((x) => x.type === 'submit' || x.type === 'image');
+  const action = btn?.hasAttribute('formaction') ? btn.getAttribute('formaction') : f.getAttribute('action');
+  try { return { to: new URL(action ?? '', (el as { baseURI: string }).baseURI).href, post: (btn?.formMethod || f.method) === 'post' }; } catch { return { to: 'invalid', post: false }; }
 };
 
 // While a typed sign-in still sits in a field of the page, no picture of it goes to the agent.
@@ -74,8 +78,9 @@ export class VaultActions {
     if (!allowed) return this.refuse(b, 'sign-in', host, 'the person did not allow using the saved sign-in');
     stillAgent();
     const sendsTo = async () => {
-      const target = hasPassword ? await password.evaluate(FORM_TARGET).catch(() => 'invalid') : '';
-      if (target && httpsOrigin(target) !== row.origin) await this.refuse(b, 'sign-in', host, `this sign-in form sends to ${hostOf(target) || 'an address ERZA cannot read'}, not to ${row.origin}`, 409);
+      const form = hasPassword ? await password.evaluate(FORM_TARGET).catch(() => ({ to: 'invalid', post: false })) : { to: '', post: true };
+      if (form.to && httpsOrigin(form.to) !== row.origin) await this.refuse(b, 'sign-in', host, `this sign-in form sends to ${hostOf(form.to) || 'an address ERZA cannot read'}, not to ${row.origin}`, 409);
+      if (form.to && !form.post) await this.refuse(b, 'sign-in', host, 'this sign-in form does not send by post, so the password would end up in the address', 409);
     };
     await sendsTo();
     const secret = await this.d.signIns.secret(row);

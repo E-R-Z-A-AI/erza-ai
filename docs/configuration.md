@@ -1041,6 +1041,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_BROWSER_DOWNLOADS_PER_SESSION` | `20` | Most files one agent browser chat may keep from downloads. |
 | `ACC_BROWSER_EDGE_PATHS` | (not set) | Where ERZA looks for Microsoft Edge when the agent browser uses it (comma separated, %NAME% is read from the environment). |
 | `ACC_BROWSER_ENABLED` | off (1 turns it on) | Turns on the agent browser: an isolated browser an agent drives, that you watch live and can take over. Off until its security review passes. |
+| `ACC_BROWSER_ENV_PASS` | (not set) | Environment variable names (a trailing * is a prefix) the agent browser inherits from ERZA; nothing else of ERZA's environment, such as API keys, reaches it. |
 | `ACC_BROWSER_IDLE_MS` | 900_000, 1_000 | An agent browser with no action and nobody watching closes after this long. |
 | `ACC_BROWSER_INPUT_MAX_EVENTS` | `64` | Most mouse and key events one input request from the live panel may carry. |
 | `ACC_BROWSER_KEY_MAX_CHARS` | `32` | Longest key name the agent or the live panel may press in the agent browser. |
@@ -1061,6 +1062,7 @@ The web interface has its own tunables (refresh intervals, list sizes, animation
 | `ACC_BROWSER_REASON_MAX_CHARS` | `500` | Most characters of the reason the agent gives when it asks you to take over the agent browser. |
 | `ACC_BROWSER_REFUSALS_SHOWN` | `3` | Most refused sites the browser panel names at once, with the reason. |
 | `ACC_BROWSER_REMOTE_WATCH` | off (1 turns it on) | Lets a paired device away from this computer watch an agent browser live (its pages without their query, never control). Off: only this computer watches. |
+| `ACC_BROWSER_SCREENSHOT_MAX_HEIGHT` | 8_000, 100 | Tallest full-page screenshot the agent gets, in CSS pixels; a taller page is cut there. |
 | `ACC_BROWSER_SECRET_MASK_MIN` | `4` | A typed sign-in value shorter than this many characters is not masked in what the agent reads back, so short ordinary text is not mangled. |
 | `ACC_BROWSER_SECRET_MAX_CHARS` | `512` | Longest user name or password a saved sign-in may hold. |
 | `ACC_BROWSER_SIGNIN_KEYS_FILE` | (not set) | File name, in the data folder, that holds the keys sealing saved browser sign-ins. |

@@ -224,7 +224,10 @@ describe('the agent browser on a real Chromium', () => {
     await actions.run(b, 'click', { ref: refOf(first.text, 'link', 'home') });
     expect(asks).toHaveLength(3);
     expect(site.hits.filter((h) => h.startsWith('GET /clicked'))).toEqual([]);
+    answer = true;
     await actions.run(b, 'navigate', { url: `http://localhost:${site.port}/` });
+    expect(asks.pop()).toMatch(/Open localhost/);
+    answer = false;
     const other = (await actions.run(b, 'snapshot', {})).text;
     await actions.run(b, 'click', { ref: refOf(other, 'button', 'One') });
     expect(asks).toHaveLength(3);
@@ -398,7 +401,9 @@ describe('the agent browser on a real Chromium', () => {
     await pageOf(b).goto(`http://localhost:${site.port}/login`);
     await changeControl({ sessions, log, audit: () => {}, trackers: config.browserTrackerCookies }, b, { action: 'return', epoch: b.control.epoch });
     expect([...b.authority]).toContain('localhost');
+    answer = true;
     const landed = await actions.run(b, 'navigate', { url: `http://127.0.0.1:${site.port}/sso` });
+    answer = false;
     expect(landed.text).toMatch(/Signed in through the person's account on: [^\n]*127\.0\.0\.1/);
     asks.length = 0;
     const snap = (await actions.run(b, 'snapshot', {})).text;

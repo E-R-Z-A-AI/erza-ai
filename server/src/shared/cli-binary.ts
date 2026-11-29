@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { findOnPath } from './executables.ts';
+import { findOnPath, resolveExecutable } from './executables.ts';
 import type { Config } from './config.ts';
 
 export interface CliSpec {
@@ -50,10 +50,13 @@ const BUILTIN = {
 } as const;
 
 // The copy an SDK carries, used when none is installed: a new person installs no agent program.
-export function builtinExe(name: keyof typeof BUILTIN): string | null {
-  if (process.platform !== 'win32') return null;
+export function builtinExe(name: string): string | null {
+  if (process.platform !== 'win32' || !Object.hasOwn(BUILTIN, name)) return null;
   try {
-    const file = path.join(path.dirname(createRequire(import.meta.url).resolve(`${BUILTIN[name].pkg}/package.json`)), ...BUILTIN[name].file);
+    const file = path.join(path.dirname(createRequire(import.meta.url).resolve(`${BUILTIN[name as keyof typeof BUILTIN].pkg}/package.json`)), ...BUILTIN[name as keyof typeof BUILTIN].file);
     return isFile(file) ? file : null;
   } catch { return null; }
 }
+
+// The one answer to "which program runs this agent": the configured or PATH copy, else the SDK's own.
+export const agentProgram = (configured: string | null, name: string): string | null => resolveExecutable(configured, name) ?? builtinExe(name);

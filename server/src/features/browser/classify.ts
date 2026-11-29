@@ -31,6 +31,7 @@ export interface ClassifyInput {
   typing?: { personal: boolean; submit: boolean };
   authority: readonly string[];
   allowed: readonly string[];
+  guardOffSite?: boolean;
   payHosts: readonly string[];
   payWords: readonly string[];
 }
@@ -74,6 +75,16 @@ export function crossSiteWrite(host: string, frameHost: string, authority: reado
   return domain && !allowed.includes(domain) && !under(frameHost, domain) ? domain : null;
 }
 
+// Once a signed-in page can have been read, an address that could carry its content out asks.
+function leavesSignedIn(raw: string, authority: readonly string[], allowed: readonly string[], withQuery = true): string | null {
+  let url: URL;
+  try { url = new URL(raw); } catch { return null; }
+  const host = url.hostname.toLowerCase();
+  const domain = authority.find((d) => under(host, d));
+  if (domain) return allowed.includes(domain) || !withQuery || !url.search ? null : `this address on ${domain}, where the person is signed in, carries a query that could hold what the agent read`;
+  return allowed.some((d) => under(host, d)) ? null : `this leaves the sites where the person is signed in for ${host}, and the agent may have read them`;
+}
+
 const verdict = (cls: BrowserActionClass, rule: Rule, reason: string, domain?: string): Verdict => ({ class: cls, rule, reason, ...(domain ? { domain } : {}) });
 
 // The first rule that applies decides (spec 44, §2.5). A fact that is missing classifies as sensitive.
@@ -83,6 +94,10 @@ export function classify(i: ClassifyInput): Verdict {
     if (refused) return verdict('refused', 'R0', refused);
     const from = handOff(i.url, i.authority, i.allowed);
     if (from) return verdict('sensitive', 'R3', `this hands the person's sign-in on ${from} on to another site`);
+  }
+  if (i.guardOffSite && i.url !== undefined && (i.verb === 'navigate' || i.verb === 'open')) {
+    const why = leavesSignedIn(i.url, i.authority, i.allowed);
+    if (why) return verdict('sensitive', 'R3', why);
   }
   if (!ACTING.includes(i.verb)) return verdict('read', 'R9', 'reading and moving around');
   const e = i.element;
@@ -97,6 +112,10 @@ export function classify(i: ClassifyInput): Verdict {
   const host = e.frameHost || i.pageHost;
   if (e.autocomplete.startsWith('cc-') || (submits && e.form.card) || i.payHosts.some((h) => under(host, h)) || (i.verb === 'click' && i.payWords.some((w) => label.includes(words(w))))) {
     return verdict('sensitive', 'R2', 'this looks like a payment');
+  }
+  if (i.guardOffSite && i.verb === 'click' && e.link && e.href && !addressRefusal(e.href) && i.authority.some((d) => under(i.pageHost, d) || under(host, d))) {
+    const why = leavesSignedIn(e.href, i.authority, i.allowed, false);
+    if (why) return verdict('sensitive', 'R3', why);
   }
   const domain = i.authority.find((d) => under(i.pageHost, d) || under(host, d));
   if (domain && !i.allowed.includes(domain)) {

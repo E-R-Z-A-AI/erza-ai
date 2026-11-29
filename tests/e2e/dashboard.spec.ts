@@ -17,7 +17,7 @@ function serve(dataDir: string, port: number, extra: Record<string, string> = {}
   const child = spawn(process.execPath, ['server/src/main.ts'], {
     cwd: path.join(import.meta.dirname, '..', '..'), stdio: ['ignore', 'pipe', 'ignore'],
     env: {
-      ...process.env, ACC_PORT: String(port), ACC_NO_OPEN: '1', ACC_DATA_DIR: dataDir, ACC_PROJECTS_HOME: path.join(dataDir, 'projects-home'),
+      ...process.env, ACC_PORT: String(port), ACC_NO_OPEN: '1', ACC_ENV_FILE: path.join(absent, '.env'), ACC_SERVICES: '', ACC_DATA_DIR: dataDir, ACC_PROJECTS_HOME: path.join(dataDir, 'projects-home'),
       ACC_SKILL_ROOTS: '', ACC_PLUGIN_MANIFEST: path.join(absent, 'plugins.json'), ACC_CLAUDE_CONFIG: path.join(absent, 'claude.json'),
       ACC_MCP_CODEX_DISCOVERY: '0', ACC_MCP_REGISTRY_URL: 'http://127.0.0.1:9',
       ACC_CLAUDE_PATH: path.join(absent, 'no-such-claude.exe'), ACC_CODEX_PATH: path.join(absent, 'no-such-codex.exe'), ...extra,

@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { BrowserContext, LaunchOptions, BrowserContextOptions } from 'playwright-core';
 import type { Config } from '../../shared/config.ts';
 
-type Settings = Pick<Config, 'browserChannel' | 'browserBinariesDir' | 'browserViewport' | 'browserLaunchTimeoutMs' | 'browserNavTimeoutMs' | 'browserActionTimeoutMs' | 'browserEdgePaths'>;
+type Settings = Pick<Config, 'browserChannel' | 'browserBinariesDir' | 'browserViewport' | 'browserLaunchTimeoutMs' | 'browserNavTimeoutMs' | 'browserActionTimeoutMs' | 'browserEdgePaths' | 'browserEnvPass'>;
 export interface ProxyLogin { server: string; username: string; password: string }
 type Channel = Exclude<Settings['browserChannel'], 'auto'>;
 // downloadsDir: inside the session's own folder; left out, every download is cancelled.
@@ -25,9 +25,13 @@ export const PREFERENCES = {
   download: { prompt_for_download: false },
 };
 
+const passes = (name: string, allow: readonly string[]) => allow.some((a) => (a.endsWith('*') ? name.toLowerCase().startsWith(a.slice(0, -1).toLowerCase()) : name.toLowerCase() === a.toLowerCase()));
+export const browserEnv = (allow: readonly string[], from: NodeJS.ProcessEnv = process.env): Record<string, string> =>
+  Object.fromEntries(Object.entries(from).filter((e): e is [string, string] => e[1] !== undefined && passes(e[0], allow)));
+
 export function launchOptions(s: Settings, proxy: ProxyLogin, extra: LaunchExtra = {}): LaunchOptions & BrowserContextOptions {
   return {
-    channel: extra.channel ?? (s.browserChannel === 'auto' ? 'chromium' : s.browserChannel), headless: true, chromiumSandbox: true, args: [...FIXED_ARGS],
+    channel: extra.channel ?? (s.browserChannel === 'auto' ? 'chromium' : s.browserChannel), headless: true, chromiumSandbox: true, args: [...FIXED_ARGS], env: browserEnv(s.browserEnvPass),
     // <-loopback>: without it Chromium sends localhost, 127/8, 169.254/16 and fe80::/10 past the proxy.
     proxy: { server: proxy.server, username: proxy.username, password: proxy.password, bypass: '<-loopback>' },
     viewport: s.browserViewport, acceptDownloads: !!extra.downloadsDir, ...(extra.downloadsDir ? { downloadsPath: extra.downloadsDir } : {}), serviceWorkers: 'block', permissions: [], timeout: s.browserLaunchTimeoutMs,

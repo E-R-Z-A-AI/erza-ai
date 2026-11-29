@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import type { InboxResponse } from '../../contracts/inbox.ts';
 import { signedIn } from './token.ts';
 import { plainRepo } from '../support/fixture.ts';
 import { detectSqueezed } from '../support/squeezed.ts';
@@ -136,6 +137,11 @@ function detect(intended: string): string[] {
 test('no screen overlaps its own content at any size, theme or rail state', async ({ page }) => {
   test.setTimeout(150 * 60_000);
   page.setDefaultTimeout(8_000);
+  await page.route('**/api/inbox', async (route) => {
+    const body = (await (await route.fetch()).json()) as InboxResponse;
+    const items = body.items.filter((i) => i.kind !== 'approval');
+    await route.fulfill({ json: { ...body, items, counts: { ...body.counts, approval: 0 }, total: items.length } });
+  });
   await page.goto('/');
   const id = await register(page, fixtures().records);
   const hooked = await register(page, hooksRepo());

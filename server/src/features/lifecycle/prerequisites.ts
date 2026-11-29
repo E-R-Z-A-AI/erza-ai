@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { CheckResult, CheckState } from '../../../../contracts/api.ts';
 import type { Config } from '../../shared/config.ts';
 import { resolveExecutable } from '../../shared/executables.ts';
-import { agyExe, builtinExe, cliCommand, geminiExe, grokExe } from '../../shared/cli-binary.ts';
+import { agentProgram, agyExe, cliCommand, geminiExe, grokExe } from '../../shared/cli-binary.ts';
 
 export interface Probe { found: boolean; code: number | null; out: string }
 export type Run = (command: string, args: string[]) => Promise<Probe>;
@@ -77,9 +77,9 @@ export async function prerequisiteChecks(config: Config, root: string, run: Run)
   const [pwsh, git, claude, codex, gemini, agy, grok, ollama, tailscale] = await Promise.all([
     tool(run, 'pwsh', 'PowerShell', config.pwsh, ['-NoProfile', '-NonInteractive', '-Command', '$PSVersionTable.PSVersion.ToString()'], INSTALL.pwsh),
     tool(run, 'git', 'Git', config.git, ['--version'], INSTALL.git),
-    runtime(run, 'claude', 'Claude Code CLI', resolveExecutable(config.claudePath, 'claude') ?? builtinExe('claude'), (p) => p.code === 0 && /"loggedIn":\s*true/.test(p.out), ['auth', 'status'],
+    runtime(run, 'claude', 'Claude Code CLI', agentProgram(config.claudePath, 'claude'), (p) => p.code === 0 && /"loggedIn":\s*true/.test(p.out), ['auth', 'status'],
       INSTALL.claude, 'Sign in: claude auth login'),
-    runtime(run, 'codex', 'Codex CLI', resolveExecutable(config.codexPath, 'codex') ?? builtinExe('codex'), (p) => p.code === 0 && /logged in/i.test(p.out), ['login', 'status'],
+    runtime(run, 'codex', 'Codex CLI', agentProgram(config.codexPath, 'codex'), (p) => p.code === 0 && /logged in/i.test(p.out), ['login', 'status'],
       INSTALL.codex, 'Sign in: codex login'),
     optionalRuntime(run, 'gemini', 'Gemini CLI (optional)', geminiExe(config)(), INSTALL.gemini),
     optionalRuntime(run, 'agy', 'Antigravity CLI (optional)', agyExe(config)(), INSTALL.agy),

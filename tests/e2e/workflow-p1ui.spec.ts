@@ -388,7 +388,8 @@ test.describe('templates', () => {
     await page.goto('/#/workflows');
     await page.getByRole('button', { name: 'Start from a template' }).click();
     const dialog = page.getByRole('dialog', { name: 'Start from a template' });
-    await expect(dialog.locator('[data-template]')).toHaveCount(15);
+    const { templates } = await call(page, 'get', '/api/workflow-templates');
+    await expect(dialog.locator('[data-template]')).toHaveCount(templates.length);
     await dialog.getByRole('tab', { name: /^Software/ }).click();
     await expect(dialog.locator('[data-template="release-notes"]')).toBeVisible();
     await expect(dialog.locator('[data-template="weekly-digest"]')).toHaveCount(0);

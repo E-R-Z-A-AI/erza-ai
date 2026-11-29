@@ -4665,6 +4665,14 @@
     "text": "Where ERZA looks for Microsoft Edge when the agent browser uses it (comma separated, %NAME% is read from the environment).",
     "internal": true
   },
+  "ACC_BROWSER_ENV_PASS": {
+    "text": "Environment variable names (a trailing * is a prefix) the agent browser inherits from ERZA; nothing else of ERZA's environment, such as API keys, reaches it.",
+    "internal": true
+  },
+  "ACC_BROWSER_SCREENSHOT_MAX_HEIGHT": {
+    "text": "Tallest full-page screenshot the agent gets, in CSS pixels; a taller page is cut there.",
+    "internal": true
+  },
   "ACC_BROWSER_PROFILES_MAX": {
     "text": "Most saved browser profiles one project may keep; each holds the sign-ins of its sites, sealed on this computer.",
     "internal": true

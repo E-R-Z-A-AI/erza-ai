@@ -14,6 +14,7 @@ export interface ToolRouteDeps { config: Config; sessions: BrowserSessions; acti
 // the owner comes from the credential, so no id in the body can point at another agent's browser.
 export function browserToolRoutes({ config, sessions, actions, profiles }: ToolRouteDeps): Hono {
   const app = new Hono();
+  const opening = new Set<string>();
   const ownerOf = (c: Context) => {
     const credential = c.get(CREDENTIAL_KEY) as Credential | undefined;
     if (credential?.kind !== 'session') throw new HttpError('The browser tools are for an agent session; the person uses the ERZA page.', 403);
@@ -40,8 +41,13 @@ export function browserToolRoutes({ config, sessions, actions, profiles }: ToolR
     let b = sessions.ownedBy(owner);
     if (verb === 'open' && b && body.profile !== undefined) throw new HttpError('A browser is open for this session already; close it before opening a saved profile.', 409);
     if (verb === 'open' && !b) {
-      const url = body.url === undefined ? undefined : checkedUrl(body.url);
-      b = await sessions.start(c.req.param('id'), owner, undefined, await profileFor(c.req.param('id'), owner, body.profile));
+      if (opening.has(owner.id)) throw new HttpError('A browser is being opened for this session already; wait for it.', 409);
+      opening.add(owner.id);
+      let url: string | undefined;
+      try {
+        url = body.url === undefined ? undefined : checkedUrl(body.url);
+        b = await sessions.start(c.req.param('id'), owner, undefined, await profileFor(c.req.param('id'), owner, body.profile));
+      } finally { opening.delete(owner.id); }
       const answer = await actions.run(b, 'open', url ? { url } : {});
       return c.json({ ...answer, text: `Opened the ERZA browser; the person can watch it and take over.\n${answer.text}` });
     }

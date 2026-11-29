@@ -14,7 +14,7 @@ test('AC-56: the items table shows Retry on a failed, blocked or cancelled item 
     { index: 4, label: 'S-005 Import', status: 'running', runId: 'r5', costUsd: null, error: null, cardId: null, attempts: 1 },
   ];
   const retried: { path: string; body: string | null }[] = [];
-  await page.route(`**/api/projects/${id}/workflows`, (r) => r.fulfill({ json: { workflows: [{ id: 'wf-loop', name: 'Project build loop', chatStart: false, openRunId: 'run-1' }] } }));
+  await page.route(`**/api/projects/${id}/workflows`, (r) => r.fulfill({ json: { workflows: [{ id: 'wf-loop', name: 'Project build loop', chatStart: false, openRunId: 'run-1', role: 'items', partOf: null, steps: [], lastRun: null }] } }));
   await page.route('**/api/workflow-runs/run-1', (r) => r.fulfill({ json: { run: { id: 'run-1', workflowId: 'wf-loop', versionId: 'v1', status: 'waiting', failure: null, startedAt: new Date().toISOString(), finishedAt: null, input: {}, output: null, values: {} } } }));
   await page.route('**/api/workflows/wf-loop/versions/v1', (r) => r.fulfill({ json: { version: { definition: { nodes: [{ id: 'fan', type: 'flow.map', config: {} }] } } } }));
   await page.route('**/api/workflow-runs/run-1/items/*/retry**', (r) => {

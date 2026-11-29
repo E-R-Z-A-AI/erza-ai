@@ -28,7 +28,7 @@ test('an approval card says what happens, takes a note, answers once and reports
   await expect(card).toBeVisible({ timeout: 60_000 });
   await expect(card).toContainText('Weekly note');
   await expect(card).toContainText('If you allow');
-  await expect(card).toContainText('If you reject');
+  await expect(card).toContainText('If you deny');
   await expect(card).toContainText('The workflow stops at this step until you decide.');
   await expect(card.getByText('Acts outside ERZA')).toHaveCount(0);
 

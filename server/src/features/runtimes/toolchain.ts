@@ -2,7 +2,7 @@ import type { ToolInfo, ToolStatus } from '../../../../contracts/api.ts';
 import type { Config } from '../../shared/config.ts';
 import { runProcess } from '../../shared/process.ts';
 import type { ProviderAdapter } from '../sessions/index.ts';
-import { cliCommand } from '../../shared/cli-binary.ts';
+import { builtinExe, cliCommand } from '../../shared/cli-binary.ts';
 
 async function version(program: string, given: string[], config: Config): Promise<ToolInfo> {
   const { command, args } = cliCommand(program, given);
@@ -20,7 +20,7 @@ export async function detectToolchain(config: Config, adapters: ProviderAdapter[
   const [pwsh, git, ...runtimes] = await Promise.all([
     version(config.pwsh, ['-NoProfile', '-NonInteractive', '-Command', '$PSVersionTable.PSVersion.ToString()'], config),
     version(config.git, ['--version'], config),
-    ...adapters.map((a) => { const exe = a.executable(); return exe ? version(exe, ['--version'], config) : Promise.resolve(MISSING); }),
+    ...adapters.map((a) => { const exe = a.executable() ?? builtinExe(a.descriptor.id); return exe ? version(exe, ['--version'], config) : Promise.resolve(MISSING); }),
   ]);
   return {
     tools: [{ id: 'pwsh', label: 'PowerShell', ...pwsh }, { id: 'git', label: 'Git', ...git }],

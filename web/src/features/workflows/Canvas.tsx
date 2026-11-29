@@ -304,7 +304,10 @@ function Flow(p: CanvasProps) {
     const el = box.current;
     const r = el?.getBoundingClientRect();
     const at = el && r ? rf.screenToFlowPosition({ x: r.left + el.clientWidth / 2, y: r.top + el.clientHeight / 3 }) : { x: 0, y: 0 };
-    p.onNotes(addNote(p.notes, at, { w: settings.builderNoteWidthPx, h: settings.builderNoteHeightPx }));
+    const size = { w: settings.builderNoteWidthPx, h: settings.builderNoteHeightPx };
+    const under = (y: number) => rf.getNodes().find((n) => n.type !== 'note' && n.position.x < at.x + size.w && n.position.x + (n.measured?.width ?? 0) > at.x && n.position.y < y + size.h && n.position.y + (n.measured?.height ?? 0) > y);
+    for (let hit = under(at.y); hit; hit = under(at.y)) at.y = hit.position.y - size.h - settings.builderFitPadPx;
+    p.onNotes(addNote(p.notes, at, size));
   };
 
   return (

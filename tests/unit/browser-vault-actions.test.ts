@@ -15,7 +15,7 @@ const USER = 'noor@example.com';
 const PASS = 'Pw-0f-the-person';
 const SIGNIN = { id: 's1', projectId: 'p1', label: 'Bank', origin: 'https://bank.example', createdAt: '', lastUsedAt: null };
 
-interface Fake { url: string; filled: string[]; pressed: string[]; frames: number; moveTo?: string; formTo?: string; fillingSeen: boolean[] }
+interface Fake { url: string; filled: string[]; pressed: string[]; frames: number; moveTo?: string; formTo?: string; formGet?: boolean; fillingSeen: boolean[] }
 
 function setup(o: { url: string; enabled?: boolean; owner?: 'session' | 'run'; allow?: boolean }) {
   const config = loadConfig({ ACC_BROWSER_VAULT_SIGNIN: o.enabled === false ? '0' : '1' });
@@ -25,7 +25,7 @@ function setup(o: { url: string; enabled?: boolean; owner?: 'session' | 'run'; a
     first: () => field(kind), count: async () => 1,
     fill: async (v: string) => { f.fillingSeen.push(b.filling); f.filled.push(`${kind}=${v}`); if (f.moveTo) f.url = f.moveTo; },
     press: async (k: string) => { f.pressed.push(k); },
-    evaluate: async () => f.formTo ?? '',
+    evaluate: async () => ({ to: f.formTo ?? '', post: !f.formGet }),
   });
   const page = { url: () => f.url, locator: (sel: string) => field(sel.includes('password') ? 'password' : 'user'), waitForLoadState: async () => {}, frames: () => [] };
   const asks: string[] = [];
@@ -55,6 +55,14 @@ describe('signing in from the vault (spec 44 phase 2)', () => {
     ok.f.formTo = 'https://bank.example/session';
     await ok.run();
     expect(ok.f.pressed).toEqual(['Enter']);
+  });
+
+  it('refuses a same-origin form that sends by GET, which would put the password in the address', async () => {
+    const s = setup({ url: 'https://bank.example/login' });
+    s.f.formTo = 'https://bank.example/session';
+    s.f.formGet = true;
+    await expect(s.run()).rejects.toMatchObject({ status: 409, message: expect.stringContaining('post') });
+    expect(s.f.filled).toEqual([]);
   });
 
   it('a username shorter than the mask minimum is not kept for masking; the password always is', async () => {

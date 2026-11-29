@@ -49,7 +49,7 @@ test('memory: rejected suggestions held back can be cleared, and the clear undon
   await expect(line).toBeVisible();
 
   await line.getByRole('button', { name: 'Clear' }).click();
-  await page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Dismiss' }).click();
+  await page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Dismiss' }).last().click();
   await expect.poll(() => JSON.parse(fs.readFileSync(path.join(dir, 'rejected.json'), 'utf8'))).toEqual([]);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Memory');

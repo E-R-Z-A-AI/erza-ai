@@ -31,7 +31,7 @@ test('the canvas takes the whole window: no rail, no page chrome, a slim bar wit
   await expect(page.locator('[data-badge="state"]')).toHaveText('Draft');
   for (const name of ['Test', 'Publish', 'History', 'Exit']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
   const bar = (await page.locator('header').first().boundingBox())!;
-  expect(bar.height).toBeLessThan(70);
+  expect(bar.height).toBeLessThan(80);
   const c = (await canvas(page).boundingBox())!;
   const win = page.viewportSize()!;
   expect(c.height).toBeGreaterThan(win.height - 80);

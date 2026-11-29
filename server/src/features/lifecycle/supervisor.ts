@@ -52,7 +52,15 @@ export class Supervisor {
 
   private launch(s: Running): void {
     s.state = s.failures ? 'restarting' : 'starting';
-    const child = spawn(s.spec.command, s.spec.args, { cwd: s.spec.cwd ?? undefined, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' });
+    let child: ChildProcess;
+    try {
+      child = spawn(s.spec.command, s.spec.args, { cwd: s.spec.cwd ?? undefined, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' });
+    } catch (error) {
+      s.child = null;
+      s.state = 'gave-up';
+      this.log(`${s.spec.name} could not be started: ${(error as Error).message}. Check ACC_SERVICE_${s.spec.name.toUpperCase()}_CMD.`);
+      return;
+    }
     s.child = child;
     s.startedAt = Date.now();
     s.stderr = [];

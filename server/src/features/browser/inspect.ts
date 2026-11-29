@@ -73,14 +73,14 @@ async function passwordValues(page: Page): Promise<string[]> {
   return all.flat();
 }
 
+export const maskSecrets = (text: string, values: readonly string[]): string => values.filter(Boolean).reduce((t, v) => t.replace(new RegExp(escape(v), 'g'), '••••'), text);
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // The page's accessibility tree with a ref for each element; values of password fields never appear, even if the browser shows them.
 // hidden: more values never shown, such as a saved sign-in ERZA typed into the page.
 export async function snapshot(page: Page, chars: number, hidden: readonly string[] = []): Promise<{ text: string; truncated: boolean }> {
   const tree = await page.ariaSnapshot({ mode: 'ai' });
-  let text = tree;
-  for (const v of [...await passwordValues(page), ...hidden]) text = text.replace(new RegExp(escape(v), 'g'), '••••');
+  const text = maskSecrets(tree, [...await passwordValues(page), ...hidden]);
   return { text: text.slice(0, chars), truncated: text.length > chars };
 }
 
@@ -90,9 +90,13 @@ const TABLES = (root: Element) => Array.from(root.querySelectorAll('table')).map
 
 export async function extract(page: Page, what: 'text' | 'links' | 'tables', target: Locator | null, chars: number, hidden: readonly string[] = []): Promise<{ text: string; truncated: boolean }> {
   const fn = what === 'links' ? LINKS : what === 'tables' ? TABLES : TEXT;
-  let text = target ? await target.evaluate(fn) : await page.locator('body').evaluate(fn);
-  for (const v of [...await passwordValues(page), ...hidden]) text = text.replace(new RegExp(escape(v), 'g'), '••••');
+  const text = maskSecrets(target ? await target.evaluate(fn) : await page.locator('body').evaluate(fn), [...await passwordValues(page), ...hidden]);
   return { text: text.slice(0, chars), truncated: text.length > chars };
+}
+
+export async function fullPageClip(page: Page, maxHeight: number, width: number): Promise<{ x: number; y: number; width: number; height: number }> {
+  const tall = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0)).catch(() => maxHeight);
+  return { x: 0, y: 0, width, height: Math.max(1, Math.min(Number.isFinite(tall) ? tall : maxHeight, maxHeight)) };
 }
 
 // Every frame is asked: a sign-in form inside an iframe has its own focused element.

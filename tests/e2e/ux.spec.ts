@@ -253,7 +253,7 @@ test('the board holds numbered cards: added to To do, reviewed into Done, and re
   await page.reload();
   const review = page.getByRole('region', { name: 'Review' });
   await expect(review).toContainText('Wire the refund rounding');
-  await review.getByRole('button', { name: 'Done' }).click();
+  await review.getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByRole('region', { name: 'Done' })).toContainText('Wire the refund rounding');
 
   await page.getByRole('button', { name: `Remove ${number}` }).click();

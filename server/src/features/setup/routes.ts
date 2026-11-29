@@ -2,9 +2,9 @@ import os from 'node:os';
 import { Hono, type Context } from 'hono';
 import type { CheckResult, SandboxStatus, SetupLaunchResponse, SetupScreenResponse, SetupStateResponse, SetupRow } from '../../../../contracts/api.ts';
 import type { Audit } from '../../shared/audit.ts';
-import { builtinExe, cliCommand } from '../../shared/cli-binary.ts';
+import { agentProgram, cliCommand } from '../../shared/cli-binary.ts';
 import type { Config } from '../../shared/config.ts';
-import { findOnPath, resolveExecutable } from '../../shared/executables.ts';
+import { findOnPath } from '../../shared/executables.ts';
 import { HttpError, readBody } from '../../shared/http.ts';
 import { byPersonHere } from '../../shared/security.ts';
 import type { Store } from '../../shared/store.ts';
@@ -71,8 +71,8 @@ export function setupRoutes(deps: SetupDeps): Hono {
       checks, sandbox, winget, pwsh7, wingetOn, hint: deps.hint, download: (id: string) => downloadOffer(deps.root, id, config.setupNpmRegistry), off: (id: string) => offModes[id] === 'off',
       windowsBuild: win ? windowsBuild(os.release()) : null, minWindowsBuild: config.setupMinWindowsBuild,
       signIn: {
-        claude: signInLine(resolveExecutable(config.claudePath, 'claude') ?? builtinExe('claude'), SIGN_IN.claude),
-        codex: signInLine(resolveExecutable(config.codexPath, 'codex') ?? builtinExe('codex'), SIGN_IN.codex),
+        claude: signInLine(agentProgram(config.claudePath, 'claude'), SIGN_IN.claude),
+        codex: signInLine(agentProgram(config.codexPath, 'codex'), SIGN_IN.codex),
       },
     };
     const dirs = searchDirs(config.setupSearchDirs);

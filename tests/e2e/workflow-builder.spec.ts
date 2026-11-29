@@ -76,7 +76,12 @@ test('AC-1 and AC-8: the four-step task is built without typing JSON, then valid
 
 test('a workflow with no project is flagged before publish, and choosing "Runs in project" clears it', async ({ page }) => {
   const desk = (await call(page, 'post', '/api/projects', { name: `Unplaced ${Date.now()}` })).project as { id: string; name: string };
-  const id = await seed(page, 'Unplaced', SAMPLE);
+  const profileId = (await call(page, 'get', '/api/agents/profiles')).profiles[0].id;
+  const ids: Record<string, string> = {};
+  for (const name of ['writer', 'reviewer']) ids[name] = (await call(page, 'post', '/api/personas', { name: `${name} ${Date.now()}`, instructions: `You are the ${name}.`, instructionsFile: null, profileId, denies: [], budgetUsdPerMonth: null, next: null })).persona.id;
+  const placed = structuredClone(SAMPLE);
+  for (const n of placed.nodes) if (n.type === 'agent.persona') (n.config as { personaId: string }).personaId = ids[(n.config as { personaId: string }).personaId];
+  const id = await seed(page, 'Unplaced', placed);
   await open(page, id);
   const problems = page.getByRole('region', { name: 'Problems' });
   await expect(problems).toContainText('Runs in project');

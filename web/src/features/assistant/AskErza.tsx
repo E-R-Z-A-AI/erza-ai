@@ -8,6 +8,7 @@ import { Bidi, Button, INPUT, Notice, cx } from '../../shared/ui.tsx';
 import { ConversationToggle, firstTime, formatShortcut, isNo, isYes, offerSpeakHint, onVoiceText, parseShortcut, speak, speakAnswers, SpeakControls, useErzaHold, useErzaState, VoiceInput } from '../voice/index.ts';
 import { Citations } from './Citations.tsx';
 import { HeroComposer } from './HeroComposer.tsx';
+import { NoModelLine } from './NoModelLine.tsx';
 import { PersonalSources } from './PersonalSources.tsx';
 import { BrowserOffHint } from '../browser/index.ts';
 import { ProposalCard } from './ProposalCard.tsx';
@@ -156,6 +157,7 @@ export function AskErza({ projectId, onGo, initial = '', onDone, className, voic
       {voice && erza === 'listening' && (
         <p role="status" className="flex items-center gap-2 text-note font-medium text-live"><Mic aria-hidden className="size-4" />Listening… let go of {shortcut ? formatShortcut(shortcut) : 'the key'} to send, Escape to cancel.</p>
       )}
+      {!error && <NoModelLine onGo={onGo} />}
       {busy === 'ask' && !hero && <p role="status" className="m-0 text-note text-muted">Thinking…</p>}
       {error && <Notice tone="bad" title="That did not work" action={noModel ? <Button onClick={() => { focusNext('models', 'services'); onGo('models'); }}>Open Models</Button> : undefined}>{error}</Notice>}
     </>

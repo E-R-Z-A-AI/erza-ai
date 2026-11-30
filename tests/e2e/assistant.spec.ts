@@ -33,6 +33,8 @@ test('a conversation with ERZA keeps its turns, sends them with a follow-up, and
 });
 
 test('with no Chat model the error offers Models, and asking again does not stack errors', async ({ page }) => {
+  // No agent either: with one, the question goes to a new chat instead (ask-first.spec.ts).
+  await page.route('**/api/agents/profiles', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json()), profiles: [] } }); });
   await page.goto('/#/home');
   const box = page.getByLabel('Ask ERZA');
   for (const q of ['First question', 'Second question']) { await box.fill(q); await box.press('Enter'); }

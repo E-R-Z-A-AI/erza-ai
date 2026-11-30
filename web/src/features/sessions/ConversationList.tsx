@@ -6,9 +6,9 @@ import { runtimeWithModel } from './modelLabel.ts';
 import { Bidi, StateText, When, cx } from '../../shared/ui.tsx';
 import { SampleBadge } from '../sample/index.ts';
 
-export function ConversationList({ groups, current, pinned, nameOf, onSelect, onPin }: {
+export function ConversationList({ groups, current, pinned, nameOf, placeOf, onSelect, onPin }: {
   groups: { title: string; sessions: SessionSummary[] }[]; current: string | null; pinned: ReadonlySet<string>;
-  nameOf: (provider: string) => string; onSelect: (id: string) => void; onPin: (id: string, on: boolean) => void;
+  nameOf: (provider: string) => string; placeOf?: (s: SessionSummary) => string; onSelect: (id: string) => void; onPin?: (id: string, on: boolean) => void;
 }) {
   const item = (s: SessionSummary) => {
     const isPinned = pinned.has(s.id);
@@ -21,6 +21,7 @@ export function ConversationList({ groups, current, pinned, nameOf, onSelect, on
           <Bidi className="line-clamp-1 text-body font-medium text-ink">{s.title}</Bidi>
           {s.sample && <span className="mt-0.5 flex items-center gap-1.5 text-meta text-muted"><SampleBadge />Recorded sample: no agent ran</span>}
           <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-meta text-muted">
+            {placeOf && <><Bidi className="truncate">{placeOf(s)}</Bidi><span aria-hidden>·</span></>}
             <StateText look={sessionLook(s.status, s.stop, s.unanswered)} />
             <span aria-hidden>·</span><span className="truncate">{runtimeWithModel(nameOf(s.provider), s)}</span>
             <span aria-hidden>·</span><When at={s.updatedAt} />
@@ -31,11 +32,11 @@ export function ConversationList({ groups, current, pinned, nameOf, onSelect, on
           {s.pendingApprovals > 0 && <span className="mt-0.5 block text-meta font-semibold text-warn">{s.pendingApprovals} waiting for you</span>}
           {s.failure && <Bidi className="mt-0.5 line-clamp-1 text-meta text-bad">{s.failure}</Bidi>}
         </button>
-        <button type="button" onClick={() => onPin(s.id, !isPinned)} aria-pressed={isPinned} aria-label="Pin to the top" title={isPinned ? 'Unpin' : 'Pin to the top'}
+        {onPin && <button type="button" onClick={() => onPin(s.id, !isPinned)} aria-pressed={isPinned} aria-label="Pin to the top" title={isPinned ? 'Unpin' : 'Pin to the top'}
           className={cx('absolute end-1.5 top-1.5 inline-flex size-7 items-center justify-center rounded-box text-faint transition-opacity hover:bg-sunk hover:text-ink',
             !isPinned && 'pointer-fine:opacity-0 pointer-fine:group-hover/conv:opacity-100 pointer-fine:focus-visible:opacity-100')}>
           {isPinned ? <PinOff aria-hidden className="size-3.5" /> : <Pin aria-hidden className="size-3.5" />}
-        </button>
+        </button>}
       </li>
     );
   };

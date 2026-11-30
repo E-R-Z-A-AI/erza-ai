@@ -73,7 +73,7 @@ test('testing rm -rf / is refused at the floor with no change offered; a rule ma
   await expect(result).toContainText('Run it yourself in a terminal');
   await call(page, 'POST', `/api/projects/${projectId}/command-rules`, { pattern: 'npm test' });
   await field.fill('npm test');
-  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(result).toContainText('Allowed');
   await expect(result).toContainText('by Rules');
   await expect(result).not.toContainText('Smallest change');
@@ -179,7 +179,7 @@ for (const [name, size] of [['desktop', { width: 1280, height: 900 }], ['phone',
       const left = await page.locator('#layer-floor').evaluate((e) => e.getBoundingClientRect().left);
       const right = await page.locator('#layer-rule').evaluate((e) => e.getBoundingClientRect().left);
       expect(right).toBe(left);
-      for (const control of [page.getByRole('button', { name: 'Check' }), page.locator('#layer-policy').getByRole('button', { name: 'Close' }), page.locator('#layer-dataGuard').getByRole('link', { name: 'Change in Settings' })]) {
+      for (const control of [page.getByRole('button', { name: 'Check', exact: true }), page.locator('#layer-policy').getByRole('button', { name: 'Close' }), page.locator('#layer-dataGuard').getByRole('link', { name: 'Change in Settings' })]) {
         expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
       }
     }

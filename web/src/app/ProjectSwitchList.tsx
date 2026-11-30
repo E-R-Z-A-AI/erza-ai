@@ -6,13 +6,13 @@ import { lineOf } from '../shared/projectLine.ts';
 import { cx } from '../shared/ui.tsx';
 import { parentName } from './projectChoice.ts';
 
-interface Props { projects: ProjectListItem[]; current: string | null; onPick: (id: string | null) => void; close: () => void; allowNone?: boolean }
+interface Props { projects: ProjectListItem[]; current: string | null; onPick: (id: string | null) => void; close: () => void; noneLabel?: string; adding?: boolean }
 
-export function ProjectSwitchList({ projects, current, onPick, close, allowNone = true }: Props) {
+export function ProjectSwitchList({ projects, current, onPick, close, noneLabel = 'No project', adding = true }: Props) {
   const [query, setQuery] = useState('');
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const shown = projects.map((p) => ({ p, name: p.name, parent: parentName(p, projects) })).filter((o) => words.every((w) => `${o.name} ${o.parent ?? ''}`.toLocaleLowerCase().includes(w)));
-  const pick = (id: string | null) => { close(); if (id !== current) onPick(id); };
+  const pick = (id: string | null) => { close(); if (id !== current || !adding) onPick(id); };
   const row = 'flex w-full items-center gap-2 rounded-box px-2.5 py-1.5 text-start text-body hover:bg-raised focus-visible:bg-raised';
   return (
     <div className="w-72 max-w-full p-1">
@@ -20,9 +20,9 @@ export function ProjectSwitchList({ projects, current, onPick, close, allowNone 
         onKeyDown={(e) => { if (e.key === 'Enter' && shown.length === 1) { e.preventDefault(); pick(shown[0].p.id); } }}
         className="bidi mb-1 h-9 w-full rounded-box border border-rule bg-transparent px-2.5 text-body outline-none placeholder:text-faint" />
       <ul aria-label="Projects" className="max-h-72 space-y-0.5 overflow-y-auto">
-        {allowNone && !query && (
-          <li><button type="button" aria-checked={current === null} role="menuitemradio" onClick={() => pick(null)} className={cx(row, 'text-muted')}>
-            <CircleOff aria-hidden className="size-3.5 shrink-0" /><span className="min-w-0 flex-1 truncate">No project</span>{current === null && <Check aria-hidden className="size-4 shrink-0 text-live" />}
+        {!query && (
+          <li><button type="button" aria-checked={adding && current === null} role="menuitemradio" onClick={() => pick(null)} className={cx(row, 'text-muted')}>
+            <CircleOff aria-hidden className="size-3.5 shrink-0" /><span className="min-w-0 flex-1 truncate">{noneLabel}</span>{adding && current === null && <Check aria-hidden className="size-4 shrink-0 text-live" />}
           </button></li>
         )}
         {shown.map(({ p, name, parent }) => (
@@ -33,7 +33,7 @@ export function ProjectSwitchList({ projects, current, onPick, close, allowNone 
         ))}
         {!shown.length && <li className="px-2.5 py-1.5 text-note text-muted">Nothing matches “{query}”.</li>}
       </ul>
-      {allowNone && <button type="button" onClick={() => { close(); requestAddProject(); }} className={cx(row, 'mt-1 border-t border-rule text-live')}><FolderPlus aria-hidden className="size-3.5 shrink-0" />Add project</button>}
+      {adding && <button type="button" onClick={() => { close(); requestAddProject(); }} className={cx(row, 'mt-1 border-t border-rule text-live')}><FolderPlus aria-hidden className="size-3.5 shrink-0" />Add project</button>}
     </div>
   );
 }

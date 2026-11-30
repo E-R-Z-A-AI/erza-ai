@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import { useEffect } from 'react';
 import { isActiveSession, isWaitingSession, type ProjectListItem, type SessionSummary, type SessionsResponse } from '../../../contracts/api.ts';
 import { openSessionNext } from '../shared/draft.ts';
+import { personalSpaceId } from '../shared/personalSpace.ts';
 import { settings } from '../shared/settings.ts';
 import { sessionLook } from '../shared/status.ts';
 import { Bidi, cx, Popover } from '../shared/ui.tsx';
@@ -25,14 +26,17 @@ const ASK_PROJECT = 'rail-new-session-project';
 // With no project chosen, it asks which project the session belongs to.
 export function RailNew({ project, projects, compact, onGo }: { project: ProjectListItem | null; projects: ProjectListItem[]; compact: boolean; onGo: Go }) {
   const start = (id: string) => { openSessionNext(id, 'new'); onGo('sessions', id); };
-  const where = project ? `New chat in ${project.name}` : 'New chat: choose its project';
+  // No project is needed to talk: without one the chat lives in the personal space.
+  const startPersonal = () => { const id = personalSpaceId(); if (id) openSessionNext(id, 'new'); onGo('personal'); };
+  const where = project ? `New chat in ${project.name}` : 'New chat: with or without a project';
   const look = cx('flex h-9 w-full items-center gap-2 rounded-box bg-rail-raised text-body font-medium text-rail-ink transition-colors hover:bg-rail-hover', compact ? 'justify-center' : 'px-3');
   const face = <><Plus aria-hidden className="size-4 shrink-0" />{!compact && <span className="truncate">New chat</span>}</>;
   if (project) return <button type="button" onClick={() => start(project.id)} title={compact ? where : undefined} aria-label={compact ? where : undefined} className={look}>{face}</button>;
+  if (projects.length === 0) return <button type="button" onClick={startPersonal} title={compact ? 'New chat' : undefined} aria-label={compact ? 'New chat' : undefined} className={look}>{face}</button>;
   return (
     <>
       <button type="button" popoverTarget={ASK_PROJECT} aria-haspopup="dialog" title={where} aria-label={where} className={look}>{face}</button>
-      <Popover lazy id={ASK_PROJECT} label="Which project is the new chat for?">{(close) => <ProjectSwitchList projects={projects} current={null} allowNone={false} onPick={(id) => id && start(id)} close={close} />}</Popover>
+      <Popover lazy id={ASK_PROJECT} label="Which project is the new chat for?">{(close) => <ProjectSwitchList projects={projects} current={null} noneLabel="Without a project" adding={false} onPick={(id) => (id ? start(id) : startPersonal())} close={close} />}</Popover>
     </>
   );
 }
@@ -88,7 +92,7 @@ export function RailRecent({ view, compact = false, onGo }: { view: string; comp
         ))}
       </ul>
       {more > 0 && (
-        <button type="button" onClick={() => onGo('sessions')} className="flex h-7 w-full items-center px-2.5 text-label text-rail-muted hover:text-rail-ink">
+        <button type="button" onClick={() => onGo('chats')} className="flex h-7 w-full items-center px-2.5 text-label text-rail-muted hover:text-rail-ink">
           {more} more on Chats
         </button>
       )}

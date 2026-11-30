@@ -52,9 +52,10 @@ export function Composer({ label, value, onChange, onSend, canSend, busy, placeh
     requestAnimationFrame(() => { if (!el) return; el.focus(); el.setSelectionRange(at + piece.length, at + piece.length); });
   };
 
+  // Only the box's own submit sends: a form in one of its panels bubbles here too.
   return (
-    <form ref={box} aria-label={label} onSubmit={(e) => { e.preventDefault(); send(); }}
-      className={cx('surface rounded-[20px] shadow-pop transition-colors has-[textarea:focus-visible]:border-live has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-(--focus)', className)}>
+    <form ref={box} aria-label={label} onSubmit={(e) => { e.preventDefault(); if (e.target === e.currentTarget) send(); }}
+      className={cx('surface rounded-[20px] shadow-pop transition-colors has-[textarea:focus-visible]:border-[color-mix(in_srgb,var(--live)_55%,var(--user))]', className)}>
       {above}
       {attached.length > 0 && (
         <ul aria-label="Attached files" className="flex flex-wrap gap-1.5 px-3 pt-3">

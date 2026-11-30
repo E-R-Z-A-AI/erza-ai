@@ -42,11 +42,11 @@ test('the project block names the current project with its screens in both width
   await page.goto('/#/home');
   const rail = page.getByRole('navigation', { name: 'Main' });
   const block = rail.getByRole('region', { name: 'Current project' });
-  for (const screen of ['Overview', 'Chats', 'Board', 'Knowledge', 'Artifacts']) await expect(block.getByRole('button', { name: screen, exact: true })).toBeVisible();
+  for (const screen of ['Overview', 'Chats', 'Board', 'Knowledge', 'Files']) await expect(block.getByRole('button', { name: screen, exact: true })).toBeVisible();
   await rail.getByRole('button', { name: 'Collapse navigation' }).click();
   const slim = rail.getByRole('region', { name: 'Current project' });
   await expect(slim.getByRole('button', { name: /^Project: / })).toBeVisible();
-  for (const screen of ['Overview', 'Chats', 'Board', 'Knowledge', 'Artifacts']) await expect(slim.getByRole('button', { name: screen, exact: true })).toBeVisible();
+  for (const screen of ['Overview', 'Chats', 'Board', 'Knowledge', 'Files']) await expect(slim.getByRole('button', { name: screen, exact: true })).toBeVisible();
   await slim.getByRole('button', { name: /^Project: / }).click();
   await expect(page.getByRole('dialog', { name: 'Switch project' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -54,10 +54,10 @@ test('the project block names the current project with its screens in both width
 
   await slim.getByRole('button', { name: /^Project: / }).click();
   await page.getByRole('menuitemradio', { name: 'No project' }).click();
-  await expect(rail.getByRole('button', { name: 'Chats', exact: true })).toHaveCount(0);
+  await expect(rail.getByRole('button', { name: 'Board', exact: true })).toHaveCount(0);
   await expect(slim.getByRole('button', { name: /^Project: No project/ })).toBeVisible();
   await page.reload();
-  await expect(rail.getByRole('button', { name: 'Chats', exact: true })).toHaveCount(0);
+  await expect(rail.getByRole('button', { name: 'Board', exact: true })).toHaveCount(0);
   await page.goto('/#/overview');
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Overview');
   await page.evaluate(() => localStorage.removeItem('acc-project'));

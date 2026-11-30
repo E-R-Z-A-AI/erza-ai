@@ -43,7 +43,7 @@ test('a folder that is already there: ERZA shows what it found, adds it, selects
   await expect(dialog(page)).toBeHidden();
   await expect(page).toHaveURL(/#\/overview\/[0-9a-f]{12}/);
   await expect(page.getByText('Added code-project')).toBeVisible();
-  await expect(page.getByText('Next: start a chat')).toBeVisible();
+  await expect(page.getByText('Say what to work on.')).toBeVisible();
 });
 
 test('a new project: name and location, general kind, lands on its home', async ({ page }) => {
@@ -56,7 +56,7 @@ test('a new project: name and location, general kind, lands on its home', async 
   await expect(dialog(page)).toBeHidden();
   await expect(page).toHaveURL(/#\/overview\/[0-9a-f]{12}/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Market research');
-  await expect(page.getByText('Next: say what it is about')).toBeVisible();
+  await expect(page.getByText('Say what to work on.')).toBeVisible();
   expect(fs.existsSync(path.join(root, 'Market-research'))).toBe(true);
 });
 

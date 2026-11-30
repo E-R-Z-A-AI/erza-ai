@@ -4,7 +4,7 @@ The board is a project's to-do list. Each card is one thing to be done, numbered
 
 | Column | What it means | What you can do |
 |---|---|---|
-| **To do** | Waiting for someone to start it. | **Start with …** starts a chat on it with the agent or persona chosen above the board (the button names it; local models say *on this computer*), the card's number and text as the request. You stay on the board; **View chat** in the notice opens it. |
+| **To do** | Waiting for someone to start it. | **Start with …** starts a chat on it with the agent or persona chosen in Board settings (the button names it; local models say *on this computer*), the card's number and text as the request. You stay on the board; **View chat** in the notice opens it. |
 | **In progress** | A chat is working on it. | **Chat** opens that chat. |
 | **Review** | Its chat finished. ERZA never marks work done by itself. | **Done** when you are satisfied; **Back to to do** if not. |
 | **Blocked** | Its chat failed or stopped at a limit. | **Try again** starts a new chat on it; **Chat** shows what went wrong. |
@@ -18,6 +18,8 @@ A card remembers every chat that worked on it. Numbers are never reused: removin
 
 On a general project the same cards are the open items of its Overview.
 
+Above the cards are the box that adds one, **Start all ready** and **Board settings**. Board settings holds the rest: search and filters, the Board, List and Table views, who **Start** sends work to, the kit's tasks, **Break a goal into cards**, **Import or export**, the review count, and (with Developer tools off) the links to the other work pages. A number on the button says how many filters are on. At the review limit the count shows above the cards by itself, and a suggestion from ERZA is one line until you open it.
+
 ## Cards as a tracker
 
 Click a card's title to open it in a panel beside the board; **Esc** closes it and puts focus back on the card. The panel holds:
@@ -28,14 +30,14 @@ Click a card's title to open it in a panel beside the board; **Esc** closes it a
 - **sub-tasks**, one level deep, each a card of its own;
 - **activity**: your comments, and one line for each change.
 
-The same cards show as a **Board**, a **List** or a **Table** (the choice is remembered). Search, status, priority, label, assignee and waiting narrow all three; **/** reaches the search box. Drag a card to reorder it or move it between columns; with the keyboard, **Space** lifts a card, the arrow keys choose a place, **Space** drops it and **Esc** cancels. Only **Start** puts a card in progress and only **Done** marks it done.
+The same cards show as a **Board**, a **List** or a **Table** (the choice is remembered). Search, status, priority, label, assignee and waiting narrow all three; **/** opens Board settings on the search box. Drag a card to reorder it or move it between columns; with the keyboard, **Space** lifts a card, the arrow keys choose a place, **Space** drops it and **Esc** cancels. Only **Start** puts a card in progress and only **Done** marks it done.
 
 Keys (not while typing in a field): **J** and **K** next and previous card, **Enter** opens, **N** new card, **G** then **B**, **L** or **T** for board, list or table, **?** lists every shortcut.
 
 
 ## The work pages
 
-Under **Board** in the rail, a row of links reaches six pages of the same project work. Each has its own address, so Back works between them and a link can be shared on this computer.
+A row of links above the board (in **Board settings** with Developer tools off) reaches six pages of the same project work. Each has its own address, so Back works between them and a link can be shared on this computer.
 
 | Page | Address after `#/work/<project>` | What it is for |
 |---|---|---|

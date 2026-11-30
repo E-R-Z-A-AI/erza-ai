@@ -30,8 +30,8 @@ test('nothing is added until the person asks, then Home adds the sample project'
   const section = page.getByRole('region', { name: 'Sample project' });
   await expect(section).toBeVisible();
   expect(fs.existsSync(path.join(scratch, 'projects-home'))).toBe(false);
-  await section.getByRole('button', { name: 'Add the sample project' }).click();
-  await expect(page.getByRole('button', { name: 'Remove the sample project' })).toBeVisible({ timeout: 45_000 });
+  await section.getByRole('button', { name: 'Try the sample project' }).click();
+  await expect(section).toHaveCount(0, { timeout: 45_000 });
   const state = (await server.api<{ projectId: string }>('/api/sample')).body;
   projectId = state.projectId;
   expect(projectId).toBeTruthy();

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openOptions } from './project.ts';
 import path from 'node:path';
 import { signedIn } from './token.ts';
 import { programsFound } from './health.ts';
@@ -143,16 +144,18 @@ test('a dangerous mode is marked, asks before sending, and a bypassed session ca
   await page.goto(`/#/sessions/${id}`);
   await page.getByRole('main').getByRole('button', { name: 'New chat' }).click();
   const chat = page.getByRole('region', { name: 'New chat' });
+  await openOptions(page);
   // Auto picks the agent, and so its modes, only once the task is written.
   await expect(chat.getByRole('button', { name: 'Permissions follow the agent' })).toBeDisabled();
   // Auto's own pick is covered below; here the agent is chosen so the test does not lean on what routing finds.
+  await openOptions(page);
   await chat.getByRole('button', { name: /^Agent:/ }).click();
   await page.getByRole('dialog', { name: 'Agent' }).getByRole('radio', { name: /^Claude Code/ }).click();
   await chat.getByRole('button', { name: /^Permissions:/ }).click();
   const modes = page.getByRole('dialog', { name: 'Permissions' });
   await expect(modes.getByRole('radio').last()).toHaveAccessibleName(/Bypass permissions/);
   await modes.getByRole('radio', { name: /Bypass permissions/ }).click();
-  await expect(chat.getByText('Permissions bypassed', { exact: true })).toBeVisible();
+  await expect(chat.getByText('Permissions bypassed', { exact: true }).first()).toBeVisible();
   await chat.getByPlaceholder('Describe a task or ask a question').fill('Delete the build folder');
   await page.keyboard.press('Enter');
   const confirm = page.getByRole('dialog', { name: 'Send with permissions bypassed?' });
@@ -184,6 +187,7 @@ test('Auto shows its pick and why before sending, and the request goes to that a
   await page.goto(`/#/sessions/${id}`);
   await page.getByRole('main').getByRole('button', { name: 'New chat' }).click();
   const chat = page.getByRole('region', { name: 'New chat' });
+  await openOptions(page);
   await chat.getByRole('button', { name: /^Agent:/ }).click();
   const agents = page.getByRole('dialog', { name: 'Agent' });
   await expect(agents.getByRole('radio').first()).toHaveAccessibleName(/^Auto/);
@@ -212,13 +216,14 @@ test('Auto plus bypass permissions still asks before sending, and Enter while Au
   await page.goto(`/#/sessions/${id}`);
   await page.getByRole('main').getByRole('button', { name: 'New chat' }).click();
   const chat = page.getByRole('region', { name: 'New chat' });
+  await openOptions(page);
   await chat.getByRole('button', { name: /^Agent:/ }).click();
   await page.getByRole('dialog', { name: 'Agent' }).getByRole('radio', { name: /^Auto/ }).click();
   // Auto picks the agent, and so its modes, only once a task is written.
   await chat.getByPlaceholder('Describe a task or ask a question').fill('Tidy the build folder');
   await chat.getByRole('button', { name: /^Permissions:/ }).click();
   await page.getByRole('dialog', { name: 'Permissions' }).getByRole('radio', { name: /Bypass permissions/ }).click();
-  await expect(chat.getByText('Permissions bypassed', { exact: true })).toBeVisible();
+  await expect(chat.getByText('Permissions bypassed', { exact: true }).first()).toBeVisible();
   hold = true;
   await chat.getByPlaceholder('Describe a task or ask a question').fill('Delete the build folder');
   await page.keyboard.press('Enter');

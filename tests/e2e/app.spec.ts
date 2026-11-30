@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { pickProject } from './project.ts';
+import { openOptions, pickProject } from './project.ts';
 import { programsFound } from './health.ts';
 import { signedIn } from './token.ts';
 
@@ -96,10 +96,12 @@ test('first start opens setup, which leads to an empty Home that leads to Projec
   await setup.getByRole('button', { name: 'Skip setup' }).click();
   await expect(setup).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'ERZA', exact: true })).toBeVisible();
-  await expect(page.getByText('No project yet').first()).toBeVisible();
-  // The kind picked on Home is the one shown, and a changed mind is one click away, in the form and in the browser.
-  await page.getByRole('button', { name: /Start a general project/ }).click();
-  await expect(page.getByRole('tab', { name: 'Start a new project' })).toHaveAttribute('aria-selected', 'true');
+  // Home leads with one question; nothing on it asks for a project first.
+  await expect(page.getByRole('heading', { name: 'What can I do for you?' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Ask ERZA' })).toBeVisible();
+  for (const example of ['Summarize a folder', 'Plan my week', 'Fix something in my code']) await expect(page.getByRole('button', { name: example })).toBeVisible();
+  await page.getByRole('button', { name: 'Add your first project' }).first().click();
+  await page.getByRole('tab', { name: 'Start a new project' }).click();
   await expect(page.getByLabel('Location')).not.toHaveValue('');
   await page.getByRole('tab', { name: 'Use a folder I already have' }).click();
   await page.getByRole('button', { name: 'Browse' }).click();
@@ -246,6 +248,7 @@ test('a session whose runtime cannot start fails visibly with a recovery hint', 
   await pickProject(page, path.basename(fixtures().rich));
   await expect(page.getByRole('region', { name: 'New chat' })).toBeVisible();
   const pick = async (agent: string) => {
+    await openOptions(page);
     await page.getByRole('button', { name: /^Agent:/ }).click();
     await page.getByRole('dialog', { name: 'Agent' }).getByRole('radio', { name: new RegExp(`^${agent}`) }).click();
   };

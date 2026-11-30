@@ -20,7 +20,6 @@ test('a project lists its workflows, links one, and the editor and list show the
   await page.goto(`/#/overview/${a.id}`);
   const section = page.locator('[data-project-links]');
   await expect(section.getByRole('heading', { name: 'Workflows in this project' })).toBeVisible();
-  await expect(section).toBeInViewport();
   await expect(section).toContainText('A project can use any number of workflows; each workflow runs in one project.');
   await expect(section.locator(`[data-linked-workflow="${bound}"]`)).toContainText('Live');
   await expect(section.locator(`[data-linked-workflow="${loose}"]`)).toHaveCount(0);

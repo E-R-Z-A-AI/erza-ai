@@ -7,6 +7,7 @@ import { settings } from '../../shared/settings.ts';
 import { Bidi, Button, INPUT, Notice, cx } from '../../shared/ui.tsx';
 import { ConversationToggle, firstTime, formatShortcut, isNo, isYes, offerSpeakHint, onVoiceText, parseShortcut, speak, speakAnswers, SpeakControls, useErzaHold, useErzaState, VoiceInput } from '../voice/index.ts';
 import { Citations } from './Citations.tsx';
+import { handOffToChat } from './handOff.ts';
 import { HeroComposer } from './HeroComposer.tsx';
 import { NoModelLine } from './NoModelLine.tsx';
 import { PersonalSources } from './PersonalSources.tsx';
@@ -32,6 +33,14 @@ interface Props {
   before?: ReactNode;
   // Hero only: ready requests as chips; one fills the composer and never sends, unless it acts directly (run).
   chips?: Chip[];
+  chipsLabel?: string;
+  placeholder?: string;
+  // Hero only: nothing to come back to yet, so the question, the box and the examples lead the page, and `after` closes it.
+  opening?: boolean;
+  after?: ReactNode;
+  dir?: 'ltr' | 'rtl';
+  // An agent can take a request no chat model is set up to answer.
+  canHandOff?: boolean;
   // Told every answer as it arrives, for the screen that shows her beside it.
   onAnswer?: (text: string) => void;
 }
@@ -43,7 +52,7 @@ const NO_ARABIC_VOICE = 'No Arabic voice is installed, so this answer was not re
 const NO_SPEECH = 'This browser cannot read answers aloud.';
 
 // The assistant only proposes; nothing starts or opens until Confirm.
-export function AskErza({ projectId, onGo, initial = '', onDone, className, voice = false, suggestions = [], hero = false, before, chips = [], onAnswer }: Props) {
+export function AskErza({ projectId, onGo, initial = '', onDone, className, voice = false, suggestions = [], hero = false, before, chips = [], chipsLabel = 'Things you can ask', placeholder = 'Ask ERZA anything…', opening = false, after, dir, canHandOff = false, onAnswer }: Props) {
   const [text, setText] = useState(initial);
   const [result, setResult] = useState<AssistantRouteResponse | null>(null);
   const [busy, setBusy] = useState<'ask' | 'confirm' | 'reject' | null>(null);
@@ -104,7 +113,10 @@ export function AskErza({ projectId, onGo, initial = '', onDone, className, voic
       if (r.answer && (spoken || speakAnswers())) speech = say(r.answer.text);
       else if (r.proposal && (spoken || speakAnswers())) speech = say(`${r.proposal.label}. ${voiceSafe(r.proposal) ? 'Say yes to confirm.' : 'Confirm it with a click.'}`);
     } catch (e) {
-      setError((e as Error).message); setNoModel((e as { status?: number }).status === 409);
+      const unset = (e as { status?: number }).status === 409;
+      if (unset && canHandOff) {
+        try { await handOffToChat(q, opts.project === undefined ? projectId : opts.project, onGo); setSent(null); onDone?.(); return; } catch (failed) { setError((failed as Error).message); }
+      } else { setError((e as Error).message); setNoModel(unset); }
       if (hero) { setSent((s) => s && { ...s, waiting: false }); setText((t) => t || q); }
     } finally { setBusy(null); }
     await speech;
@@ -157,7 +169,7 @@ export function AskErza({ projectId, onGo, initial = '', onDone, className, voic
       {voice && erza === 'listening' && (
         <p role="status" className="flex items-center gap-2 text-note font-medium text-live"><Mic aria-hidden className="size-4" />Listening… let go of {shortcut ? formatShortcut(shortcut) : 'the key'} to send, Escape to cancel.</p>
       )}
-      {!error && <NoModelLine onGo={onGo} />}
+      {!error && !hero && !canHandOff && <NoModelLine onGo={onGo} />}
       {busy === 'ask' && !hero && <p role="status" className="m-0 text-note text-muted">Thinking…</p>}
       {error && <Notice tone="bad" title="That did not work" action={noModel ? <Button onClick={() => { focusNext('models', 'services'); onGo('models'); }}>Open Models</Button> : undefined}>{error}</Notice>}
     </>
@@ -179,34 +191,39 @@ export function AskErza({ projectId, onGo, initial = '', onDone, className, voic
   );
 
   if (hero) {
-    const showChips = chips.length > 0 && !text && !result && !busy;
+    const leading = opening && !thread.length && !sent && !result;
+    const chipRow = chips.length > 0 && !text && !result && !busy && (
+      <ul aria-label={chipsLabel} className="m-0 mt-1 flex list-none flex-wrap gap-2 p-0">
+        {chips.map(({ label, fill, icon: Icon, run }) => (
+          <li key={label}>
+            <button type="button" onClick={() => { if (run) run(); else { setText(fill); heroBox.current?.focus(); } }}
+              className="inline-flex min-h-9 items-center gap-2 rounded-full bg-bubble px-3.5 py-2 text-meta text-muted transition-[background,color,transform] duration-150 hover:bg-bubble-hi hover:text-ink active:scale-95">
+              <Icon aria-hidden className="size-[15px]" strokeWidth={1.7} /><Bidi>{label}</Bidi>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+    // One tree for both layouts, so the box keeps its focus when the first message goes.
     return (
-      <div className={cx('flex h-full min-h-0 flex-col', className)}>
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-8">
-          <div className="flex max-w-[var(--home-col,720px)] flex-col gap-2.5 pt-4 min-[760px]:pt-11">
+      <div className={cx('flex h-full min-h-0 flex-col', leading && 'overflow-y-auto', className)}>
+        <div ref={scroller} className={cx('px-4 pb-4 sm:px-8', leading ? 'mt-auto shrink-0' : 'min-h-0 flex-1 overflow-y-auto')}>
+          <div className={cx('flex max-w-[var(--home-col,720px)] flex-col gap-2.5', leading ? 'pt-10' : 'pt-4 min-[760px]:pt-11')}>
             {before}
-            {showChips && (
-              <ul aria-label="Things you can ask" className="m-0 mt-1 flex list-none flex-wrap gap-2 p-0">
-                {chips.map(({ label, fill, icon: Icon, run }) => (
-                  <li key={label}>
-                    <button type="button" onClick={() => { if (run) run(); else { setText(fill); heroBox.current?.focus(); } }}
-                      className="inline-flex items-center gap-2 rounded-full bg-bubble px-3.5 py-2 text-meta text-muted transition-[background,color,transform] duration-150 hover:bg-bubble-hi hover:text-ink active:scale-95">
-                      <Icon aria-hidden className="size-[15px]" strokeWidth={1.7} /><Bidi>{label}</Bidi>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {!leading && after}
+            {!leading && chipRow}
             <Thread turns={thread} sent={sent} onGo={onGo} onReset={() => { setThread([]); setResult(null); setSent(null); }} />
             {notes}
             {follow}
           </div>
         </div>
-        <div className="px-4 pb-3 min-[760px]:px-8 min-[760px]:pb-5">
+        <div className={cx('shrink-0 px-4 min-[760px]:px-8', leading ? 'mb-auto pb-8' : 'pb-3 min-[760px]:pb-5')}>
           <div className="flex max-w-[var(--home-col,720px)] flex-col gap-2">
             {picker}
             <HeroComposer value={text} onChange={typed} onDictated={setText} onSend={() => void ask(text)} busy={busy === 'ask'} boxRef={heroBox} onHeard={(said) => heard.current(said)} onGo={onGo}
-              placeholder={replying ? 'Reply to the workflow' : 'Ask ERZA anything…'} />
+              roomy={leading} placeholder={replying ? 'Reply to the workflow' : placeholder} />
+            {leading && <div dir={dir}>{chipRow}</div>}
+            {leading && <div className="flex flex-col gap-2.5">{after}</div>}
           </div>
         </div>
       </div>

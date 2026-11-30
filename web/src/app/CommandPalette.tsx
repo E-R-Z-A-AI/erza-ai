@@ -2,6 +2,7 @@ import { Bot, KanbanSquare, MessageSquare, Search, Users, type LucideIcon } from
 import { distinctTail } from '../shared/distinct.ts';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { isQuietStep, type GuidePagesResponse, type HealthResponse, type MemoryResponse, type ProjectListItem, type SessionsResponse, type SkillsResponse } from '../../../contracts/api.ts';
+import { useAgentsState } from '../features/agents/index.ts';
 import { AskErza } from '../features/assistant/index.ts';
 import { openItem, useInbox } from '../features/inbox/index.ts';
 import { openMessage, speaker, useMessageSearch } from '../features/session-search/index.ts';
@@ -42,6 +43,7 @@ export function CommandPalette({ projects, project, health, onGo }: Props) {
   const conversations = useResource<SessionsResponse>(open ? '/api/sessions' : null).data?.sessions ?? [];
   const memories = useResource<MemoryResponse>(open ? '/api/memory' : null).data?.entries ?? [];
   const guide = useResource<GuidePagesResponse>(open ? '/api/guide' : null).data?.pages ?? [];
+  const agents = useAgentsState(health);
   const waiting = useInbox().items;
   const [skills, setSkills] = useState<SkillsResponse['skills']>([]);
   const needle = query.trim().toLowerCase();
@@ -124,7 +126,7 @@ export function CommandPalette({ projects, project, health, onGo }: Props) {
     <div className="fixed inset-0 z-40 flex items-start justify-center px-4 pt-[15vh]">
       <div aria-hidden className="fade-in absolute inset-0 bg-black/55" onClick={close} />
       <div role="dialog" aria-modal="true" aria-label="Command palette" onKeyDown={onKeyDown} className="surface relative w-full max-w-[560px] overflow-hidden rounded-[18px] shadow-pop">
-        {asking !== null ? <AskErza className="p-3" voice initial={asking} projectId={project?.id ?? null} onGo={onGo} onDone={close} /> : <>
+        {asking !== null ? <AskErza className="p-3" voice initial={asking} projectId={project?.id ?? null} canHandOff={agents === 'ready' || agents === 'unchecked'} onGo={onGo} onDone={close} /> : <>
         <div className="flex items-center gap-3 border-b border-rule px-5">
           <Search aria-hidden className="size-[19px] shrink-0 text-muted" strokeWidth={1.6} />
           <input

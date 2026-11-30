@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { openOptions } from './project.ts';
 import { programsFound } from './health.ts';
 import { signedIn } from './token.ts';
 
@@ -31,6 +32,7 @@ async function open(page: Page, routing: ReturnType<typeof decision>, failFirst 
   await expect(page.getByRole('heading', { name: 'Board', level: 1 })).toBeVisible();
   await page.goto('/#/sessions');
   const chat = page.getByRole('region', { name: 'New chat' });
+  await openOptions(page);
   await chat.getByRole('button', { name: /^Agent:/ }).click();
   await page.getByRole('dialog', { name: 'Agent' }).getByRole('radio', { name: /^Auto/ }).click();
   await chat.getByPlaceholder('Describe a task or ask a question').fill('how does the rounding helper work?');
@@ -74,6 +76,7 @@ test('a pick above the ask tier replaces the wait with one explicit button', asy
 
 test('choosing another agent changes the line to You chose', async ({ page }) => {
   const chat = await open(page, decision());
+  await openOptions(page);
   await chat.getByRole('button', { name: /^Agent:/ }).click();
   await page.getByRole('dialog', { name: 'Agent' }).getByRole('radio').nth(1).click();
   await expect(chat.getByRole('status').filter({ hasText: /^You chose / })).toContainText('Auto would use');

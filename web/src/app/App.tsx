@@ -5,6 +5,8 @@ import { AddProjectDialog } from '../features/projects/index.ts';
 import { useSetupAutoOpen } from '../features/setup/index.ts';
 import { VoiceHost } from '../features/voice/index.ts';
 import { api } from '../shared/api.ts';
+import { setDeveloperTools, setHasRepository } from '../shared/developerTools.ts';
+import { addToChat, openSessionNext } from '../shared/draft.ts';
 import { ErrorBoundary } from '../shared/ErrorBoundary.tsx';
 import { setPersonalId } from '../shared/personalSpace.ts';
 import { setProjectOrder } from '../shared/projectLine.ts';
@@ -85,6 +87,15 @@ export function App() {
   const project = projects?.find((p) => p.id === projectId) ?? null;
   useEffect(() => { if (project) store(PROJECT_KEY, project.id); }, [project]);
 
+  const hasRepository = projects === null ? null : projects.some((p) => !p.sample && p.git?.isRepository === true);
+  const firstList = useRef(true);
+  useEffect(() => {
+    if (hasRepository === null) return;
+    const turnedOn = setHasRepository(hasRepository);
+    if (turnedOn && !firstList.current) toast({ title: 'Developer tools are on', detail: 'You added a Git repository. Turn them off under More.', undo: () => setDeveloperTools(false) });
+    firstList.current = false;
+  }, [hasRepository]);
+
   // The selected project stays in the address on every screen, so a reload or a workspace screen never swaps it.
   const go = (view: string, id: string | null = project?.id ?? (projects === null ? route.project : null)) => { window.location.hash = view === GUIDE_VIEW ? `/${view}` : `/${view}${id ? `/${id}` : ''}`; };
   // State, not only storage: choosing No project on a screen whose address names no project changes no hash, so nothing else re-renders.
@@ -161,7 +172,8 @@ export function App() {
       <Toaster />
       <VoiceHost />
       <ShortcutsSheet />
-      <AddProjectDialog onChanged={projectsResource.reload} onOpen={(id) => go('overview', id)} />
+      <AddProjectDialog onChanged={projectsResource.reload} onOpen={(id) => go('overview', id)} projects={projects ?? []}
+        onTask={(id, task) => { addToChat(id, null, task); openSessionNext(id, 'new'); go('sessions', id); }} />
       <div className="sticky top-0 z-20 flex h-(--topbar-h) items-center gap-3 bg-rail px-4 text-rail-ink shadow-card lg:hidden">
         {shown.needsProject && project
           ? <ProjectMark id={project.id} name={project.name} className="min-w-0 text-heading font-semibold" />
@@ -181,7 +193,7 @@ export function App() {
         <main ref={main} id="main" tabIndex={-1} className="min-w-0 px-4 pt-6 pb-[calc(var(--dock-b)+1.5rem)] outline-none sm:px-6 lg:px-10 lg:py-8">
           <div className="mx-auto max-w-[1680px]">
             {projectsResource.error && <div className="mb-4"><Notice tone="bad" title="Could not load projects">{projectsResource.error}</Notice></div>}
-            {shown.needsProject && project && shown.id !== PROJECT_VIEW && <ProjectBar project={project} projects={projects ?? []} onPick={pick} />}
+            {shown.needsProject && project && shown.id !== PROJECT_VIEW && <ProjectBar project={project} projects={projects ?? []} onPick={pick} onOpen={() => go(PROJECT_VIEW)} />}
             {screen}
           </div>
         </main>

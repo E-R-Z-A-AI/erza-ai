@@ -37,5 +37,5 @@ async function pair(): Promise<void> {
   trackStartup(baseURL, () => fs.readFileSync(STARTUP_LOG, 'utf8'));
   const { name, value } = await pairedCookie(baseURL);
   fs.mkdirSync(path.dirname(PAIRED), { recursive: true });
-  fs.writeFileSync(PAIRED, JSON.stringify({ cookies: [{ name, value, domain: new URL(baseURL).hostname, path: '/', expires: -1, httpOnly: true, secure: false, sameSite: 'Strict' }], origins: [{ origin: baseURL, localStorage: [{ name: 'acc-rail-compact', value: '0' }] }] }));
+  fs.writeFileSync(PAIRED, JSON.stringify({ cookies: [{ name, value, domain: new URL(baseURL).hostname, path: '/', expires: -1, httpOnly: true, secure: false, sameSite: 'Strict' }], origins: [{ origin: baseURL, localStorage: [{ name: 'acc-rail-compact', value: '0' }, { name: 'acc-developer-tools', value: '1' }, { name: 'acc-project-details', value: '1' }, { name: 'acc-board-settings', value: '1' }] }] }));
 }

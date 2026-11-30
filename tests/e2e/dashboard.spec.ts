@@ -97,7 +97,7 @@ test('the Dashboard charts a seeded history, answers each chart as a table, and 
 test('a new install says what the page will show and where to start', async ({ page }) => {
   await open(page, freshUrl, freshDir);
   await expect(page.getByText('No chat has run yet')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'New chat' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: 'New chat' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Usage and cost' })).toHaveCount(0);
 });
 

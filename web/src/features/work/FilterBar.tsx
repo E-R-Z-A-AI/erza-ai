@@ -5,6 +5,7 @@ import { STATUS_WORDS } from './columns.ts';
 
 export interface BoardFilters { q: string; status: string; priority: string; label: string; assignee: string; blocked: string; round: string }
 export const NO_FILTERS: BoardFilters = { q: '', status: '', priority: '', label: '', assignee: '', blocked: '', round: '' };
+export const filterCount = (f: BoardFilters): number => Object.values(f).filter(Boolean).length;
 export const filtering = (f: BoardFilters): boolean => Object.values(f).some(Boolean);
 
 export function toQuery(f: BoardFilters): BoardQuery {

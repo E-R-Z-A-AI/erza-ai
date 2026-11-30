@@ -1,9 +1,9 @@
-import { ArrowRight, Check, Plus, Save, Trash2 } from 'lucide-react';
+import { Check, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ProjectListItem } from '../../../../contracts/api.ts';
 import { api } from '../../shared/api.ts';
 import { plural } from '../../shared/format.ts';
-import { Bay, Bidi, Button, INPUT, Notice, PageHeader, TEXTAREA, When, cx } from '../../shared/ui.tsx';
+import { Bay, Bidi, Button, INPUT, Notice, TEXTAREA, When, cx } from '../../shared/ui.tsx';
 import { ProjectLinks } from '../workflows/project-run/index.ts';
 import { KitPanel, ProjectCardPanel } from '../overview/index.ts';
 
@@ -31,9 +31,7 @@ export function ProjectBrief({ project, onNavigate, onChanged }: { project: Proj
 
   return (
     <div className="space-y-6">
-      <PageHeader title={<Bidi>{project.name}</Bidi>}
-        sub={<span className="flex flex-wrap gap-x-4 gap-y-1"><span className="min-w-0 font-mono text-note break-all" title={project.path}><Bidi path>{project.path}</Bidi></span><span>general project</span><span>added <When at={project.addedAt} /></span></span>}
-        actions={<Button tone="primary" icon={ArrowRight} onClick={() => onNavigate('sessions')}>New chat</Button>} />
+      <p className="text-body text-muted"><span className="flex flex-wrap gap-x-4 gap-y-1"><span className="min-w-0 font-mono text-note break-all" title={project.path}><Bidi path>{project.path}</Bidi></span><span>general project</span><span>added <When at={project.addedAt} /></span></span></p>
       {error && <Notice tone="bad" title="That did not work">{error}</Notice>}
       <KitPanel projectId={project.id} layout="none" installed={null} git={false} onChanged={onChanged} onSessions={() => onNavigate('sessions')} offer />
 

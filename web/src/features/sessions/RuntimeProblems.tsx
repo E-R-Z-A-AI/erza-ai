@@ -13,7 +13,7 @@ export function RuntimeProblems({ health, healthError, provider, profile, signIn
     <>
       {!health && healthError && <Notice tone="bad" title="The agents could not be checked">{healthError} Reload the page once the bridge is running.</Notice>}
       {health && !health.providers.length && <Notice tone="warn" title="No agent available">This bridge offers no agent, so a chat cannot start.</Notice>}
-      {health && onGo && none && <AgentSetupNotice health={health} onGo={onGo} />}
+      {health && onGo && none && <AgentSetupNotice onGo={onGo} />}
       {provider && health && !installed(health, provider.id) && !none && (
         <Notice tone="bad" title={`${provider.name} is not installed`} action={<Button icon={Download} onClick={openAgentSetup}>Get it in setup</Button>}>
           {provider.executable !== null

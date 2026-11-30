@@ -59,7 +59,7 @@ test('a runtime that is not found shows the prerequisite hint, and the copy butt
   const hint = claude.fix!;
   expect(hint).toContain('npm install -g @anthropic-ai/claude-code');
   const nav = page.getByRole('navigation', { name: 'Main' });
-  await nav.getByText(/^(No agent ready|\d+ agents? not installed)$/).click();
+  await nav.getByText(/^(No agent ready|Agents ready|Agent not checked yet)$/).click();
   await expect(nav.getByText(hint, { exact: true })).toBeVisible();
   await nav.getByRole('button', { name: /Copy how to install/ }).first().click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(hint);
@@ -73,7 +73,7 @@ test('the compact rail keeps both lines as icons with the same text as their nam
   const summaries = page.getByRole('navigation', { name: 'Main' }).locator('summary');
   await expect(summaries).toHaveCount(2);
   await expect(summaries.nth(0)).toHaveAccessibleName('Newer ERZA: 2 changes');
-  await expect(summaries.nth(1)).toHaveAccessibleName(/^No agent ready$|^\d+ agents? not installed$|^Agents ready$/);
+  await expect(summaries.nth(1)).toHaveAccessibleName(/^(No agent ready|Agents ready|Agent not checked yet)$/);
   await expect(summaries.nth(0).locator('svg')).toBeVisible();
   await expect(summaries.nth(1).locator('svg')).toBeVisible();
 });

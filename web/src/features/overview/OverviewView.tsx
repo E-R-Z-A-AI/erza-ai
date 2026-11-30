@@ -7,12 +7,11 @@ import { api } from '../../shared/api.ts';
 import { duration, plural, when } from '../../shared/format.ts';
 import { settings } from '../../shared/settings.ts';
 import { lookOf, READING, STATUS, type StateLook } from '../../shared/status.ts';
-import { Bay, Bidi, Button, cx, Details, Field, Notice, Output, PageHeader, Pending, StateCell, Strip, When } from '../../shared/ui.tsx';
+import { Bay, Bidi, Button, cx, Details, Field, Notice, Output, Pending, StateCell, Strip, When } from '../../shared/ui.tsx';
 import { useResource } from '../../shared/useResource.ts';
 import { Findings } from './Findings.tsx';
 import { KitPanel } from './KitPanel.tsx';
 import { KitUpdateChip } from './KitUpdateChip.tsx';
-import { RunsPanel } from '../what-runs/index.ts';
 import { OPERATION, SEVERITY } from './looks.ts';
 import { whileVisible } from '../../shared/visible.ts';
 
@@ -49,7 +48,7 @@ function evidenceCell(o: OverviewResponse): { status: Status; detail: string } {
   return { status: stale === bad.length ? 'stale' : 'failed', detail: `${bad.length} of ${plural(claims.length, 'claim')} lack fresh evidence` };
 }
 
-export function OverviewView({ projectId, name, onNavigate, onChanged }: { projectId: string; name: string; onNavigate: (view: 'sessions' | 'tasks' | 'skills' | 'artifacts') => void; onChanged: () => void }) {
+export function OverviewView({ projectId, onNavigate, onChanged }: { projectId: string; onNavigate: (view: 'sessions' | 'tasks' | 'skills' | 'artifacts') => void; onChanged: () => void }) {
   const overview = useResource<OverviewResponse>(`/api/projects/${projectId}/overview`);
   const { data, reload, replace } = overview;
   const [actionError, setActionError] = useState<string | null>(null);
@@ -94,7 +93,7 @@ export function OverviewView({ projectId, name, onNavigate, onChanged }: { proje
 
   const error = actionError ?? overview.error;
   if (!data) {
-    return <div className="space-y-6"><PageHeader title={<Bidi>{name}</Bidi>} /><Pending error={error} failed="Could not load this project" onRetry={() => void reload()} label="Loading project…" rows={5} /></div>;
+    return <div className="space-y-6"><Pending error={error} failed="Could not load this project" onRetry={() => void reload()} label="Loading project…" rows={5} /></div>;
   }
 
   const { project, git, harness, report } = data;
@@ -117,10 +116,8 @@ export function OverviewView({ projectId, name, onNavigate, onChanged }: { proje
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={<Bidi>{project.name}</Bidi>}
-        sub={
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="flex flex-wrap items-start justify-between gap-3 text-body text-muted">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="min-w-0 font-mono text-note break-all" title={project.path}><Bidi path>{project.path}</Bidi></span>
             {git.isRepository
               ? <><Dot /><span title={git.head ? `${git.head.hash} ${git.head.subject}` : undefined}><span className="font-mono">{git.branch}</span></span></>
@@ -129,9 +126,8 @@ export function OverviewView({ projectId, name, onNavigate, onChanged }: { proje
             <Dot /><span>kit {harness.version ?? <span className="text-faint">version unknown</span>}</span>
             <KitUpdateChip layout={harness.layout} installed={harness.version} onOpen={() => setKitOpen(true)} />
           </span>
-        }
-        actions={harness.layout !== 'none' && <Button icon={RefreshCw} busy={loadingReport} onClick={() => void loadReport()} title="Reads the kit's report again">Refresh</Button>}
-      />
+        {harness.layout !== 'none' && <Button icon={RefreshCw} busy={loadingReport} onClick={() => void loadReport()} title="Reads the kit's report again">Refresh</Button>}
+      </div>
 
       {error && <Notice tone="bad" title="Request failed">{error}</Notice>}
       {harness.layout === 'earlier' && (
@@ -159,7 +155,6 @@ export function OverviewView({ projectId, name, onNavigate, onChanged }: { proje
         </section>
       )}
       <KitPanel projectId={projectId} layout={harness.layout} installed={harness.version} git={git.isRepository} brief opened={kitOpen} onChanged={async () => { await reload(); await onChanged(); }} onSessions={() => onNavigate('sessions')} />
-      <RunsPanel projectId={projectId} />
       {report && <div className="-mt-3 text-meta text-faint">Report read <When at={data.reportAt} />. A finished chat is not an accepted kit task, and an accepted task is not a verified integration: each has its own row above.</div>}
 
       {report && (

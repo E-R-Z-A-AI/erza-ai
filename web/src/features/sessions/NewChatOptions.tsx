@@ -1,5 +1,5 @@
 import { Plug, SlidersHorizontal } from 'lucide-react';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { SESSION_STAGES, type McpSuggestion, type ProjectListItem, type ProjectMcpResponse, type ProjectSkillsResponse, type ProviderStatus, type SessionStage } from '../../../../contracts/api.ts';
 import { Popover, cx } from '../../shared/ui.tsx';
 import { useResource } from '../../shared/useResource.ts';
@@ -13,9 +13,10 @@ export const NO_OPTIONS: ChatOptions = { stage: null, mcpIds: null, skillIds: nu
 const STAGE_LABEL: Record<SessionStage, string> = { explore: 'Explore', plan: 'Plan', build: 'Build', review: 'Review', write: 'Write' };
 
 // What the session is given beyond the message, behind one button so the box stays a box.
-export function NewChatOptions({ project, prompt, provider, skills, mcpSuggestion, value, onChange, onGo, onChanged }: {
+export function NewChatOptions({ project, prompt, provider, skills, mcpSuggestion, value, lead, onChange, onGo, onChanged }: {
   project: ProjectListItem; prompt: string; provider: ProviderStatus | null; skills: ProjectSkillsResponse | null; mcpSuggestion: McpSuggestion | null;
-  value: ChatOptions; onChange: (patch: Partial<ChatOptions>) => void; onGo?: (view: string) => void; onChanged: () => void;
+  // Who works on it and how: the first thing in the panel.
+  lead?: ReactNode; value: ChatOptions; onChange: (patch: Partial<ChatOptions>) => void; onGo?: (view: string) => void; onChanged: () => void;
 }) {
   const id = useId();
   const mcp = useResource<ProjectMcpResponse>(`/api/projects/${project.id}/mcp`).data;
@@ -25,7 +26,7 @@ export function NewChatOptions({ project, prompt, provider, skills, mcpSuggestio
   const set = [value.stage, value.isolate, value.workflow].filter(Boolean).length;
   return (
     <>
-      <button type="button" popoverTarget={id} aria-haspopup="dialog" title="Skills, connections, approvals and how the chat works"
+      <button type="button" popoverTarget={id} aria-haspopup="dialog" title="Agent, permissions, effort, skills and connections"
         className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-note text-muted transition-colors hover:bg-sunk hover:text-ink">
         <SlidersHorizontal aria-hidden className="size-4" /><span className="max-sm:sr-only">Options</span>
         {set > 0 && <span className="rounded-full bg-sunk px-1.5 text-label font-semibold text-ink">{set}<span className="sr-only"> set</span></span>}
@@ -33,6 +34,7 @@ export function NewChatOptions({ project, prompt, provider, skills, mcpSuggestio
       <Popover id={id} label="Options" className="sm:w-[min(28rem,calc(100vw-2rem))]">
         {() => (
           <div id="new-chat-options" className="space-y-3 px-4 py-3.5 text-note">
+            {lead}
             <WorkflowPicker projectId={project.id} value={value.workflow?.id ?? ''} onChange={(wid, name) => onChange({ workflow: wid ? { id: wid, name: name ?? wid } : null })} />
             <div className="flex flex-wrap items-center gap-2 text-meta">
               <span id={`${id}-stage`} className="font-medium text-faint">Kind of work</span>

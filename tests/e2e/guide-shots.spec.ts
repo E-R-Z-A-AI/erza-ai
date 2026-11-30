@@ -89,7 +89,6 @@ const go = async (page: Page, hash: string, heading: RegExp | string) => {
 test('home', async ({ browser }) => {
   const page = await page_(browser, WIDE, 2);
   await go(page, 'home', 'ERZA');
-  await page.getByRole('heading', { name: /^Getting started/ }).evaluate((h) => (h.closest('section') ?? h.parentElement)!.setAttribute('hidden', ''));
   await capture(page, 'home');
 });
 

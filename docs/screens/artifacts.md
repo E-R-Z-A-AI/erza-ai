@@ -1,4 +1,4 @@
-# Artifacts
+# Files
 
 What agents wrote and changed in this project, newest first, and the place to read it, see what changed and comment on it. Files are read where they are; nothing is copied or indexed elsewhere. Three tabs: **Lately**, **All files** and **Restore points**.
 

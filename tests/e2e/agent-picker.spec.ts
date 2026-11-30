@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { openOptions } from './project.ts';
 import type { AgentChoice } from '../../contracts/agents.ts';
 import { LIVE_PROFILES } from '../support/liveProfiles.ts';
 import { signedIn } from './token.ts';
@@ -47,6 +48,7 @@ test('the New chat picker lists each runtime under its name, folds pinned versio
   await expect(page.getByRole('heading', { name: 'Board', level: 1 })).toBeVisible();
   await page.goto('/#/sessions');
   await expect(page.getByRole('region', { name: 'New chat' })).toBeVisible();
+  await openOptions(page);
   await page.getByRole('button', { name: /^Agent:/ }).click();
   const agents = page.getByRole('dialog', { name: 'Agent' });
   await expect(agents.getByRole('radio', { name: /Claude Code · default model/ })).toBeVisible();

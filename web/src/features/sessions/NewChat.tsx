@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { HealthResponse, LifecycleChecksResponse, ProjectListItem, ProjectSkillsResponse, SessionResponse } from '../../../../contracts/api.ts';
 import { api, ApiError, newRequestId } from '../../shared/api.ts';
 import { clearChatPersona, isolateNext, readChatPersona, readDraft, saveDraft, wantsIsolate } from '../../shared/draft.ts';
+import { useFirstUseWords } from '../../shared/useFirstUseWords.ts';
 import { settings } from '../../shared/settings.ts';
 import { Bidi } from '../../shared/ui.tsx';
 import { useResource } from '../../shared/useResource.ts';
@@ -19,7 +20,7 @@ import { IsolationHooks } from './IsolationHooks.tsx';
 import { NewChatOptions, NO_OPTIONS, type ChatOptions } from './NewChatOptions.tsx';
 import { ProjectPicker } from './ProjectPicker.tsx';
 import { RuntimeProblems } from './RuntimeProblems.tsx';
-import { RuntimeModeSelect } from './RuntimeModeSelect.tsx';
+import { BypassedLabel, RuntimeModeLines, RuntimeModeSelect } from './RuntimeModeSelect.tsx';
 import { starters, type Starter } from './starters.ts';
 import { useAgentChoice } from './useAgentChoice.ts';
 import { useRulePersona } from './useRulePersona.ts';
@@ -31,6 +32,7 @@ export function NewChat({ project, projects, health, healthError, onStarted, onG
   onStarted: (id: string) => void; onGo?: (view: string) => void; onChanged: () => void; onProject?: (id: string) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const { w, language, dir } = useFirstUseWords();
   const attempt = useRef<string | null>(null);
   const [options, setOptions] = useState<ChatOptions>(() => ({ ...NO_OPTIONS, isolate: wantsIsolate(project.id) }));
   const { profiles, reload: reloadProfiles } = useAgentProfiles();
@@ -99,21 +101,30 @@ export function NewChat({ project, projects, health, healthError, onStarted, onG
       <div ref={box} className="mx-auto flex w-full max-w-(--read-w) flex-1 flex-col gap-5 max-lg:justify-end lg:justify-center lg:pb-[6vh]">
         <header className="flex flex-col items-center gap-2 text-center max-lg:my-auto">
           {project.personal
-            ? <h2 className="display text-page leading-tight font-light text-ink">What should we work on?</h2>
+            ? <h2 className="display text-page leading-tight font-light text-ink" lang={language} dir={dir}>{w.work}</h2>
             : <><h2 className="display max-w-full text-page leading-tight font-light text-ink"><ProjectPicker project={project} projects={projects} onPick={moveTo} /></h2>
-              <p className="text-item text-muted">What should we work on?</p></>}
+              <p lang={language} dir={dir} className="text-item text-muted">{w.work}</p></>}
         </header>
         <Composer label="Message" value={prompt} onChange={setPrompt} canSend={canSend} busy={busy || flow.busy} onGo={onGo} roomy
-          className="max-lg:sticky max-lg:bottom-(--dock-b) max-lg:z-10 max-lg:order-last" placeholder={workflow ? (flow.replying ? 'Reply to the workflow' : 'Message the workflow') : 'Describe a task or ask a question'}
+          className="max-lg:sticky max-lg:bottom-(--dock-b) max-lg:z-10 max-lg:order-last" placeholder={workflow ? (flow.replying ? 'Reply to the workflow' : 'Message the workflow') : w.describe}
           onSend={send}
-          controls={providers.length > 0 && agent.value && <HeldControls held={workflow !== null} reason="The workflow decides who works on each step."><RuntimeModeSelect providers={providers} choices={agent.choices} value={agent.value} modes={modes}
-            agentName={profile?.label ?? provider?.name} onChange={agent.choose} auto={agent.auto} hint={agent.hint} project={{ id: project.id, name: project.name }} fallback={agent.fallback} risk={agent.risk} onTest={agent.test} personas={personaPick} /><EffortSelect profiles={agent.effortProfiles} picked={effortPick} suggestion={agent.auto?.fresh ? suggestion : null} onChange={setEffortPick} /></HeldControls>}
           files={{ projectId: project.id, sessionId: null, sources }}
           tools={<>
-            <AgentAbout provider={provider} profile={profile} mode={modes.find((m) => m.value === mode)} signIn={signIn} />
             <NewChatOptions project={project} prompt={prompt} provider={provider} skills={skills} mcpSuggestion={agent.mcpSuggestion} value={options}
+              lead={providers.length > 0 && agent.value && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <HeldControls held={workflow !== null} reason="The workflow decides who works on each step.">
+                    <RuntimeModeSelect providers={providers} choices={agent.choices} value={agent.value} modes={modes} agentName={profile?.label ?? provider?.name} onChange={agent.choose} auto={agent.auto} onTest={agent.test} personas={personaPick} lines={false} />
+                    <AgentAbout provider={provider} profile={profile} mode={modes.find((m) => m.value === mode)} signIn={signIn} />
+                    <EffortSelect profiles={agent.effortProfiles} picked={effortPick} suggestion={agent.auto?.fresh ? suggestion : null} onChange={setEffortPick} />
+                  </HeldControls>
+                </div>
+              )}
               onChange={(patch) => setOptions((o) => ({ ...o, ...patch }))} onGo={onGo} onChanged={onChanged} />
+            {!workflow && <span data-chat-agent className="min-w-0 truncate text-note text-faint">{asPersona ? persona?.name : agent.value?.auto ? 'Auto' : profile?.label ?? provider?.name}</span>}
+            {!workflow && !asPersona && dangerous && <BypassedLabel />}
           </>} />
+        {!workflow && !asPersona && agent.value && <div className="-mt-3 flex flex-wrap empty:hidden"><RuntimeModeLines value={agent.value} agentName={profile?.label ?? provider?.name} auto={'idle' in agent.auto && agent.auto.idle ? undefined : agent.auto} hint={agent.hint} project={{ id: project.id, name: project.name }} risk={agent.risk} fallback={agent.fallback} /></div>}
         {workflow && <p role="status" className="text-center text-note text-muted">Sending to the workflow <Bidi className="font-medium text-ink">{workflow.name}</Bidi>; its reply shows here, no chat starts. <button type="button" className="text-live hover:underline" onClick={() => setOptions((o) => ({ ...o, workflow: null }))}>Send to an agent instead</button></p>}
         {workflow && <WorkflowReplies chat={flow} onGo={onGo} />}
         {asPersona && !workflow && <p role="status" className="text-center text-note text-muted">Chatting as <Bidi className="font-medium text-ink">{persona?.name ?? '…'}</Bidi>, with its instructions and limits.{byRule.rule && <> Your rule "<Bidi>{byRule.rule}</Bidi>" chose it.</>} <button type="button" className="text-live hover:underline" onClick={byRule.decline}>Use an agent instead</button></p>}

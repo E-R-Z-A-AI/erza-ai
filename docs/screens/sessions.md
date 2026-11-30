@@ -6,9 +6,8 @@ A chat is a conversation with an agent in one project's folder. You watch it liv
 
 1. Press **New chat**.
 2. Type what the agent should do. Enter sends; Shift+Enter starts a new line. An unsent message is kept while you look elsewhere.
-3. Choose the **agent profile** (runtime and model) and the **mode** next to the box.
-4. Optional: press **Options** for **Kind of work** (Explore, Plan, Build, Review, Write), the skills and MCP connections for this chat, and **Work in a separate copy (git worktree)**.
-5. Press **Send**.
+3. Optional: press **Options** for the **agent** (Auto unless you choose one), what it may do without asking, the **effort**, **Kind of work** (Explore, Plan, Build, Review, Write), the skills and MCP connections for this chat, and **Work in a separate copy (git worktree)**.
+4. Press **Send**. Auto's pick, a risk it found, or a mode that bypasses permissions always shows beside the box, not only in Options.
 
 When a Chat model is set up on [Models](models.md), a quiet **Answer from what ERZA knows** button appears under the box once you have typed something. It puts your draft to [Ask ERZA](home.md#ask-erza) and shows the answer right there, from the project's description, goals, open items and card, your memory and its documents, without starting a chat and without spending an agent's tokens. A short draft that reads like a question gets a hint that ERZA may already know. Beside the answer, **Start a chat instead** sends the same draft to the agent. ERZA never answers by itself in place of a chat: you choose.
 
@@ -24,7 +23,7 @@ A mode that bypasses permissions asks you to confirm first, and the chat then sh
 
 ### Choose how much effort
 
-The **Effort** list next to the mode picks a profile: `light`, `standard`, `deep` or `planner` (they can be edited in Settings). A profile sets how hard the agent thinks and caps its steps, spending and minutes; the caps only tighten the limits already set (the attended and unattended limits), never loosen them. With Auto on, ERZA suggests a profile from the kind of work and any risk it found, and says why; the suggestion applies only until you pick one yourself, and choosing "Effort" (no profile) keeps the runtime's own. It never changes the permission mode. The chat record keeps what you asked for, what the runtime was sent and a note when your level was mapped to the nearest one the model supports.
+The **Effort** list under **Options** picks a profile: `light`, `standard`, `deep` or `planner` (they can be edited in Settings). A profile sets how hard the agent thinks and caps its steps, spending and minutes; the caps only tighten the limits already set (the attended and unattended limits), never loosen them. With Auto on, ERZA suggests a profile from the kind of work and any risk it found, and says why; the suggestion applies only until you pick one yourself, and choosing "Effort" (no profile) keeps the runtime's own. It never changes the permission mode. The chat record keeps what you asked for, what the runtime was sent and a note when your level was mapped to the nearest one the model supports.
 
 ERZA adds up what a task costs across its whole handoff chain (a chat and the chats handed on from it); the header shows it as "task: $X across N chats", and a cost a runtime did not report is left out, never counted as zero. When the profile has a budget and the chain's total reaches it, ERZA stops the task itself ("This task reached its $X budget across N chats"), refuses to continue it or hand it off further, and records it in Activity. A cost arrives when a turn ends, so the check runs then; the runtime's own spending limit still applies inside a turn. The header and details also show the model you asked for and the one the runtime reports. When they differ, a warning appears in the conversation and Activity; if the reported model is priced higher in the catalog, the budget is checked again at once. Matching is by name, so a dated form of the same model is not a difference. Plan steps are separate chats and are not yet summed with the plan.
 

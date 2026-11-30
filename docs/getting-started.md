@@ -37,11 +37,11 @@ npm run erza -- doctor
 
 ## Your first ten minutes
 
-Home shows a **Getting started** checklist: your prerequisites, then four steps, each with its state (**Done** or **To do**) and a button: **Tell ERZA about you**, **Add your first project**, **Set up model services** (optional) and **Try a first chat**. **Hide** puts it away; it comes back if a prerequisite fails. In short:
+Home opens on one question, **What can I do for you?** Type a request or press an example; ERZA asks for a folder only when the task needs one. The rest can come in any order:
 
 1. **Add a project.** Open **Projects**. Under **Use a folder I already have**, type the folder path (or click **Browse**), then **Add project**. Or choose **Start a new project** for research, planning or writing; it makes a new empty folder for you. See [Projects](screens/projects.md).
 2. **Tell ERZA who you are.** Open **Memory** and write a few lines under **About you**: who you are, how you like to work, rules an agent must keep. Every chat is told this before your request. See [Memory](screens/memory.md).
-3. **Start a chat.** On **Home**, under **Start a chat**, pick the project and the agent, type what the agent should do, and press **Start**. Or open the project's **Chats** screen for more options. See [Chats](screens/sessions.md).
+3. **Start a chat.** Open the project, type what to work on and press **Send**; or press **New chat**, with or without a project. See [Chats](screens/sessions.md).
 4. **Answer approvals.** When the agent wants to change a file or run a command, a card says **Needs your decision**. Choose **Allow** or **Deny**. Nothing risky happens without you.
 5. **Check the Dashboard.** It shows the seven layers of your setup and what still needs a look. See [Dashboard](screens/dashboard.md).
 

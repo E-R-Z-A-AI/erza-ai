@@ -2,6 +2,7 @@ import { Activity, AppWindow, CircleUserRound, BookOpen, Brain, CalendarClock, C
 import { lazy, type ComponentType, type ReactNode } from 'react';
 import type { HealthResponse, ProjectKind, ProjectListItem, ViewId } from '../../../contracts/api.ts';
 import { HomeView } from '../features/home/index.ts';
+import { openSessionNext } from '../shared/draft.ts';
 import type { Theme } from './preferences.ts';
 import { pageIsStale } from './pageVersion.ts';
 
@@ -45,6 +46,9 @@ const ProjectsView = screen(() => import('../features/projects/index.ts'), (m) =
 const SchedulesView = screen(() => import('../features/schedules/index.ts'), (m) => m.SchedulesView);
 const SettingsView = screen(() => import('../features/settings/index.ts'), (m) => m.SettingsView);
 const SessionsView = screen(() => import('../features/sessions/index.ts'), (m) => m.SessionsView);
+const ProjectHome = screen(() => import('../features/project-home/index.ts'), (m) => m.ProjectHome);
+const NewChat = screen(() => import('../features/sessions/index.ts'), (m) => m.NewChat);
+const AllChats = screen(() => import('../features/sessions/index.ts'), (m) => m.AllChats);
 const SkillsView = screen(() => import('../features/skills/index.ts'), (m) => m.SkillsView);
 const WorkflowsView = screen(() => import('../features/workflows/index.ts'), (m) => m.WorkflowsView);
 const TrialView = screen(() => import('../features/trial/index.ts'), (m) => m.TrialView);
@@ -81,8 +85,9 @@ export interface ViewDef { id: ViewId; label: string; hint?: string; icon: Lucid
 export interface GlobalViewDef { id: ViewId; label: string; hint?: string; icon: LucideIcon; needsProject: false; group: NavGroup; shown?: (health: HealthResponse | null) => boolean; render: (ctx: ViewContext) => ReactNode }
 
 export const VIEWS: (ViewDef | GlobalViewDef)[] = [
-  { id: 'home', label: 'ERZA', icon: MessageSquare, needsProject: false, group: 'work', render: ({ go, project, projects, health, reloadProjects }) => <HomeView onGo={go} project={project} projects={projects} health={health} onChanged={reloadProjects} guide={VIEWS.some((v) => (v.id as string) === 'guide')} /> },
+  { id: 'home', label: 'ERZA', icon: MessageSquare, needsProject: false, group: 'work', render: ({ go, project, health, reloadProjects }) => <HomeView onGo={go} project={project} health={health} onChanged={reloadProjects} /> },
   { id: 'inbox', label: 'Inbox', icon: Inbox, needsProject: false, group: 'work', render: ({ go }) => <InboxView onGo={go} /> },
+  { id: 'chats', label: 'Chats', hint: 'every chat, in every project', icon: SquareTerminal, needsProject: false, group: 'work', render: ({ go, health }) => <AllChats health={health} onGo={go} /> },
   { id: 'search', label: 'Search', icon: Search, needsProject: false, group: 'work', render: ({ go }) => <SearchView onGo={go} /> },
   { id: 'dashboard', label: 'Dashboard', icon: Gauge, needsProject: false, group: 'system', render: ({ go, project, projects, health }) => <DashboardView onGo={go} project={project} projects={projects} health={health} /> },
   { id: 'personal', label: 'Personal', icon: CircleUserRound, needsProject: false, group: 'work', render: ({ health, healthError, go, reloadProjects }) => <PersonalView health={health} healthError={healthError} onGo={go} onOpened={() => void reloadProjects()} /> },
@@ -103,9 +108,14 @@ export const VIEWS: (ViewDef | GlobalViewDef)[] = [
   { id: 'trial', label: 'Field trial', icon: FlaskConical, needsProject: false, group: 'system', shown: (h) => h?.trial === true, render: ({ projects, go }) => <TrialView projects={projects} onGo={go} /> },
   {
     id: 'overview', label: 'Overview', icon: LayoutList, needsProject: true,
-    render: ({ project, go, reloadProjects }) => (project.kind === 'general'
-      ? <ProjectBrief key={project.id} project={project} onNavigate={(v) => go(v)} onChanged={reloadProjects} />
-      : <OverviewView key={project.id} projectId={project.id} name={project.name} onNavigate={(v) => go(v)} onChanged={reloadProjects} />),
+    render: ({ project, projects, health, healthError, go, reloadProjects }) => (
+      <ProjectHome key={project.id} project={project} onGo={go}
+        start={<NewChat project={project} projects={projects ?? []} health={health} healthError={healthError} onGo={(v) => go(v)} onChanged={() => void reloadProjects()} onProject={(id) => go('overview', id)}
+          onStarted={(id) => { openSessionNext(project.id, id); void reloadProjects(); go('sessions'); }} />}
+        details={project.kind === 'general'
+          ? <ProjectBrief project={project} onNavigate={(v) => go(v)} onChanged={reloadProjects} />
+          : <OverviewView projectId={project.id} onNavigate={(v) => go(v)} onChanged={reloadProjects} />} />
+    ),
   },
   { id: 'sessions', label: 'Chats', icon: SquareTerminal, needsProject: true, render: ({ project, projects, health, healthError, reloadProjects, go, path }) => <SessionsView key={project.id} link={path[0]} project={project} projects={projects ?? []} health={health} healthError={healthError} onChanged={reloadProjects} onGo={(v) => go(v)} onProject={(id) => go('sessions', id)} /> },
   { id: 'permissions', label: 'Permissions', hint: 'what can stop or allow an agent here, and why', icon: ShieldCheck, needsProject: true, render: ({ project, path, reloadProjects }) => <PermissionsView key={project.id} project={project} path={path} onChanged={() => void reloadProjects()} /> },
@@ -115,7 +125,7 @@ export const VIEWS: (ViewDef | GlobalViewDef)[] = [
   // Its own screen beside Harness: Harness is the work agents record, Kit is the setup that guards that work.
   { id: 'kit', label: 'Kit', hint: 'the checks and rules that guard agent work here', icon: Boxes, needsProject: true, kinds: ['software'], render: ({ project, go, reloadProjects }) => <KitView key={project.id} project={project} onGo={(v) => go(v)} onChanged={reloadProjects} /> },
   { id: 'knowledge', label: 'Knowledge', icon: BookOpen, needsProject: true, render: ({ project, go }) => <KnowledgeView key={project.id} projectId={project.id} general={project.kind === 'general'} onGo={go} /> },
-  { id: 'artifacts', label: 'Artifacts', icon: FileText, needsProject: true, render: ({ project, go }) => <ArtifactsView key={project.id} project={project} onGo={go} /> },
+  { id: 'artifacts', label: 'Files', icon: FileText, needsProject: true, render: ({ project, go }) => <ArtifactsView key={project.id} project={project} onGo={go} /> },
 ];
 
 export const serves = (view: ViewDef | GlobalViewDef, project: ProjectListItem | null): boolean =>

@@ -10,7 +10,7 @@ import { foundLine } from './foundLine.ts';
 import { useInspection } from './inspection.ts';
 
 const MODES: { value: AddProjectMode; label: string }[] = [{ value: 'register', label: 'Use a folder I already have' }, { value: 'create', label: 'Start a new project' }];
-const NEXT: Record<ProjectKind, string> = { software: 'Next: start a chat from Chats, or look over the Overview.', general: 'Next: say what it is about on its Overview, then start a chat.' };
+const NEXT: Record<ProjectKind, string> = { software: 'Say what to work on.', general: 'Say what to work on.' };
 
 interface Props { workspace: WorkspaceResponse | null; onChanged: () => Promise<void>; onOpen: (id: string) => void; onClose?: () => void; autoFocus?: boolean }
 
@@ -82,9 +82,9 @@ export function AddProject({ workspace, onChanged, onOpen, onClose, autoFocus }:
               </select>
             </label>
           )}
-          <p className="max-w-[90ch] text-note text-muted">Add only folders you trust. A folder with git is opened as a software project: opening it runs git and, when the Agent Harness Kit is installed, its own scripts with your permissions. Adding a folder changes nothing inside it.</p>
+          <p className="max-w-[90ch] text-note text-muted">Add only folders you trust: a code folder can run its own scripts with your permissions. Adding a folder changes nothing inside it.</p>
           <Details className="border-0 pt-0">
-            <p className="text-meta text-muted">When the Agent Harness Kit is installed in a repository, ERZA runs <code>.claude/scripts/workflow/workflow.ps1</code> with your permissions to read status and run checks.</p>
+            <p className="text-meta text-muted">A folder with git is opened as a software project: opening it runs git. When the Agent Harness Kit is installed in a repository, ERZA runs <code>.claude/scripts/workflow/workflow.ps1</code> with your permissions to read status and run checks.</p>
           </Details>
           {error && <Notice tone="bad" title="Could not add project">{error}</Notice>}
           {onClose && <Button tone="quiet" onClick={onClose}>Cancel</Button>}

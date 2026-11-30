@@ -1,31 +1,32 @@
-import { AlertTriangle, CheckCircle2, Monitor, Moon, Sun } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CircleDashed, Monitor, Moon, Sun } from 'lucide-react';
 import type { HealthResponse } from '../../../contracts/api.ts';
-import { missingRuntimes, useNoAgentReady } from '../features/agents/index.ts';
+import { useAgentsState } from '../features/agents/index.ts';
 import { RailUpdate } from '../features/update/index.ts';
 import { CopyButton } from '../shared/CopyButton.tsx';
 import { cx } from '../shared/ui.tsx';
 import type { Theme } from './preferences.ts';
-import { readinessLabel } from './readiness.ts';
+import { readinessLook } from './readiness.ts';
 
 const THEMES = [['system', Monitor], ['light', Sun], ['dark', Moon]] as const;
 
-interface Props { compact: boolean; health: HealthResponse | null; healthError: string | null; theme: Theme; onTheme: (t: Theme) => void; onOpenSettings: () => void }
+interface Props { compact: boolean; health: HealthResponse | null; healthError: string | null; theme: Theme; onTheme: (t: Theme) => void; onOpenSettings: () => void; quiet?: boolean }
 
-export function RailFooter({ compact, health, healthError, theme, onTheme, onOpenSettings }: Props) {
+export function RailFooter({ compact, health, healthError, theme, onTheme, onOpenSettings, quiet = false }: Props) {
   const agents = health ? health.providers.map((p) => ({ id: p.id, label: p.name, inUse: p.inUse, ...p.tool })) : [];
   const runtimes = health ? [...agents, ...health.tools] : [];
   const counted = (t: { found: boolean; inUse?: boolean }) => !t.found && t.inUse !== false;
-  const noneReady = useNoAgentReady(health);
-  const missing = runtimes.filter(counted).length + (noneReady ? 1 : 0);
-  const readiness = readinessLabel(healthError, noneReady, missingRuntimes(health).length, (health?.tools ?? []).filter((t) => !t.found).length);
+  const look = readinessLook(healthError, useAgentsState(health));
+  // quiet: the screen on show already says it in full.
+  const warn = look.warn && !quiet;
+  const readiness = quiet && look.warn && !healthError ? 'Agents' : look.label;
   return (
     <div className={cx('flex shrink-0 gap-2 pb-1', compact ? 'flex-col' : 'flex-wrap items-center px-1')}>
       <RailUpdate compact={compact} onOpen={onOpenSettings} />
       {(healthError || runtimes.length > 0) && (
         <details className={cx('group relative min-w-0 text-meta', compact ? 'w-full' : 'flex-[1_1_9.5rem]')}>
           <summary data-volatile title={compact ? readiness : undefined}
-            className={cx('flex cursor-pointer items-center gap-2 rounded-box py-1 select-none hover:bg-rail-hover', compact ? 'justify-center' : 'px-1.5', healthError || missing ? 'text-rail-bad' : 'text-rail-muted')}>
-            {healthError || missing ? <AlertTriangle aria-hidden className="size-4 shrink-0" /> : <CheckCircle2 aria-hidden className="size-4 shrink-0" />}
+            className={cx('flex cursor-pointer items-center gap-2 rounded-box py-1 select-none hover:bg-rail-hover', compact ? 'justify-center' : 'px-1.5', warn ? 'text-rail-bad' : 'text-rail-muted')}>
+            {warn ? <AlertTriangle aria-hidden className="size-4 shrink-0" /> : look.label === 'Agents ready' ? <CheckCircle2 aria-hidden className="size-4 shrink-0" /> : <CircleDashed aria-hidden className="size-4 shrink-0" />}
             <span className={cx('truncate', compact && 'sr-only')}>{readiness}</span>
           </summary>
           <div className="absolute bottom-full start-0 z-40 mb-2 w-[min(20rem,calc(100vw-2rem))] space-y-1.5 rounded-panel bg-bubble p-2.5 shadow-pop">

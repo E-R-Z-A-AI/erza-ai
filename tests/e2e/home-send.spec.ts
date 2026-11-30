@@ -61,6 +61,8 @@ test('when sending fails the message stays shown with the reason, and the words 
 });
 
 test('with no Chat model set up, the real server refuses the send and Home says so in plain words beside the message', async ({ page }) => {
+  // No agent either: with one, the question goes to a new chat instead (ask-first.spec.ts).
+  await page.route('**/api/agents/profiles', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json()), profiles: [] } }); });
   await page.goto('/#/home');
   const box = page.getByLabel('Ask ERZA');
   await box.fill('what is on my board today');

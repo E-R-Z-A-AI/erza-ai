@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { ListTree, Plus, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { type ProjectListItem, type SessionsResponse } from '../../../../contracts/api.ts';
 import type { ReviewQueue } from '../../../../contracts/agile.ts';
@@ -8,7 +8,7 @@ import { clearBoardPersona, readBoardPersona } from '../../shared/draft.ts';
 import { useLiveRefresh } from '../../shared/live.ts';
 import { settings } from '../../shared/settings.ts';
 import { Bidi, Button, INPUT, Notice, Skeleton, Tabs, cx } from '../../shared/ui.tsx';
-import { WorkPage, useWorkLinks, workHref } from './nav/index.ts';
+import { WorkNav, WorkPage, useWorkLinks, workHref } from './nav/index.ts';
 import { RoundStrip } from './RoundStrip.tsx';
 import { useResource } from '../../shared/useResource.ts';
 import { whileVisible } from '../../shared/visible.ts';
@@ -20,7 +20,8 @@ import type { TileContext } from './CardTile.tsx';
 import { COLUMNS, isWaiting } from './columns.ts';
 import { ExchangePanel } from './exchange/index.ts';
 import { FromKit } from './FromKit.tsx';
-import { FilterBar, filtering, NO_FILTERS, toQuery, type BoardFilters } from './FilterBar.tsx';
+import { useDeveloperTools } from '../../shared/developerTools.ts';
+import { FilterBar, filterCount, filtering, NO_FILTERS, toQuery, type BoardFilters } from './FilterBar.tsx';
 import { ListView } from './ListView.tsx';
 import { queuePath } from './agileApi.ts';
 import { ReviewMeter } from './ReviewMeter.tsx';
@@ -37,6 +38,7 @@ import { SampleBadge } from '../sample/index.ts';
 
 type Go = (view: string, projectId?: string | null) => void;
 const VIEW_KEY = 'acc-board-view';
+const SETTINGS_KEY = 'acc-board-settings';
 const VIEWS: BoardView[] = ['board', 'list', 'table'];
 const readView = (): BoardView => { try { const v = localStorage.getItem(VIEW_KEY); return VIEWS.includes(v as BoardView) ? (v as BoardView) : 'board'; } catch { return 'board'; } };
 
@@ -47,6 +49,11 @@ export function BoardPage({ project, onChanged, onGo, card }: { project: Project
   const [view, setViewState] = useState<BoardView>(readView);
   const [filters, setFilters] = useState<BoardFilters>(NO_FILTERS);
   const [sort, setSort] = useState<CardSort>('position');
+  const [settingsOpen, setSettingsState] = useState(() => { try { return localStorage.getItem(SETTINGS_KEY) === '1'; } catch { return false; } });
+  const setSettingsOpen = (on: boolean) => { setSettingsState(on); try { localStorage.setItem(SETTINGS_KEY, on ? '1' : '0'); } catch { /* the choice lasts this visit */ } };
+  const [goalAsked, setGoalAsked] = useState(false);
+  const developer = useDeveloperTools();
+  const panel = useId();
   const [openId, setOpenId] = useState<string | null>(card);
   useEffect(() => { if (card) setOpenId(card); }, [card]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -97,18 +104,19 @@ export function BoardPage({ project, onChanged, onGo, card }: { project: Project
   const closeCard = () => { setOpenId(null); if (card) window.location.replace(workHref(project.id)); };
   const ordered = view === 'board' ? COLUMNS.flatMap((col) => board.cards.filter((c) => col.holds.includes(c.status))) : board.cards;
   const setView = (v: BoardView) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* the choice lasts this visit */ } };
-  useBoardShortcuts({ ids: ordered.map((c) => c.id), cursor, setCursor, open: setOpenId, close: closeCard, openId, setView });
+  useBoardShortcuts({ ids: ordered.map((c) => c.id), cursor, setCursor, open: setOpenId, close: closeCard, openId, setView, search: () => { setSettingsOpen(true); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('main input[data-search]')?.focus()); } });
 
   const add = async () => {
     setAdding(true); setAddError(null);
     try { await boardApi.addText(project.id, text); setText(''); await reload(); } catch (e) { setAddError((e as Error).message); } finally { setAdding(false); }
   };
   const move = (c: BoardCardRow, status: BoardCardRow['status'], beforeId?: string) => actions.moveTo(c, status, beforeId);
+  const reviewFull = !!queue.data && queue.data.limit > 0 && queue.data.count >= queue.data.limit;
   const error = actions.error ?? addError ?? board.error;
 
   return (
     <>
-    <WorkPage projectId={project.id} page="board" title={<>Board{project.sample && <> <SampleBadge /></>}</>} sub={<>What is to be done in <Bidi>{project.name}</Bidi>, as cards. Start one and an agent works on it; when its chat ends the card waits for your review, and only you mark it done.</>}>
+    <WorkPage projectId={project.id} page="board" nav={developer} title={<>Board{project.sample && <> <SampleBadge /></>}</>} sub="Add what needs doing. Start a card and an agent works on it; you review it and mark it done.">
       {study.study && <StudyNotice onGo={onGo} />}
       {error && <Notice tone="bad" title="That did not work">{error}</Notice>}
       <WaitingNotice actions={actions} />
@@ -117,13 +125,29 @@ export function BoardPage({ project, onChanged, onGo, card }: { project: Project
       <LimitNotice actions={actions} />
       <UncommittedNotice actions={actions} />
       {board.notice && <Notice tone="warn" title="This board is read-only for now">{board.notice}</Notice>}
-      <form className="flex max-w-2xl gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void add(); }}>
+      <div className="flex flex-wrap items-center gap-2">
+      <form className="flex min-w-0 max-w-2xl flex-[1_1_20rem] gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void add(); }}>
         <label className="min-w-0 flex-1"><span className="sr-only">New card, one per piece of work</span>
           <input data-new-card value={text} onChange={(e) => setText(e.target.value)} dir="auto" placeholder="What needs doing?" className={cx(INPUT, 'bidi')} />
         </label>
         <Button type="submit" tone="primary" icon={Plus} busy={adding} disabled={!text.trim()}>Add</Button>
       </form>
-      <FromKit projectId={project.id} onMade={reload} onError={setAddError} onGo={onGo} />
+        <StartAll projectId={project.id} cards={board.cards} actions={actions} prefix={prefix} hasAgent={!!picked} reload={reload} />
+        {filtering(filters) && <Button tone="quiet" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>}
+        <Button tone="quiet" icon={SlidersHorizontal} data-board-settings aria-expanded={settingsOpen} aria-controls={panel} onClick={() => setSettingsOpen(!settingsOpen)}>
+          Board settings{filterCount(filters) > 0 && <span className="rounded-full bg-bubble-hi px-1.5 text-label font-semibold text-ink">{filterCount(filters)}<span className="sr-only"> filters on</span></span>}
+        </Button>
+      </div>
+      {settingsOpen && <section id={panel} aria-label="Board settings" className="space-y-4 rounded-panel bg-bubble p-4">
+      {!developer && <WorkNav projectId={project.id} current="board" />}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Tabs label="Board views" value={view} onChange={setView} tabs={[{ value: 'board', label: 'Board' }, { value: 'list', label: 'List' }, { value: 'table', label: 'Table' }]} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button tone="quiet" icon={ListTree} onClick={() => setGoalAsked(true)}>Break a goal into cards</Button>
+          <ExchangePanel projectId={project.id} reload={reload} />
+        </div>
+      </div>
+      <FilterBar filters={filters} onChange={setFilters} labels={[...seen.current].sort()} assignees={assignees} roundRunning={!!links.running} />
       {choices.length > 0 && (
         <div className="flex max-w-md flex-wrap items-center gap-x-2 gap-y-1 text-note text-muted">
           <span className="shrink-0">Start sends work to</span>
@@ -132,18 +156,12 @@ export function BoardPage({ project, onChanged, onGo, card }: { project: Project
           <a href={`#/personas/${project.id}`} className="inline-flex min-h-[44px] shrink-0 items-center underline">Manage where personas work</a>
         </div>
       )}
+      <FromKit projectId={project.id} onMade={reload} onError={setAddError} onGo={onGo} />
+      {!reviewFull && <ReviewMeter queue={queue.data} rows={board.cards} prefix={prefix} open={setOpenId} />}
+      </section>}
       {links.running && <RoundStrip projectId={project.id} round={links.running} />}
-      <ReviewMeter queue={queue.data} rows={board.cards} prefix={prefix} open={setOpenId} />
-      <ProposalList projectId={project.id} rows={fetched.cards} prefix={prefix} open={setOpenId} changed={reload} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <Tabs label="Board views" value={view} onChange={setView} tabs={[{ value: 'board', label: 'Board' }, { value: 'list', label: 'List' }, { value: 'table', label: 'Table' }]} />
-        <div className="flex flex-wrap items-center gap-2">
-          <ExchangePanel projectId={project.id} reload={reload} />
-          <StartAll projectId={project.id} cards={board.cards} actions={actions} prefix={prefix} hasAgent={!!picked} reload={reload} />
-          {filtering(filters) && <Button tone="quiet" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>}
-        </div>
-      </div>
-      <FilterBar filters={filters} onChange={setFilters} labels={[...seen.current].sort()} assignees={assignees} roundRunning={!!links.running} />
+      {reviewFull && <ReviewMeter queue={queue.data} rows={board.cards} prefix={prefix} open={setOpenId} />}
+      <ProposalList projectId={project.id} rows={fetched.cards} prefix={prefix} open={setOpenId} changed={reload} goalAsked={goalAsked} onGoalDone={() => setGoalAsked(false)} />
       <div className={cx('grid items-start gap-6', openId && 'xl:grid-cols-[minmax(0,1fr)_26rem]')}>
         <div className="min-w-0">
           {!board.loaded ? <Skeleton rows={4} /> : view === 'board' ? <BoardColumns cards={board.cards} ctx={ctx} onMove={move} />

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { signedIn } from './token.ts';
-import { pickProject } from './project.ts';
+import { openOptions, pickProject } from './project.ts';
 
 // Change scenarios and layout resilience, against the real bridge with chosen responses rewritten in flight.
 const fixtures = () => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', '.acc-test', 'e2e-fixtures.json'), 'utf8')) as { rich: string; plain: string };
@@ -63,6 +63,7 @@ test('scenario A: a provider the web app has never heard of is offered with its 
   });
   await page.goto(`/#/sessions/${id}`);
   await openNewChat(page);
+  await openOptions(page);
   await page.getByRole('button', { name: /^Agent:/ }).click();
   await page.getByRole('dialog', { name: 'Agent' }).getByRole('radio', { name: /^Echo Agent/ }).click();
   await page.getByRole('button', { name: /^Permissions:/ }).click();
@@ -74,6 +75,7 @@ test('scenario A: a provider the web app has never heard of is offered with its 
   const about = page.getByRole('dialog', { name: 'About Echo Agent' });
   await expect(about.getByText('Echo Agent cannot ask for approval here')).toBeVisible();
   await expect(about.getByText('Repeats it twice.')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.getByPlaceholder('Describe a task or ask a question').fill('hello');
   await page.getByRole('button', { name: 'Send' }).click();
@@ -104,7 +106,7 @@ test('scenario D: extra fields are ignored, unknown states read as themselves, a
   await expect(page.getByText('Catastrophic')).toBeVisible();
   await expect(page.getByText('Paused', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Chats', exact: true }).click();
+  await page.getByRole('region', { name: 'Current project' }).getByRole('button', { name: 'Chats', exact: true }).click();
   await expect(page.getByText('Hibernating')).toBeVisible();
   await expect(page.getByText('retired-runtime').first()).toBeVisible();
 
@@ -145,7 +147,8 @@ test('scenario E: switching project while an answer is still on its way never sh
     await page.waitForTimeout(3_500);
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Project', exact: true })).toContainText(path.basename(fixtures().plain));
     // The picker is closed, so the previous project's name shows nowhere on the page.
-    await expect(page.getByText('checkout-service', { exact: true })).toHaveCount(0);
+    // The new-chat box keeps every project's name in its closed list, so only what shows counts.
+    await expect(page.getByText('checkout-service', { exact: true }).filter({ visible: true })).toHaveCount(0);
     await expect(page.getByText('Cart totals use the new tax table')).toHaveCount(0);
     await expect(page.getByText('confirm which tax table applies to gift cards')).toHaveCount(0);
   }

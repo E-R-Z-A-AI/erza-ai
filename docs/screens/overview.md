@@ -1,8 +1,10 @@
 # Overview
 
-A project's front page. For a software project it shows the repository's real state and runs the Agent Harness Kit's own checks. For a general project it holds the project's description, goals and open items (see [Projects](projects.md#start-a-general-project)).
+A project's front page. It opens on one box, **What should we work on?**, with what needs you and what is running in this project under it. Everything about the folder itself is under **Details**, and ERZA remembers whether you keep it open.
 
-## What you see
+For a software project, Details shows the repository's real state and runs the Agent Harness Kit's own checks. For a general project it holds the project's description, goals and open items (see [Projects](projects.md#start-a-general-project)). **What runs here** moves out of Details while study mode is on, and the question about it is asked above the box.
+
+## What Details holds
 
 - The path, branch, commit, number of changed files and kit version.
 - The **Agent Harness Kit** panel: install, update or replace (see [Kit](kit.md)).

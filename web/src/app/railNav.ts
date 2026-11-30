@@ -1,28 +1,27 @@
 import type { HealthResponse, ProjectListItem } from '../../../contracts/api.ts';
+import { planGlobal, planProject } from './navPlan.ts';
 import { NAV_GROUPS, serves, switchedOn, VIEWS, type GlobalViewDef, type NavGroup, type ViewDef } from './views.tsx';
 
 type AnyView = ViewDef | GlobalViewDef;
 
-// Search and Settings have their own places, the project's screens their own block, and Personal is the first row of Projects.
-const ORDER = ['home', 'inbox', 'projects', 'workflows', 'apps', 'schedules', 'personas', 'models', 'memory', 'map', 'dashboard', 'activity', 'skills', 'packs', 'mcp', 'guide', 'trial'];
-const PROJECT_ORDER = ['overview', 'sessions', 'work', 'knowledge', 'artifacts', 'permissions', 'project-settings', 'harness', 'kit'];
+// Search and Settings have their own places, and Personal is the first row of Projects.
 const OFF_LIST = ['search', 'settings', 'personal'];
-// Advanced screens wait behind More; their addresses, Search and Ctrl K still reach them.
-const MORE = ['schedules', 'apps', 'skills', 'packs', 'mcp', 'map', 'dashboard', 'activity'];
 
 export const settingsView = VIEWS.find((v) => v.id === 'settings')!;
 
-const byOrder = (a: AnyView, b: AnyView) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id);
-const listed = (health: HealthResponse | null) => VIEWS.filter((v) => !v.needsProject && !OFF_LIST.includes(v.id) && switchedOn(v, health));
+const pick = <V extends AnyView>(views: V[], ids: string[]): V[] => ids.map((id) => views.find((v) => v.id === id)!);
 
-export function railGroups(health: HealthResponse | null): { id: NavGroup; label: string; views: AnyView[] }[] {
-  const shown = listed(health).filter((v) => !MORE.includes(v.id));
-  return NAV_GROUPS.map((g) => ({ ...g, views: shown.filter((v) => !v.needsProject && v.group === g.id).sort(byOrder) }));
+export function railScreens(health: HealthResponse | null, developer: boolean, view: string): { primary: AnyView[]; groups: { id: NavGroup; label: string; views: AnyView[] }[]; more: AnyView[] } {
+  const listed = VIEWS.filter((v): v is GlobalViewDef => !v.needsProject && !OFF_LIST.includes(v.id) && switchedOn(v, health));
+  const plan = planGlobal(listed.map((v) => v.id), developer, view);
+  const main = pick(listed, plan.main);
+  const groups = NAV_GROUPS.map((g) => ({ ...g, views: main.filter((v) => v.group === g.id) })).filter((g) => g.views.length > 0);
+  return { primary: pick(listed, plan.primary), groups, more: pick(listed, plan.more) };
 }
 
-export const railMore = (health: HealthResponse | null): AnyView[] => listed(health).filter((v) => MORE.includes(v.id)).sort(byOrder);
-
-export function projectScreens(project: ProjectListItem | null): ViewDef[] {
-  if (!project) return [];
-  return VIEWS.filter((v): v is ViewDef => v.needsProject && serves(v, project)).sort((a, b) => PROJECT_ORDER.indexOf(a.id) - PROJECT_ORDER.indexOf(b.id));
+export function projectScreens(project: ProjectListItem | null, developer: boolean, view: string): { main: ViewDef[]; more: ViewDef[] } {
+  if (!project) return { main: [], more: [] };
+  const served = VIEWS.filter((v): v is ViewDef => v.needsProject && serves(v, project));
+  const plan = planProject(served.map((v) => v.id), developer, view);
+  return { main: pick(served, plan.main), more: pick(served, plan.more) };
 }

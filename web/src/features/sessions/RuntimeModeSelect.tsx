@@ -1,5 +1,6 @@
 import { ShieldOff } from 'lucide-react';
 import type { AgentChoice, AutoDecision, ProviderDescriptor, ProviderMode, RiskFlag, RoutingDecision } from '../../../../contracts/api.ts';
+import { useDeveloperTools } from '../../shared/developerTools.ts';
 import { Bidi } from '../../shared/ui.tsx';
 import { ChoseLine, PickLine } from '../routing/index.ts';
 import { AgentPicker, AUTO, type PersonaPick } from './AgentPicker.tsx';
@@ -16,6 +17,7 @@ export interface AutoView { decision: AutoDecision | null; error: string | null;
 
 function AutoLine({ auto, project }: { auto: AutoView; project?: { id: string; name: string } }) {
   const { decision, error, fresh } = auto;
+  const developer = useDeveloperTools();
   let text;
   if (auto.idle) text = <span>Auto picks once you describe the task.</span>;
   else if (error) text = <span className="text-bad">Auto could not decide: {error}</span>;
@@ -27,7 +29,7 @@ function AutoLine({ auto, project }: { auto: AutoView; project?: { id: string; n
     <p role="status" className="basis-full px-1 text-meta text-muted">
       {text}
       {fresh && !decision?.routing && decision?.skipped.map((s) => <span key={s.agentId} className="block">Skipped <Bidi>{s.label}</Bidi>: {s.reason}.</span>)}
-      {fresh && decision?.domain && (
+      {developer && fresh && decision?.domain && (
         <span className="block">
           Domain: {decision.domain.id} ({decision.domain.why}).
           {decision.pointer?.length ? <> Start from <Bidi>{decision.pointer.map((p) => p.name).join(', ')}</Bidi>.</> : null}
@@ -38,7 +40,9 @@ function AutoLine({ auto, project }: { auto: AutoView; project?: { id: string; n
 }
 
 // Two controls: who does the work, and how much it may do without asking. modes: the agent's, or Auto's pick's.
-export function RuntimeModeSelect({ providers, choices = null, value, modes, agentName, onChange, auto, hint, project, risk, fallback, onTest, personas }: {
+export function RuntimeModeSelect({ providers, choices = null, value, modes, agentName, onChange, auto, hint, project, risk, fallback, onTest, personas, lines = true }: {
+  // lines: false where RuntimeModeLines shows them instead.
+  lines?: boolean;
   personas?: PersonaPick;
   project?: { id: string; name: string };
   providers: ProviderDescriptor[]; choices?: AgentChoice[] | null; value: RuntimeMode; modes?: ProviderMode[]; agentName?: string | null;
@@ -61,8 +65,20 @@ export function RuntimeModeSelect({ providers, choices = null, value, modes, age
     <>
       {picker}
       <ModePicker modes={agentModes} value={value.mode} agent={agentName ?? providers.find((p) => p.id === value.provider)?.name ?? null} onChange={(mode) => onChange({ ...value, mode })} />
+      {lines && <RuntimeModeLines value={value} agentName={agentName} auto={auto} hint={hint} project={project} risk={risk} fallback={fallback} />}
+    </>
+  );
+}
+
+// What the choice means for this message: Auto's pick and its confirm, the reason for a pick, a risk, a changed default.
+export function RuntimeModeLines({ value, agentName, auto, hint, project, risk, fallback }: {
+  value: RuntimeMode; agentName?: string | null; auto?: AutoView; hint?: RoutingDecision | null; project?: { id: string; name: string }; risk?: RiskFlag[]; fallback?: string | null;
+}) {
+  const chose = agentName ?? value.profileId ?? value.provider;
+  return (
+    <>
       {value.auto && auto && <AutoLine auto={auto} {...(project ? { project } : {})} />}
-      {!value.auto && hint && (agentName ?? value.profileId ?? value.provider) && <ChoseLine hint={hint} chose={agentName ?? value.profileId ?? value.provider} />}
+      {!value.auto && hint && chose && <ChoseLine hint={hint} chose={chose} />}
       {risk?.length ? <p role="status" className="basis-full px-1 text-meta text-warn">Risky: {risk.map((r) => `${r.flag} ("${r.word}")`).join(', ')}. Check the mode before sending.</p> : null}
       {fallback && <p className="basis-full px-1 text-meta text-warn">{fallback}</p>}
     </>

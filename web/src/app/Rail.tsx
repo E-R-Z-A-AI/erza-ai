@@ -1,15 +1,16 @@
-import { MoreHorizontal, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react';
+import { Code2, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { HealthResponse, ProjectListItem } from '../../../contracts/api.ts';
 import { useInbox } from '../features/inbox/index.ts';
 import { SettingsRail } from '../features/settings/index.ts';
+import { setDeveloperTools, useDeveloperTools } from '../shared/developerTools.ts';
 import { settings } from '../shared/settings.ts';
 import { cx } from '../shared/ui.tsx';
 import { openPalette } from './keys.ts';
 import { readStored, store, type Theme } from './preferences.ts';
 import { RailFooter } from './RailFooter.tsx';
 import { RailItem } from './RailItem.tsx';
-import { projectScreens, railGroups, railMore, settingsView } from './railNav.ts';
+import { projectScreens, railScreens, settingsView } from './railNav.ts';
 import { RailProject } from './RailProject.tsx';
 import { RailProjectSlim } from './RailProjectSlim.tsx';
 import { RailNew, RailRecent } from './RailRecent.tsx';
@@ -41,19 +42,22 @@ function reveal(box: HTMLElement, el: HTMLElement) {
 }
 
 const MORE_KEY = 'acc-rail-more';
+const PROJECT_MORE_KEY = 'acc-rail-project-more';
 
 export function Rail({ projects, project, view, health, healthError, theme, onTheme, onGo, onPick, onClose, compact = false, onCompact }: RailProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const { tip, bind } = useRailTip(compact);
   const { waiting } = useInbox();
   const [moreOpen, setMoreOpen] = useState(() => readStored(MORE_KEY) === '1');
+  const [projectMoreOpen, setProjectMoreOpen] = useState(() => readStored(PROJECT_MORE_KEY) === '1');
+  const developer = useDeveloperTools();
   const back = useRef('home');
   if (view !== 'settings') back.current = view;
   useEffect(() => {
     const box = scroller.current;
     const here = box?.querySelector<HTMLElement>('[aria-current="page"]');
     if (box && here) reveal(box, here);
-  }, [view, project?.id, compact, moreOpen]);
+  }, [view, project?.id, compact, moreOpen, projectMoreOpen]);
 
   const why = (v: ViewDef | GlobalViewDef) => (v.needsProject && !project ? 'Choose a project first' : undefined);
   const item = (v: ViewDef | GlobalViewDef) => {
@@ -66,9 +70,17 @@ export function Rail({ projects, project, view, health, healthError, theme, onTh
     );
   };
 
-  const screens = projectScreens(project).map(item);
-  const groups = railGroups(health).filter((g) => g.views.length > 0);
-  const more = railMore(health);
+  const { primary, groups, more } = railScreens(health, developer, view);
+  const own = projectScreens(project, developer, view);
+  const inOwnMore = own.more.some((v) => v.id === view);
+  const toggleOwnMore = () => { store(PROJECT_MORE_KEY, projectMoreOpen ? '0' : '1'); setProjectMoreOpen(!projectMoreOpen); };
+  const screens = (
+    <>
+      {own.main.map(item)}
+      {own.more.length > 0 && <li><RailItem icon={MoreHorizontal} label="More" compact={compact} here={inOwnMore && !projectMoreOpen} onClick={toggleOwnMore} aria={{ label: 'More in this project', expanded: projectMoreOpen }} tip={bind('More in this project')} /></li>}
+      {projectMoreOpen && own.more.map(item)}
+    </>
+  );
   const inMore = more.some((v) => v.id === view);
   useEffect(() => { if (inMore) setMoreOpen(true); }, [inMore]);
   const moreList = useRef<HTMLUListElement>(null);
@@ -98,13 +110,14 @@ export function Rail({ projects, project, view, health, healthError, theme, onTh
 
       <div ref={scroller} className="rail-scroll min-h-0 flex-1 space-y-1 overflow-x-hidden overflow-y-auto px-2.5 pt-2 pb-4">
         {settingsRail ? <SettingsRail onBack={() => onGo(back.current, project?.id ?? null)} /> : <>
-          {projects && projects.length > 0 && <RailNew project={project} projects={projects} compact={compact} onGo={onGo} />}
+          {projects && <RailNew project={project} projects={projects} compact={compact} onGo={onGo} />}
+          <ul aria-label="Main screens" className={cx('space-y-0.5', !compact && 'pt-1 pb-2')}>{primary.map(item)}</ul>
           {compact
-            ? <><RailProjectSlim projects={projects} project={project} onPick={onPick} onGo={onGo} bind={bind}>{screens}</RailProjectSlim><hr className="mx-2 my-2 border-rail-rule" /></>
-            : <RailProject projects={projects} project={project} onPick={onPick} onGo={onGo}>{screens}</RailProject>}
-          {groups.map((g, i) => (
+            ? <><hr className="mx-2 my-2 border-rail-rule" /><RailProjectSlim projects={projects} project={project} onPick={onPick} onGo={onGo} bind={bind}>{screens}</RailProjectSlim></>
+            : <RailProject projects={projects} project={project} developer={developer} onPick={onPick} onGo={onGo}>{screens}</RailProject>}
+          {groups.map((g) => (
             <section key={g.id} aria-label={g.label}>
-              {compact ? i > 0 && <hr className="mx-2 my-2 border-rail-rule" /> : <h2 className="px-2.5 pt-3 pb-1 text-label text-faint">{g.label}</h2>}
+              {compact ? <hr className="mx-2 my-2 border-rail-rule" /> : <h2 className="px-2.5 pt-3 pb-1 text-label text-faint">{g.label}</h2>}
               <ul className="space-y-0.5">{g.views.map(item)}</ul>
             </section>
           ))}
@@ -112,7 +125,21 @@ export function Rail({ projects, project, view, health, healthError, theme, onTh
             <section aria-label="More" className={cx(!compact && 'pt-2')}>
               {compact && <hr className="mx-2 my-2 border-rail-rule" />}
               <RailItem icon={MoreHorizontal} label="More" compact={compact} onClick={toggleMore} aria={{ expanded: moreOpen }} tip={bind('More')} />
-              {moreOpen && <ul ref={moreList} className="space-y-0.5">{more.map(item)}</ul>}
+              {moreOpen && (
+                <ul ref={moreList} className="space-y-0.5">
+                  {more.map(item)}
+                  {!compact && (
+                    <li>
+                      <button type="button" role="switch" aria-checked={developer} onClick={() => setDeveloperTools(!developer)} title="Workflows, models, skills, connections and the code project tools"
+                        className="flex h-9 w-full items-center gap-3 rounded-box px-2.5 text-start text-item text-rail-muted transition-colors hover:bg-rail-hover hover:text-rail-ink">
+                        <Code2 aria-hidden strokeWidth={1.6} className="size-[21px] shrink-0" />
+                        <span className="min-w-0 flex-1 truncate">Developer tools</span>
+                        <span aria-hidden className="text-meta text-faint">{developer ? 'On' : 'Off'}</span>
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              )}
             </section>
           )}
           <RailRecent view={view} compact={compact} onGo={onGo} />
@@ -120,7 +147,7 @@ export function Rail({ projects, project, view, health, healthError, theme, onTh
       </div>
 
       <div className="shrink-0 space-y-0.5 px-2.5 pb-3">
-        <RailFooter compact={compact} health={health} healthError={healthError} theme={theme} onTheme={onTheme} onOpenSettings={() => onGo('settings')} />
+        <RailFooter compact={compact} health={health} healthError={healthError} theme={theme} onTheme={onTheme} onOpenSettings={() => onGo('settings')} quiet={view === 'home'} />
         <RailItem icon={Settings} label={settingsView.label} compact={compact} here={view === 'settings'} onClick={() => onGo('settings')} tip={bind(settingsView.label)} />
         {onCompact && (
           <div className="hidden lg:block">

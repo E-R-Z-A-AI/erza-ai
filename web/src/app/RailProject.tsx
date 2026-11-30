@@ -7,9 +7,9 @@ import { Combobox } from '../shared/Combobox.tsx';
 import { lineOf } from '../shared/projectLine.ts';
 import { branchOf, NO_PROJECT, parentName } from './projectChoice.ts';
 
-interface Props { projects: ProjectListItem[] | null; project: ProjectListItem | null; onPick: (id: string | null) => void; onGo: (view: string) => void; children: ReactNode }
+interface Props { projects: ProjectListItem[] | null; project: ProjectListItem | null; developer: boolean; onPick: (id: string | null) => void; onGo: (view: string) => void; children: ReactNode }
 
-export function RailProject({ projects, project, onPick, onGo, children }: Props) {
+export function RailProject({ projects, project, developer, onPick, onGo, children }: Props) {
   if (projects === null) return <div className="px-2.5 py-2 text-body text-rail-muted">Loading…</div>;
   if (projects.length === 0) {
     return (
@@ -27,7 +27,7 @@ export function RailProject({ projects, project, onPick, onGo, children }: Props
         onChange={(id) => onPick(id === NO_PROJECT ? null : id)}
         buttonClassName="border-rail-rule bg-rail text-rail-ink hover:border-rail-live" />
       <button type="button" onClick={() => requestAddProject()} className="mt-1 flex h-8 w-full items-center gap-2 rounded-box px-2 text-start text-note text-rail-muted hover:bg-rail-hover hover:text-rail-ink"><FolderPlus aria-hidden className="size-3.5 shrink-0 text-rail-live" />Add project</button>
-      {project && <div className="mt-1 truncate px-1 text-caption text-rail-muted" title={project.path}>{branchOf(project)}</div>}
+      {developer && project && <div className="mt-1 truncate px-1 text-caption text-rail-muted" title={project.path}>{branchOf(project)}</div>}
       {project && <ul className="mt-1 space-y-0.5">{children}</ul>}
     </section>
   );

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { setDeveloperTools, useDeveloperTools } from '../../shared/developerTools.ts';
 import { builtSetting, builtVoiceShortcut, setPersonal, setVoiceShortcut, settings, type PersonalSetting } from '../../shared/settings.ts';
 import { Bay, Button, cx, INPUT } from '../../shared/ui.tsx';
 import { formatShortcut, parseShortcut } from '../voice/index.ts';
@@ -18,6 +19,7 @@ const SECONDS: Record<PersonalSetting, { label: string; about: string }> = {
 };
 
 export function Appearance({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void }) {
+  const developer = useDeveloperTools();
   return (
     <Bay title="Appearance" sub="Kept in this browser only, so another computer or your phone keeps its own.">
       <RowFrame label="Theme" htmlFor="appearance-theme" about="The work surface; the side rail stays black."
@@ -27,6 +29,8 @@ export function Appearance({ theme, onTheme }: { theme: Theme; onTheme: (t: Them
             {THEMES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         )} />
+      <RowFrame label="Developer tools" htmlFor="appearance-developer" about="Shows Workflows, Models, Apps, Skills, Packs, MCP, Harness and Kit in the side rail. Off, they stay reachable with Search. They turn on by themselves with your first Git repository."
+        control={<label className="inline-flex min-h-9 items-center gap-2 text-body text-ink"><input id="appearance-developer" type="checkbox" className="size-4" checked={developer} onChange={(e) => setDeveloperTools(e.target.checked)} />{developer ? 'On' : 'Off'}</label>} />
       {(Object.keys(SECONDS) as PersonalSetting[]).map((key) => <Seconds key={key} setting={key} />)}
       <TalkShortcut />
     </Bay>

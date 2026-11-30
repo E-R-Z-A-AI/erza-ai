@@ -75,10 +75,10 @@ export function ArtifactsView({ project, onGo }: { project: ProjectListItem; onG
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Artifacts"
+      <PageHeader title="Files"
         sub="What agents wrote and changed in this project, newest first. Open a file to read it and see what changed; select text to comment, then send your comments to the chat that wrote it."
         actions={<Button icon={RefreshCw} onClick={() => void refresh()}>Refresh</Button>} />
-      <Tabs label="Artifacts" value={tab} onChange={(t) => setTab(t)} tabs={[
+      <Tabs label="Files" value={tab} onChange={(t) => setTab(t)} tabs={[
         { value: 'lately', label: 'Lately', count: data ? blocks.length : undefined },
         { value: 'files', label: 'All files' },
         { value: 'changes', label: 'Changes' },

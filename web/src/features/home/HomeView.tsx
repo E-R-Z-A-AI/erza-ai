@@ -16,8 +16,8 @@ import { useStageLine } from './useStageLine.ts';
 const WIDE = '(min-width: 760px)';
 const FILL = 'h-[calc(100dvh-var(--topbar-h)-var(--dock-b)-3rem)] min-h-[28rem] lg:h-[calc(100dvh-4rem)]';
 
-export function HomeView({ onGo, project, projects, health, onChanged, guide }: {
-  onGo: (view: string, projectId?: string | null) => void; project: ProjectListItem | null; projects: ProjectListItem[] | null; health: HealthResponse | null; onChanged: () => Promise<void>; guide: boolean;
+export function HomeView({ onGo, project, health, onChanged }: {
+  onGo: (view: string, projectId?: string | null) => void; project: ProjectListItem | null; health: HealthResponse | null; onChanged: () => Promise<void>;
 }) {
   const { data, error, reload } = useResource<HomeResponse>('/api/home');
   const mcp = useResource<HomeExtrasResponse>('/api/home/extras').data?.mcp ?? null;
@@ -54,7 +54,7 @@ export function HomeView({ onGo, project, projects, health, onChanged, guide }: 
       {wide ? <ErzaStage line={stageLine(state, said, aside)} attending={attending} /> : <ErzaStrip caption={stageLine(state, said, aside) ?? said} />}
       <div className="absolute end-1 top-0 z-10"><HelpLink /></div>
       <div className="home-chat flex min-h-0 flex-1 flex-col">
-        <HomeConversation data={data} mcp={mcp} schedules={schedules} project={project} projects={projects} health={health} guide={guide} onGo={onGo} onChanged={onChanged}
+        <HomeConversation data={data} mcp={mcp} schedules={schedules} project={project} health={health} onGo={onGo} onChanged={onChanged}
           onAnswer={setSaid} onSay={say} onAttend={attend} />
       </div>
     </div>

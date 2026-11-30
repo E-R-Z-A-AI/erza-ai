@@ -17,7 +17,7 @@ How ERZA behaves on this computer. A value you save here wins over `.env` and th
 | Chats | Chats running at once, and helpers a workflow step may run at once. |
 | Knowledge and skills | How agents look things up in a project, how skills are suggested, and whether ERZA suggests memories and skills after a chat. |
 | Claude Code everywhere | Where ERZA's read-only tools are on in Claude Code. See below. |
-| Appearance | Theme, how long a notice stays and how long Undo is offered. Kept in this browser only. |
+| Appearance | Theme, **Developer tools** (the screens for code projects and setup; on by themselves once a Git repository is added, until you choose), how long a notice stays and how long Undo is offered. Kept in this browser only. |
 | This computer | The commit ERZA runs and when its page was built, whether a newer ERZA is in its folder (with **Update and restart**), the data folder, the saved settings file, backups and the tools found. |
 
 Under each setting you see where its value comes from:

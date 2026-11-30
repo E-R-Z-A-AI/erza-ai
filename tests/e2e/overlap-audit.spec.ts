@@ -138,9 +138,12 @@ test('no screen overlaps its own content at any size, theme or rail state', asyn
   test.setTimeout(150 * 60_000);
   page.setDefaultTimeout(8_000);
   await page.route('**/api/inbox', async (route) => {
-    const body = (await (await route.fetch()).json()) as InboxResponse;
-    const items = body.items.filter((i) => i.kind !== 'approval');
-    await route.fulfill({ json: { ...body, items, counts: { ...body.counts, approval: 0 }, total: items.length } });
+    // One dropped connection in an hour of polling is not an overlap; the page asks again.
+    try {
+      const body = (await (await route.fetch()).json()) as InboxResponse;
+      const items = body.items.filter((i) => i.kind !== 'approval');
+      await route.fulfill({ json: { ...body, items, counts: { ...body.counts, approval: 0 }, total: items.length } });
+    } catch (e) { console.error(`inbox poll dropped: ${(e as Error).message.slice(0, 80)}`); await route.abort().catch(() => undefined); }
   });
   await page.goto('/');
   const id = await register(page, fixtures().records);

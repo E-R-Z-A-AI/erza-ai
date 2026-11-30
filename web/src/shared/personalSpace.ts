@@ -9,6 +9,8 @@ export function setPersonalId(id: string | null): void {
   personalId = id;
 }
 
+export const personalSpaceId = (): string | null => personalId;
+
 export const isPersonalSpace = (id: string | null | undefined): boolean => Boolean(id) && id === personalId;
 
 export const projectName = (id: string, projects: ProjectListItem[] | null | undefined): string =>

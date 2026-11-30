@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentProfile, HealthResponse } from '../../contracts/api.ts';
-import { agentLook, missingRuntimes, noAgentReady, readyAgents } from '../../web/src/features/agents/agentStatus.ts';
+import { agentLook, agentsState, missingRuntimes, noAgentReady, readyAgents } from '../../web/src/features/agents/agentStatus.ts';
 
 const profile = (over: Partial<AgentProfile>): AgentProfile => ({
   id: 'claude', label: 'Claude Code', runtime: 'claude', model: null, local: false, service: null, description: '', modes: [], available: true, problem: null, builtin: true, ...over,
@@ -45,4 +45,12 @@ describe('readiness across screens', () => {
   it('lists only missing runtimes the person relies on', () => {
     expect(missingRuntimes(health(provider('claude', false), provider('codex', false, false), provider('grok', true))).map((p) => p.id)).toEqual(['claude']);
   });
+});
+
+describe('agentsState', () => {
+  const codex = profile({ id: 'codex', label: 'Codex', runtime: 'codex' });
+  it('is ready with one agent ready, even when another is not installed', () => expect(agentsState([claude, codex], health(provider('claude', true), provider('codex', false)))).toBe('ready'));
+  it('is unchecked, not none, when a local model is all there is', () => expect(agentsState([local], health())).toBe('unchecked'));
+  it('is none when nothing installed can work', () => expect(agentsState([claude], health(provider('claude', false)))).toBe('none'));
+  it('is null while either answer is loading', () => { expect(agentsState(null, health())).toBeNull(); expect(agentsState([claude], null)).toBeNull(); });
 });

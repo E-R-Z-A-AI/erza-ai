@@ -7,8 +7,9 @@ import { clearResourceCache } from '../../shared/useResource.ts';
 import { SampleBadge } from './SampleBadge.tsx';
 import { useSample } from './useSample.ts';
 
+// link: one quiet line offering it, for a screen that leads with something else.
 // quiet: offered beside another main action, so its button does not compete with that one.
-export function SampleControl({ onChanged, onAdded, quiet = false }: { onChanged: () => Promise<void>; onAdded?: (projectId: string) => void; quiet?: boolean }) {
+export function SampleControl({ onChanged, onAdded, quiet = false, link }: { onChanged: () => Promise<void>; onAdded?: (projectId: string) => void; quiet?: boolean; link?: string }) {
   const { state, reload } = useSample();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +25,16 @@ export function SampleControl({ onChanged, onAdded, quiet = false }: { onChanged
       then?.(next);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
+
+  if (link) {
+    if (state.present) return null;
+    return (
+      <section aria-label="Sample project">
+        <Button tone="quiet" icon={FlaskConical} busy={busy} className="-ms-2" title="A made-up project, clearly marked. Nothing is created until you add it, and you can remove it." onClick={() => void run(() => api<SampleState>('/api/sample', { method: 'POST', body: {} }))}>{link}</Button>
+        {error && <Notice tone="bad" title="That did not work">{error}</Notice>}
+      </section>
+    );
+  }
 
   return (
     <section aria-label="Sample project" className="space-y-2 rounded-box border border-rule p-3">

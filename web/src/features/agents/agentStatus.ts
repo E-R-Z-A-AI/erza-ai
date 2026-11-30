@@ -45,6 +45,14 @@ export const readyAgents = (profiles: AgentProfile[], health: Health): AgentProf
 // null while either answer is still loading, so nothing is claimed before both are in.
 export const noAgentReady = (profiles: AgentProfile[] | null, health: Health): boolean | null => (profiles && health ? readyAgents(profiles, health).length === 0 : null);
 
+// unchecked: a local model whose tool test has not run; it can still be asked, so it is no reason to stop anyone.
+export type AgentsState = 'ready' | 'unchecked' | 'none';
+export function agentsState(profiles: AgentProfile[] | null, health: Health): AgentsState | null {
+  if (!profiles || !health) return null;
+  const looks = profiles.map((p) => agentLook(p, { health }));
+  return looks.some(isReady) ? 'ready' : looks.includes(UNCHECKED) ? 'unchecked' : 'none';
+}
+
 const RANK = ['Needs attention', 'Not installed', 'Not checked yet', 'In use', 'Ready'];
 
 export function groupLook(looks: StateLook[]): StateLook {

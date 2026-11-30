@@ -68,11 +68,14 @@ export function SetupView({ step: asked, projects, health, reloadProjects, onGo 
     if (data.state.step !== asked) { moved.current = true; void save({ step: asked as SetupStepId }); }
   }, [data, asked]);
 
+  // The check can be slow; leaving does not wait for it, and setup can be run again from Settings.
+  const leave = () => { void api('/api/setup', { method: 'PUT', body: { finishedAt: new Date().toISOString() } }).catch(() => undefined); onGo('home'); };
   if (!data || !shown) {
     return (
       <main id="main" className="setup-shell">
         <SetupStage line={w.checking} w={w} />
         <div className="setup-main"><div className="setup-body max-w-[720px] pt-10">
+          <div className="mb-4 flex justify-end"><Button tone="quiet" icon={SkipForward} className="rtl:[&>svg]:rotate-180" onClick={leave}>{w.skipSetup}</Button></div>
           {error ? <Notice tone="bad" title={w.loadFailed} onRetry={() => void reload()}><span dir="auto">{error}</span></Notice> : <Skeleton rows={4} shape="rows" label={w.checking} />}
         </div></div>
       </main>

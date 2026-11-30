@@ -27,3 +27,11 @@ export async function unregisterUnder(request: APIRequestContext, dir: string): 
   const { projects } = (await (await request.get('/api/projects', { headers })).json()) as { projects: { id: string; path: string }[] };
   for (const p of projects.filter((q) => path.resolve(q.path).startsWith(root))) await request.delete(`/api/projects/${p.id}`, { headers });
 }
+
+// The agent, its permissions and the effort live under Options; opened once, they stay open.
+export async function openOptions(page: Page): Promise<void> {
+  const chat = page.getByRole('region', { name: 'New chat' });
+  if (await page.getByRole('dialog', { name: 'Options', exact: true }).isVisible()) return;
+  await chat.getByRole('button', { name: 'Options' }).click();
+  await page.getByRole('dialog', { name: 'Options', exact: true }).waitFor();
+}

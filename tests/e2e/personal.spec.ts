@@ -50,7 +50,7 @@ test('generic journey: a project that is not software gets a home, items and con
   await page.getByRole('button', { name: 'Save' }).click();
   await page.reload();
   await expect(page.getByLabel('Goals')).toHaveValue('A one-page recommendation with a cost table.');
-  projectPath = (await page.locator('header span[title]').first().getAttribute('title')) ?? '';
+  projectPath = (await page.locator('[data-project-details] span[title]').first().getAttribute('title')) ?? '';
   expect(fs.statSync(projectPath).isDirectory()).toBe(true);
   await shot(page, 'general-project');
 
@@ -155,7 +155,7 @@ test('MCP journey: discover a configured server, really connect, see its tools, 
   await expect(page.getByLabel('Address', { exact: true })).toHaveValue('https://mcp.example.com/mcp');
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Docs-search');
 
-  await page.getByRole('button', { name: 'Chats', exact: true }).click();
+  await page.getByRole('region', { name: 'Current project' }).getByRole('button', { name: 'Chats', exact: true }).click();
   await expect(page.getByRole('region', { name: /^(New chat|Chat)$/ }).first()).toBeVisible();
   if (await page.getByRole('main').getByRole('button', { name: 'New chat' }).isVisible()) await page.getByRole('main').getByRole('button', { name: 'New chat' }).click();
   await page.getByRole('region', { name: 'New chat' }).getByRole('button', { name: 'Options' }).click();
@@ -169,7 +169,7 @@ test('artifacts and home: a produced file is found, previewed, and the workspace
   fs.writeFileSync(path.join(projectPath, 'drafts', 'recommendation.md'), '# Recommendation\n\nPick vendor B: توصية.\n');
   fs.writeFileSync(path.join(projectPath, '.env'), 'TOKEN=never-shown');
   await page.goto(projectUrl);
-  await page.getByRole('button', { name: 'Artifacts', exact: true }).click();
+  await page.getByRole('button', { name: 'Files', exact: true }).click();
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByText('No chat has written a file here yet')).toBeVisible();
   const row = page.getByRole('button', { name: 'drafts/recommendation.md' });

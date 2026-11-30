@@ -1,11 +1,7 @@
-const count = (n: number, what: string, state: string) => `${n} ${what}${n === 1 ? '' : 's'} ${state}`;
-
-// The rail's one-line readiness, from the same answers as Home and Models: no ready agent first, then runtimes the
-// person relies on that are not installed, then the tools ERZA itself needs.
-export function readinessLabel(bridgeError: string | null, noneReady: boolean, agentsMissing: number, toolsMissing: number): string {
-  if (bridgeError) return 'Bridge not reachable';
-  if (noneReady) return 'No agent ready';
-  if (agentsMissing) return count(agentsMissing, 'agent', 'not installed');
-  if (toolsMissing) return count(toolsMissing, 'tool', 'missing');
-  return 'Agents ready';
+// Only what stops work is a warning: the bridge, or no agent to work with. One missing runtime or tool is listed inside.
+export function readinessLook(bridgeError: string | null, agents: 'ready' | 'unchecked' | 'none' | null): { label: string; warn: boolean } {
+  if (bridgeError) return { label: 'Bridge not reachable', warn: true };
+  if (agents === null) return { label: 'Checking agents…', warn: false };
+  if (agents === 'none') return { label: 'No agent ready', warn: true };
+  return { label: agents === 'ready' ? 'Agents ready' : 'Agent not checked yet', warn: false };
 }

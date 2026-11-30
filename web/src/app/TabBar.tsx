@@ -25,7 +25,7 @@ export function TabBar({ view, running, onGo, onMenu, menuOpen, menuRef }: Props
       <ul className="flex h-(--tabbar-h)">
         {tab('home', 'ERZA', MessageSquare, view === 'home', () => onGo('home'))}
         {tab('inbox', 'Inbox', Inbox, view === 'inbox', () => onGo('inbox'), { badge: { n: waiting, what: 'waiting for you' } })}
-        {tab('sessions', 'Chats', SquareTerminal, view === 'sessions', () => onGo('sessions'), { badge: { n: running, what: 'running' } })}
+        {tab('chats', 'Chats', SquareTerminal, view === 'chats' || view === 'sessions', () => onGo('chats'), { badge: { n: running, what: 'running' } })}
         {tab('projects', 'Projects', FolderGit2, view === 'projects', () => onGo('projects'))}
         {tab('more', 'More', MoreHorizontal, false, onMenu, { ref: menuRef, aria: 'More, open menu', expanded: menuOpen })}
       </ul>
